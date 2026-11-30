@@ -12,29 +12,24 @@ struct AppBlockingView: View {
         @Bindable var blocker = blocker
         VStack(alignment: .leading, spacing: 10) {
             Toggle("Block distracting apps", isOn: Binding(
-                get: { blocker.enabled && blocker.authorized },
+                get: { blocker.enabled },
                 set: { enabled in
                     if !enabled { blocker.enabled = false; blocker.stop() }
                     else {
-                        #if targetEnvironment(simulator)
-                        if blocker.authorized { blocker.enabled = true; showPicker = true }
-                        else { showDemoPermission = true }
-                        #else
-                        Task {
-                            if await blocker.authorize() {
-                                blocker.enabled = true
-                                showPicker = true
-                            }
-                        }
-                        #endif
+                        blocker.enabled = true
+                        configureBlocking()
                     }
                 }))
                 .disabled(blocker.requesting || store.state.activeRun != nil)
-            if blocker.enabled && blocker.authorized {
-                Button { showPicker = true } label: {
-                    Label(blocker.hasSelection ? "Change blocked apps" : "Choose apps to block", systemImage: "hand.raised.fill")
+            if blocker.enabled {
+                Button { configureBlocking() } label: {
+                    Label(blocker.authorized && blocker.hasSelection ? "Change blocked apps" : "Set up app blocking", systemImage: "hand.raised.fill")
                 }
                 .disabled(store.state.activeRun != nil)
+                if !blocker.authorized || !blocker.hasSelection {
+                    Text("Setup required: allow Screen Time access and choose the distracting apps to block.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 #if targetEnvironment(simulator)
                 Text("\(blocker.demoApps.count) sample apps selected")
                     .font(.caption).foregroundStyle(.secondary)
@@ -85,6 +80,18 @@ struct AppBlockingView: View {
         }
         #else
         .familyActivityPicker(isPresented: $showPicker, selection: $blocker.selection)
+        #endif
+    }
+
+    private func configureBlocking() {
+        #if targetEnvironment(simulator)
+        if blocker.authorized { showPicker = true }
+        else { showDemoPermission = true }
+        #else
+        Task {
+            if blocker.authorized { showPicker = true }
+            else if await blocker.authorize() { showPicker = true }
+        }
         #endif
     }
 }
