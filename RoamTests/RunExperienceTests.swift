@@ -5,7 +5,7 @@ import XCTest
 final class RunActivityPresentationTests: XCTestCase {
     private let start = Date(timeIntervalSince1970: 1_800_000_000)
 
-    private func run(warp: Double = 1, backgroundedAt: Date? = nil) -> ActiveRun {
+    private func makeRun(warp: Double = 1, backgroundedAt: Date? = nil) -> ActiveRun {
         ActiveRun(kind: .journey, startDate: start, duration: 1800, warp: warp,
                   plannedKm: 5, paceSecPerKm: 360,
                   route: [Coordinate(lat: 43.5, lon: -80.5), Coordinate(lat: 43.6, lon: -80.4)],
@@ -13,7 +13,7 @@ final class RunActivityPresentationTests: XCTestCase {
     }
 
     func testNormalRunKeepsItsOriginalDeadlineWhenBackgrounded() {
-        let run = run(backgroundedAt: start.addingTimeInterval(300))
+        let run = makeRun(backgroundedAt: start.addingTimeInterval(300))
         let presentation = RunActivityPresentation(run: run, destination: "Toronto", strict: false)
         XCTAssertEqual(presentation.runID, run.id)
         XCTAssertEqual(presentation.state.countdown.upperBound, start.addingTimeInterval(1800))
@@ -22,27 +22,27 @@ final class RunActivityPresentationTests: XCTestCase {
     }
 
     func testStrictModeShowsReturnDeadlineInsteadOfPromisingUncreditedFocus() {
-        let run = run(backgroundedAt: start.addingTimeInterval(300))
+        let run = makeRun(backgroundedAt: start.addingTimeInterval(300))
         let presentation = RunActivityPresentation(run: run, destination: "Toronto", strict: true)
         XCTAssertEqual(presentation.state.returnBy, start.addingTimeInterval(360))
         XCTAssertEqual(presentation.state.countdown.upperBound, start.addingTimeInterval(360))
     }
 
     func testStrictReturnDeadlineCannotExtendPastRunCompletion() {
-        let run = run(backgroundedAt: start.addingTimeInterval(1790))
+        let run = makeRun(backgroundedAt: start.addingTimeInterval(1790))
         let presentation = RunActivityPresentation(run: run, destination: nil, strict: true)
         XCTAssertEqual(presentation.state.returnBy, run.realEndDate)
     }
 
     func testReturningToAppRestoresFullTimerAndWarpUsesRealDeadline() {
-        let run = run(warp: 60)
+        let run = makeRun(warp: 60)
         let presentation = RunActivityPresentation(run: run, destination: nil, strict: true)
         XCTAssertNil(presentation.state.returnBy)
         XCTAssertEqual(presentation.state.countdown.upperBound, start.addingTimeInterval(30))
     }
 
     func testExploreActivityDoesNotClaimToAdvanceTowardDestination() {
-        var run = run()
+        var run = makeRun()
         run.kind = .explore
         XCTAssertEqual(RunActivityPresentation(run: run, destination: "Toronto", strict: false).title, "Explore run")
     }
