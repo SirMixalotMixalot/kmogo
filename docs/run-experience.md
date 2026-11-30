@@ -21,9 +21,13 @@ No background completion callback is assumed. Apple controls activity lifetime
 
 Street View has separate expand/shrink and close buttons. Close hides the entire
 card, resets its size, and cancels pending scene work. The binoculars button opens
-it again. A persistent MKLookAroundViewController reuses its current scene across
-timer redraws; cancelled requests cannot replace a newer scene, and missing map
-coverage retains the last good scene.
+it again. The non-navigable inset renders MapKit Look Around snapshots before
+displaying them. It retains the previous rendered image until the next one is
+ready, then cross-dissolves between images (or swaps directly with Reduce Motion).
+This avoids exposing the native viewer's black frame during scene replacement.
+Failures and cancelled/out-of-order renders retain the last good image. Timer
+redraws do not trigger new renders; scene or inset-size changes do. Complete
+MapKit images remain visible, preserving any built-in attribution.
 
 App blocking defaults to enabled when the preference is absent. Explicit saved
 opt-outs remain respected. Apple Screen Time permission and an opaque app/category
@@ -37,6 +41,9 @@ The unit suite checks normal/background and Strict Mode timer deadlines, near-en
 grace clamping, warp deadlines, Explore labeling, and missing/saved blocking
 preferences. CI builds the app and both extensions; the manual workflow also runs
 unit tests. A simulator build does not verify Apple signing or real app shields.
+Frame-store tests cover holding the current street while rendering, failed loads,
+out-of-order results, and closing during a render. Actual transition appearance
+still needs the device check below.
 
 Device checks with an updated signed build:
 
