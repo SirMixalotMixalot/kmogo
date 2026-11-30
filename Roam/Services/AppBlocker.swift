@@ -12,7 +12,7 @@ final class AppBlocker {
     private let center = DeviceActivityCenter()
     private let activity = DeviceActivityName("roam.focus")
     var enabled: Bool {
-        didSet { UserDefaults.standard.set(enabled, forKey: "blocking.enabled") }
+        didSet { UserDefaults.standard.set(enabled, forKey: BlockingPreferences.enabledKey) }
     }
     var selection: FamilyActivitySelection {
         didSet {
@@ -48,7 +48,7 @@ final class AppBlocker {
     }
 
     private init() {
-        enabled = UserDefaults.standard.bool(forKey: "blocking.enabled")
+        enabled = BlockingPreferences.isEnabled()
         selection = UserDefaults.standard.data(forKey: "blocking.selection")
             .flatMap { try? JSONDecoder().decode(FamilyActivitySelection.self, from: $0) } ?? FamilyActivitySelection()
     }
