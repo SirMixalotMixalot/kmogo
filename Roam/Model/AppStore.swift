@@ -70,14 +70,22 @@ final class AppStore {
         }
     }
 
+    /// Removes a deleted account's journey cache from this device. Call after switching away from it.
+    func removeAccountCache(for id: UUID) {
+        guard accountID != id, let url = accountFileURL(for: id) else { return }
+        try? FileManager.default.removeItem(at: url)
+    }
+
+    private func accountFileURL(for id: UUID) -> URL? {
+        guestFileURL?.deletingLastPathComponent()
+            .appendingPathComponent("roam-account-\(id.uuidString.lowercased()).json")
+    }
+
     /// Keep each signed-in account's journey separate from the guest journey.
     /// Importing the guest journey is an explicit choice on the sign-in screen.
     func useAccount(_ id: UUID?, importGuestProgress: Bool = false) throws {
         guard accountID != id else { return }
-        let destination = id.flatMap { userID in
-            guestFileURL?.deletingLastPathComponent()
-                .appendingPathComponent("roam-account-\(userID.uuidString.lowercased()).json")
-        } ?? guestFileURL
+        let destination = id.flatMap(accountFileURL(for:)) ?? guestFileURL
 
         let nextState: GameState
         if let destination, FileManager.default.fileExists(atPath: destination.path) {
