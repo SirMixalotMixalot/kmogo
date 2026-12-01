@@ -10,6 +10,7 @@ struct AccountView: View {
     @State private var importJourney = false
     @State private var showForgotPassword = false
     @State private var showSignupConfirmation = false
+    @State private var confirmDelete = false
 
     private var canSubmit: Bool {
         !email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -37,6 +38,12 @@ struct AccountView: View {
                     .disabled(account.isBusy || store.state.activeRun != nil)
                 } footer: {
                     Text("Your journey is saved on this device for this account.")
+                }
+                Section {
+                    Button("Delete account", role: .destructive) { confirmDelete = true }
+                        .disabled(account.isBusy || store.state.activeRun != nil)
+                } footer: {
+                    Text("Permanently deletes your account, profile, username, friends and shared progress.")
                 }
             } else if showSignupConfirmation {
                 Section {
@@ -131,6 +138,14 @@ struct AccountView: View {
         .onDisappear { password = "" }
         .sheet(isPresented: $showForgotPassword) {
             ForgotPasswordView(initialEmail: email)
+        }
+        .alert("Delete your account?", isPresented: $confirmDelete) {
+            Button("Delete account", role: .destructive) {
+                Task { await account.deleteAccount(store: store) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This permanently deletes your Roam account, username, friends and shared progress. It can’t be undone. Your guest journey on this device stays.")
         }
         .alert(account.authenticationAlert?.title ?? "Account", isPresented: Binding(
             get: { account.authenticationAlert != nil },

@@ -27,6 +27,15 @@ final class AppStore {
     static let cityRadiusKm = 2.5
     static let cheatCode = "ROAMFAST"
 
+    /// Cheats only exist in Xcode and TestFlight builds (see `BuildChannel`). Release builds
+    /// start locked and unlock once the launch check confirms a TestFlight install.
+    #if DEBUG
+    var cheatsAllowed = true
+    #else
+    var cheatsAllowed = false
+    #endif
+    var cheatsActive: Bool { cheatsAllowed && state.cheats.unlocked }
+
     private(set) var accountID: UUID?
     @ObservationIgnored private let guestFileURL: URL?
     @ObservationIgnored private var fileURL: URL?
@@ -70,14 +79,22 @@ final class AppStore {
         }
     }
 
+    /// Removes a deleted account's journey cache from this device. Call after switching away from it.
+    func removeAccountCache(for id: UUID) {
+        guard accountID != id, let url = accountFileURL(for: id) else { return }
+        try? FileManager.default.removeItem(at: url)
+    }
+
+    private func accountFileURL(for id: UUID) -> URL? {
+        guestFileURL?.deletingLastPathComponent()
+            .appendingPathComponent("roam-account-\(id.uuidString.lowercased()).json")
+    }
+
     /// Keep each signed-in account's journey separate from the guest journey.
     /// Importing the guest journey is an explicit choice on the sign-in screen.
     func useAccount(_ id: UUID?, importGuestProgress: Bool = false) throws {
         guard accountID != id else { return }
-        let destination = id.flatMap { userID in
-            guestFileURL?.deletingLastPathComponent()
-                .appendingPathComponent("roam-account-\(userID.uuidString.lowercased()).json")
-        } ?? guestFileURL
+        let destination = id.flatMap(accountFileURL(for:)) ?? guestFileURL
 
         let nextState: GameState
         if let destination, FileManager.default.fileExists(atPath: destination.path) {
@@ -128,7 +145,7 @@ final class AppStore {
         )
     }
     var longestRun: RunRecord? { state.runs.max { $0.duration < $1.duration } }
-    var warp: Double { state.cheats.unlocked ? max(1, state.cheats.warp) : 1 }
+    var warp: Double { cheatsActive ? max(1, state.cheats.warp) : 1 }
 
     /// The runner's current spot on the world map.
     var currentCoordinate: Coordinate {
@@ -494,7 +511,7 @@ final class AppStore {
 
     @discardableResult
     func redeem(code: String) -> Bool {
-        guard code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() == Self.cheatCode else { return false }
+        guard cheatsAllowed, code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() == Self.cheatCode else { return false }
         state.cheats.unlocked = true
         if state.cheats.warp <= 1 { state.cheats.warp = 60 }
         return true
@@ -502,17 +519,17 @@ final class AppStore {
 
     /// Instantly completes the active run as if the full time was studied.
     func cheatFinishRun() {
-        guard state.cheats.unlocked, let run = state.activeRun else { return }
+        guard cheatsActive, let run = state.activeRun else { return }
         finishRun(at: run.realEndDate, completed: true)
     }
 
     func cheatAddCoins() {
-        guard state.cheats.unlocked else { return }
+        guard cheatsActive else { return }
         state.coins += 1_000
     }
 
     func cheatTeleport() {
-        guard state.cheats.unlocked, let leg = state.currentLeg else { return }
+        guard cheatsActive, let leg = state.currentLeg else { return }
         advance(by: leg.remainingKm)
     }
 

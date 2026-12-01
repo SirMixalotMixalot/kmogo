@@ -324,6 +324,19 @@ final class AppStoreTests: XCTestCase {
         XCTAssertEqual(store.state.runs.first!.duration, 42.195 * 360, accuracy: 0.01)
     }
 
+    func testAppStoreBuildsIgnoreCheatsEvenIfUnlocked() {
+        store.redeem(code: "ROAMFAST")
+        store.cheatsAllowed = false
+        XCTAssertFalse(store.cheatsActive)
+        XCTAssertEqual(store.warp, 1)
+        let coins = store.state.coins
+        store.cheatAddCoins()
+        XCTAssertEqual(store.state.coins, coins)
+        store.state.cheats = Cheats()
+        XCTAssertFalse(store.redeem(code: "ROAMFAST"))
+        XCTAssertFalse(store.state.cheats.unlocked)
+    }
+
     func testCheatsAreLockedByDefault() {
         let coins = store.state.coins
         store.cheatAddCoins()

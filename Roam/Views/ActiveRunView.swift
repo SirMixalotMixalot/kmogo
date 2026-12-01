@@ -324,7 +324,7 @@ struct ActiveRunView: View {
                     Text(fraction >= 1 ? "Finishing…" : "End run").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
-                if store.state.cheats.unlocked, !marketing {
+                if store.cheatsActive, !marketing {
                     Button {
                         store.cheatFinishRun()
                     } label: {

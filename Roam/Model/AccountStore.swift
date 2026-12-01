@@ -118,6 +118,21 @@ final class AccountStore {
         }
     }
 
+    /// Permanently deletes the signed-in account on the server, then signs out and removes
+    /// that account's journey from this device. The guest journey is left untouched.
+    @discardableResult
+    func deleteAccount(store: AppStore) async -> Bool {
+        await perform {
+            guard let userID = session?.user.id else { throw AccountError.signInRequired }
+            try await client.rpc("roam_delete_account").execute()
+            // The server already revoked every session; a failed logout call must not block cleanup.
+            try? await client.auth.signOut(scope: .local)
+            try apply(nil, store: store)
+            store.removeAccountCache(for: userID)
+            notice = "Your account and its data have been deleted."
+        }
+    }
+
     @discardableResult
     func requestPasswordReset(email: String) async -> Bool {
         await perform {

@@ -166,6 +166,39 @@ final class PasswordRecoveryTests: XCTestCase {
         XCTAssertFalse(account.isRecoveringPassword)
     }
 
+    func testDeletingAccountCallsServerSignsOutAndRemovesItsJourney() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        store = AppStore(fileURL: folder.appendingPathComponent("roam.json"), notificationsEnabled: false)
+        try await recover()
+        let userID = try XCTUnwrap(store.accountID)
+        let cache = folder.appendingPathComponent("roam-account-\(userID.uuidString.lowercased()).json")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: cache.path))
+
+        RecoveryHTTPStub.state.respond(to: "POST /rest/v1/rpc/roam_delete_account", status: 200, json: [:])
+        RecoveryHTTPStub.state.respond(to: "POST /auth/v1/logout", status: 200, json: [:])
+        let deleted = await account.deleteAccount(store: store)
+
+        XCTAssertTrue(deleted)
+        XCTAssertTrue(RecoveryHTTPStub.state.requests.contains { $0.url?.path == "/rest/v1/rpc/roam_delete_account" })
+        XCTAssertNil(account.session)
+        XCTAssertNil(store.accountID)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: cache.path))
+        XCTAssertNotNil(account.notice)
+    }
+
+    func testFailedAccountDeletionKeepsTheUserSignedIn() async throws {
+        try await recover()
+        RecoveryHTTPStub.state.respond(to: "POST /rest/v1/rpc/roam_delete_account", status: 500,
+                                       json: ["message": "Server unavailable"])
+        let deleted = await account.deleteAccount(store: store)
+        XCTAssertFalse(deleted)
+        XCTAssertNotNil(account.session)
+        XCTAssertNotNil(store.accountID)
+        XCTAssertNotNil(account.errorMessage)
+    }
+
     func testOnlyTheExactRecoveryCallbackIsHandled() async {
         for value in ["roam://join/group", "https://auth/recovery?code=test",
                       "roam://auth.evil.test/recovery?code=test", "roam://user@auth/recovery?code=test",
