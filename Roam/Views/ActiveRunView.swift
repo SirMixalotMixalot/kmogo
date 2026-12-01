@@ -29,6 +29,7 @@ struct ActiveRunView: View {
     @State private var showStreetView = true
     @State private var bigStreetView = false
     @State private var scene: MKLookAroundScene?
+    @State private var lookAroundTask: Task<Void, Never>?
     @State private var sceneChecked = false
     @State private var lastLookup = Date.distantPast
     @State private var lookupKm = -1.0
@@ -67,7 +68,10 @@ struct ActiveRunView: View {
         }
         .sensoryFeedback(.impact(weight: .medium), trigger: lastWholeKm)
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
+            lookAroundTask?.cancel()
+        }
         .confirmationDialog("End your run early?", isPresented: $confirmEnd, titleVisibility: .visible) {
             Button("End run", role: .destructive) { store.finishRun(completed: false) }
             Button("Keep running", role: .cancel) {}
@@ -126,18 +130,21 @@ struct ActiveRunView: View {
         if km - lookupKm >= 0.2 || lookupKm < 0, now.timeIntervalSince(lastLookup) >= 8 {
             lookupKm = km
             lastLookup = now
-            Task { await lookAround(at: here) }
+            lookAroundTask?.cancel()
+            lookAroundTask = Task { await lookAround(at: here) }
         }
     }
 
     private func lookAround(at c: Coordinate) async {
         if showStreetView {
             let found = try? await MKLookAroundSceneRequest(coordinate: c.cl).scene
+            guard !Task.isCancelled, showStreetView else { return }
             // Keep the last good scene when there's no coverage for a moment.
             if let found { scene = found }
             sceneChecked = true
         }
-        if let name = await PlaceNamer.street(at: c) { streetName = name }
+        guard !Task.isCancelled else { return }
+        if let name = await PlaceNamer.street(at: c), !Task.isCancelled { streetName = name }
     }
 
     private func showToast(_ text: String) {
@@ -211,9 +218,11 @@ struct ActiveRunView: View {
             }
             headerButton(satellite ? "globe.americas.fill" : "map") { satellite.toggle() }
             headerButton(showStreetView ? "binoculars.fill" : "binoculars") {
-                showStreetView.toggle()
+                withAnimation(.easeInOut(duration: 0.2)) { showStreetView.toggle() }
+                lookAroundTask?.cancel()
                 if showStreetView { lookupKm = -1; lastLookup = .distantPast }
             }
+            .accessibilityLabel(showStreetView ? "Hide Street View" : "Show Street View")
         }
         .padding(.horizontal, 14).padding(.vertical, 8)
         .background(.regularMaterial, in: Capsule())
@@ -236,8 +245,9 @@ struct ActiveRunView: View {
 
     private var streetViewCard: some View {
         ZStack {
-            if scene != nil {
-                LookAroundPreview(scene: $scene, allowsNavigation: false, badgePosition: .bottomTrailing)
+            if let scene {
+                StableLookAroundPreview(scene: scene)
+                    .transaction { $0.animation = nil }
             } else {
                 VStack(spacing: 4) {
                     Image(systemName: sceneChecked ? "tree.fill" : "binoculars").font(.title2)
@@ -253,11 +263,25 @@ struct ActiveRunView: View {
         .frame(height: bigStreetView ? 260 : 130)
         .clipShape(RoundedRectangle(cornerRadius: 18))
         .overlay(alignment: .topTrailing) {
-            Button {
-                withAnimation(.spring) { bigStreetView.toggle() }
-            } label: {
-                Image(systemName: bigStreetView ? "chevron.up" : "chevron.down")
-                    .font(.caption.bold()).padding(7).background(.thinMaterial, in: Circle())
+            HStack(spacing: 6) {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) { bigStreetView.toggle() }
+                } label: {
+                    Image(systemName: bigStreetView ? "chevron.up" : "chevron.down")
+                        .font(.caption.bold()).padding(8).background(.thinMaterial, in: Circle())
+                }
+                .accessibilityLabel(bigStreetView ? "Shrink Street View" : "Expand Street View")
+                Button {
+                    lookAroundTask?.cancel()
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        showStreetView = false
+                        bigStreetView = false
+                    }
+                } label: {
+                    Image(systemName: "xmark").font(.caption.bold())
+                        .padding(8).background(.thinMaterial, in: Circle())
+                }
+                .accessibilityLabel("Hide Street View")
             }
             .padding(6)
         }

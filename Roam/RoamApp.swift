@@ -27,6 +27,7 @@ enum Theme {
 
 struct RootView: View {
     @State private var blocker = AppBlocker.shared
+    @State private var runActivity = RunLiveActivityController()
     @State private var pendingProfile: ProfileLink?
     @Environment(AppStore.self) private var store
     @Environment(AccountStore.self) private var account
@@ -93,6 +94,11 @@ struct RootView: View {
             case .active: store.appDidBecomeActive()
             default: break
             }
+            synchronizeRunActivity()
+        }
+        .onChange(of: store.state.activeRun) { _, _ in synchronizeRunActivity() }
+        .onChange(of: account.isRestoring) { _, restoring in
+            if !restoring { synchronizeRunActivity() }
         }
         .alert("App blocking", isPresented: Binding(
             get: { blocker.errorMessage != nil },
@@ -129,6 +135,7 @@ struct RootView: View {
             if !RoamApp.isTesting {
                 store.appBlocker = .shared
                 store.appBlocker?.synchronize(until: store.state.activeRun?.realEndDate)
+                synchronizeRunActivity()
             }
         }
         .task {
@@ -150,6 +157,15 @@ struct RootView: View {
         .onChange(of: store.state.runs.count) { _, _ in
             Task { await account.refresh(store: store) }
         }
+    }
+
+    private func synchronizeRunActivity() {
+        guard !RoamApp.isTesting, !account.isRestoring else { return }
+        let presentation = store.state.activeRun.map {
+            RunActivityPresentation(run: $0, destination: store.state.currentLeg?.to.name,
+                                    strict: store.state.profile?.strictMode == true)
+        }
+        runActivity.synchronize(presentation)
     }
 }
 
