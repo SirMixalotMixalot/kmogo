@@ -121,7 +121,7 @@ struct SettingsView: View {
     @State private var addingRuns = false
 
     @ViewBuilder private var cheatSection: some View {
-        if store.state.cheats.unlocked {
+        if store.cheatsActive {
             Section {
                 Picker("Time warp", selection: Binding(
                     get: { store.state.cheats.warp },
@@ -194,7 +194,7 @@ struct SettingsView: View {
                     Text("If you leave Roam for more than a minute during a run, your runner stops and the run ends.")
                 }
                 Section("App blocking") { AppBlockingView() }
-                cheatSection
+                if store.cheatsAllowed { cheatSection }
                 Section {
                     Button("Reset all progress", role: .destructive) { confirmReset = true }
                 }

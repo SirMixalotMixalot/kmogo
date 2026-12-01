@@ -135,6 +135,7 @@ struct RootView: View {
             guard !RoamApp.isTesting else { return }
             await account.observeAuth(store: store)
         }
+        .task { store.cheatsAllowed = await BuildChannel.isPrerelease() }
         .task(id: scenePhase) {
             guard scenePhase == .active, !RoamApp.isTesting else { return }
             while !Task.isCancelled {
