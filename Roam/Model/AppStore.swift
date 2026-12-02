@@ -354,12 +354,47 @@ final class AppStore {
 
     private func begin(_ run: ActiveRun) {
         state.activeRun = run
-        appBlocker?.synchronize(until: run.realEndDate)
         arrivedCity = nil
+        synchronizeRunServices()
+    }
+
+    var blockingEndDate: Date? {
+        guard let run = state.activeRun, !run.isPaused else { return nil }
+        return run.realEndDate
+    }
+
+    /// Reconcile services on start/resume and after restoring a session.
+    func synchronizeRunServices() {
+        appBlocker?.synchronize(until: blockingEndDate)
         guard notificationsEnabled else { return }
+        Notifier.cancel([Notifier.finishID, Notifier.strictID])
+        guard let run = state.activeRun, !run.isPaused || run.group != nil else { return }
         Notifier.schedule(id: Notifier.finishID, at: run.realEndDate,
-                          title: "🏁 Run complete!",
-                          body: "You ran \(Fmt.km(run.plannedKm, digits: 1)) km. Come grab your run card.")
+                          title: run.group == nil ? "🏁 Run complete!" : "🏁 Group session finished!",
+                          body: "Open Roam to see your logged study time and virtual distance.")
+    }
+
+    func pauseRun() {
+        guard var run = state.activeRun, !run.isPaused, run.backgroundedAt == nil else { return }
+        let now = clock()
+        guard now < run.realEndDate else { tick(); return }
+        guard now >= run.startDate else { return }
+        run.pausedAt = now
+        state.activeRun = run
+        synchronizeRunServices()
+    }
+
+    func resumeRun() {
+        guard var run = state.activeRun, let pausedAt = run.pausedAt else { return }
+        let now = clock()
+        if run.group != nil, now >= run.realEndDate {
+            finishRun(at: run.realEndDate, completed: true)
+            return
+        }
+        run.pausedDuration = run.totalPausedDuration + max(0, now.timeIntervalSince(pausedAt))
+        run.pausedAt = nil
+        state.activeRun = run
+        synchronizeRunServices()
     }
 
     // MARK: - Finishing runs
@@ -472,13 +507,14 @@ final class AppStore {
     /// Called every second while running, and on launch.
     func tick() {
         guard let run = state.activeRun, run.backgroundedAt == nil else { return }
+        guard !run.isPaused || run.group != nil else { return }
         if clock() >= run.realEndDate { finishRun(at: run.realEndDate, completed: true) }
     }
 
     // MARK: - Focus / strict mode
 
     func appDidBackground() {
-        guard var run = state.activeRun, run.backgroundedAt == nil else { return }
+        guard var run = state.activeRun, !run.isPaused, run.backgroundedAt == nil else { return }
         let now = clock()
         guard now < run.realEndDate else { return }
         run.backgroundedAt = now

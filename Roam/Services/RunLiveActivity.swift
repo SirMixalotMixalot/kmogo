@@ -13,10 +13,15 @@ struct RunActivityPresentation: Equatable {
         runID = run.id
         title = run.kind == .journey ? "Toward \(destination ?? "your destination")" : "Explore run"
         distance = "\(Fmt.km(run.plannedKm, digits: 1)) virtual km"
-        let returnBy = strict ? run.backgroundedAt.map {
+        let returnBy = strict && !run.isPaused ? run.backgroundedAt.map {
             min($0.addingTimeInterval(AppStore.strictGrace), run.realEndDate)
         } : nil
-        state = .init(startedAt: run.startDate, endsAt: run.realEndDate, returnBy: returnBy)
+        state = .init(startedAt: run.group == nil ? run.studyStartDate : run.startDate,
+                      endsAt: run.realEndDate, returnBy: returnBy,
+                      pausedAt: run.pausedAt,
+                      pausedFraction: run.pausedAt.map { run.fraction(at: $0) },
+                      groupEndsAt: run.group?.end,
+                      progressStartedAt: run.studyStartDate, progressEndsAt: run.studyEndDate)
     }
 }
 
@@ -39,7 +44,8 @@ final class RunLiveActivityController {
 
     private func reconcile(_ presentation: RunActivityPresentation?) async {
         let activities = Activity<RunActivityAttributes>.activities
-        guard let presentation, presentation.state.endsAt > Date() else {
+        guard let presentation,
+              presentation.state.isPausedSolo || presentation.state.endsAt > Date() else {
             for activity in activities { await activity.end(nil, dismissalPolicy: .immediate) }
             return
         }
@@ -49,7 +55,8 @@ final class RunLiveActivityController {
             await activity.end(nil, dismissalPolicy: .immediate)
         }
         let content = ActivityContent(state: presentation.state,
-                                      staleDate: presentation.state.returnBy ?? presentation.state.endsAt)
+                                      staleDate: presentation.state.isPausedSolo ? nil
+                                          : (presentation.state.returnBy ?? presentation.state.endsAt))
         if let current {
             if current.content.state != presentation.state { await current.update(content) }
         } else if ActivityAuthorizationInfo().areActivitiesEnabled,

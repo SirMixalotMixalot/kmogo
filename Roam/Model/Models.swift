@@ -145,16 +145,31 @@ struct ActiveRun: Codable, Equatable {
     var studyGoal: String?
     var distractions = 0
     var backgroundedAt: Date?
+    /// Wall-clock break time. Optional fields keep existing saved runs readable.
+    var pausedAt: Date?
+    var pausedDuration: TimeInterval?
 
-    var realEndDate: Date { startDate.addingTimeInterval(duration / max(warp, 1)) }
+    var isPaused: Bool { pausedAt != nil }
+    var totalPausedDuration: TimeInterval { max(0, pausedDuration ?? 0) }
+    var realEndDate: Date {
+        group?.end ?? startDate.addingTimeInterval(duration / max(warp, 1) + totalPausedDuration)
+    }
+    /// Used by animated progress views; breaks never advance personal progress.
+    var studyStartDate: Date { startDate.addingTimeInterval(totalPausedDuration) }
+    var studyEndDate: Date { studyStartDate.addingTimeInterval(duration / max(warp, 1)) }
 
     func elapsed(at now: Date) -> TimeInterval {
-        min(duration, max(0, now.timeIntervalSince(startDate) * max(warp, 1)))
+        let end = min(now, group?.end ?? now)
+        let creditedThrough = min(pausedAt ?? end, end)
+        return min(duration, max(0, (creditedThrough.timeIntervalSince(startDate) - totalPausedDuration) * max(warp, 1)))
     }
 
     func fraction(at now: Date) -> Double { duration > 0 ? elapsed(at: now) / duration : 1 }
     func distanceKm(at now: Date) -> Double { plannedKm * fraction(at: now) }
-    func remaining(at now: Date) -> TimeInterval { duration - elapsed(at: now) }
+    func remaining(at now: Date) -> TimeInterval {
+        if group != nil { return max(0, realEndDate.timeIntervalSince(now)) }
+        return duration - elapsed(at: now)
+    }
 
     private func trackKm(at now: Date, _ t: Track) -> Double {
         guard routeKm > 0 else { return 0 }

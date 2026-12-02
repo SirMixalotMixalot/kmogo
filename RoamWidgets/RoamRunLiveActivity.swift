@@ -29,7 +29,7 @@ struct RoamRunLiveActivity: Widget {
                         .font(.system(size: 32, weight: .bold, design: .rounded))
                         .frame(width: 150, alignment: .trailing)
                 }
-                ProgressView(timerInterval: context.state.startedAt...context.state.endsAt, countsDown: false)
+                progress(context.state)
                     .tint(roamOrange)
             }
             .padding(16)
@@ -40,7 +40,7 @@ struct RoamRunLiveActivity: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Label("Roam", systemImage: "figure.run").foregroundStyle(roamOrange)
+                    Label("Roam", systemImage: context.state.isPaused ? "pause.fill" : "figure.run").foregroundStyle(roamOrange)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     countdown(context.state).font(.title3.bold()).frame(width: 130, alignment: .trailing)
@@ -50,16 +50,16 @@ struct RoamRunLiveActivity: Widget {
                         Text(context.state.returnBy == nil ? context.attributes.title : "Return to Roam")
                             .font(.headline).lineLimit(1)
                         Text(status(context)).font(.caption).foregroundStyle(.secondary)
-                        ProgressView(timerInterval: context.state.startedAt...context.state.endsAt, countsDown: false)
+                        progress(context.state)
                             .tint(roamOrange)
                     }
                 }
             } compactLeading: {
-                Image(systemName: "figure.run").foregroundStyle(roamOrange)
+                Image(systemName: context.state.isPaused ? "pause.fill" : "figure.run").foregroundStyle(roamOrange)
             } compactTrailing: {
                 countdown(context.state).font(.caption.monospacedDigit()).frame(width: 64)
             } minimal: {
-                Image(systemName: "timer").foregroundStyle(roamOrange)
+                Image(systemName: context.state.isPaused ? "pause.fill" : "timer").foregroundStyle(roamOrange)
             }
             .widgetURL(URL(string: "roam://run"))
             .keylineTint(roamOrange)
@@ -67,15 +67,32 @@ struct RoamRunLiveActivity: Widget {
     }
 
     private func countdown(_ state: RunActivityAttributes.ContentState) -> some View {
-        Text(timerInterval: state.countdown, countsDown: true, showsHours: true)
+        Text(timerInterval: state.countdown, pauseTime: state.countdownPauseTime,
+             countsDown: true, showsHours: true)
             .monospacedDigit().multilineTextAlignment(.trailing)
             .minimumScaleFactor(0.7).lineLimit(1)
     }
 
+    @ViewBuilder
+    private func progress(_ state: RunActivityAttributes.ContentState) -> some View {
+        if let fraction = state.pausedFraction {
+            ProgressView(value: fraction)
+        } else {
+            ProgressView(timerInterval: state.progressInterval, countsDown: false)
+        }
+    }
+
     private func status(_ context: ActivityViewContext<RunActivityAttributes>) -> String {
+        if context.state.isPaused {
+            if context.state.groupEndsAt != nil {
+                return context.isStale ? "Group finished · open Roam" : "Paused · group ends in"
+            }
+            return "Paused · open Roam to resume"
+        }
         if context.state.returnBy != nil {
             return context.isStale ? "Open Roam to check your run" : "Strict mode · return within"
         }
-        return context.isStale ? "Timer finished · open Roam" : "Focus time remaining"
+        return context.isStale ? "Timer finished · open Roam"
+            : (context.state.groupEndsAt == nil ? "Study time remaining" : "Group session remaining")
     }
 }

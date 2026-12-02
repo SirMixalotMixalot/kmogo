@@ -49,7 +49,7 @@ struct ActiveRunView: View {
             ZStack {
                 map(now: now).ignoresSafeArea()
                 if follow {
-                    RunnerSprite(size: 46, warp: run.warp)
+                    RunnerSprite(size: 46, warp: run.warp, paused: run.isPaused)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .ignoresSafeArea()
                         .allowsHitTesting(false)
@@ -67,14 +67,15 @@ struct ActiveRunView: View {
             }
         }
         .sensoryFeedback(.impact(weight: .medium), trigger: lastWholeKm)
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onAppear { UIApplication.shared.isIdleTimerDisabled = !run.isPaused }
+        .onChange(of: run.isPaused) { _, paused in UIApplication.shared.isIdleTimerDisabled = !paused }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
             lookAroundTask?.cancel()
         }
         .confirmationDialog("End your run early?", isPresented: $confirmEnd, titleVisibility: .visible) {
             Button("End run", role: .destructive) { store.finishRun(completed: false) }
-            Button("Keep running", role: .cancel) {}
+            Button(run.isPaused ? "Keep paused" : "Keep running", role: .cancel) {}
         } message: {
             Text("You'll keep the distance you've covered, but only earn half the coins.")
         }
@@ -188,7 +189,7 @@ struct ActiveRunView: View {
                 }
             }
             if !follow {
-                Annotation("", coordinate: here.cl) { RunnerSprite(size: 34, warp: run.warp) }
+                Annotation("", coordinate: here.cl) { RunnerSprite(size: 34, warp: run.warp, paused: run.isPaused) }
             }
         }
         .mapStyle(satellite ? .hybrid(elevation: .realistic, pointsOfInterest: .excludingAll)
@@ -297,7 +298,9 @@ struct ActiveRunView: View {
                     .font(.system(size: 60, weight: .heavy, design: .rounded).monospacedDigit())
                     .contentTransition(.numericText(countsDown: true))
                 HStack(spacing: 6) {
-                    Text("of focus left")
+                    Text(run.isPaused
+                         ? (run.group == nil ? "paused · no study time is being logged" : "until the group finishes · paused")
+                         : (run.group == nil ? "of study time left" : "until the group finishes"))
                     if run.warp > 1, !marketing {
                         Text("⏩ \(Int(run.warp))× warp").font(.caption.bold()).foregroundStyle(Theme.orange)
                     }
@@ -314,7 +317,14 @@ struct ActiveRunView: View {
                 StatTile(label: "Pace", value: Fmt.pace(run.paceSecPerKm), unit: "/km")
                 StatTile(label: "Logged time", value: Fmt.clock(run.elapsed(at: now).rounded(.down)))
             }
-            if store.state.profile?.strictMode == true {
+            if run.group != nil {
+                Text("Shared finish time. Only your active study time earns distance.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if run.isPaused {
+                Label("On a break. Your selected apps are available.", systemImage: "pause.circle")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else if store.state.profile?.strictMode == true {
                 Label("Strict mode: leaving Roam for over a minute ends your run.", systemImage: "lock.fill")
                     .font(.caption).foregroundStyle(.secondary)
             } else if run.distractions > 0 {
@@ -322,6 +332,14 @@ struct ActiveRunView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             HStack(spacing: 10) {
+                Button {
+                    if run.isPaused { store.resumeRun() } else { store.pauseRun() }
+                } label: {
+                    Label(run.isPaused ? "Resume" : "Pause", systemImage: run.isPaused ? "play.fill" : "pause.fill")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(run.group != nil && now >= run.realEndDate)
                 Button(role: .destructive) {
                     confirmEnd = true
                 } label: {
@@ -350,20 +368,25 @@ struct ActiveRunView: View {
 struct RunnerSprite: View {
     var size: CGFloat = 46
     var warp: Double = 1
+    var paused = false
 
     var body: some View {
-        TimelineView(.animation) { ctx in
-            let cadence = min(2.8 * sqrt(max(warp, 1)), 9)
-            let t = ctx.date.timeIntervalSinceReferenceDate * cadence
-            let stride = abs(sin(t * .pi))
-            ZStack {
-                Ellipse()
-                    .fill(.black.opacity(0.28))
-                    .frame(width: size * (0.75 - 0.15 * stride), height: size * 0.2)
-                    .offset(y: size * 0.62)
-                RunnerDot(size: size)
-                    .offset(y: -stride * size * 0.2)
-                    .rotationEffect(.degrees(sin(t * .pi) * 5))
+        if paused {
+            RunnerDot(size: size)
+        } else {
+            TimelineView(.animation) { ctx in
+                let cadence = min(2.8 * sqrt(max(warp, 1)), 9)
+                let t = ctx.date.timeIntervalSinceReferenceDate * cadence
+                let stride = abs(sin(t * .pi))
+                ZStack {
+                    Ellipse()
+                        .fill(.black.opacity(0.28))
+                        .frame(width: size * (0.75 - 0.15 * stride), height: size * 0.2)
+                        .offset(y: size * 0.62)
+                    RunnerDot(size: size)
+                        .offset(y: -stride * size * 0.2)
+                        .rotationEffect(.degrees(sin(t * .pi) * 5))
+                }
             }
         }
     }
@@ -400,7 +423,7 @@ struct GroupRunCreateView: View {
                         ForEach([1, 2, 5, 10, 15, 30], id: \.self) { Text("\($0) min").tag($0) }
                     }
                 } footer: {
-                    Text("Everyone who opens your invite starts and finishes at exactly the same time. Late joiners run the rest of the way with you.")
+                    Text("Group members share a finish time. Late joiners and anyone taking a break earn distance only for their own logged study time.")
                 }
                 Section {
                     Button {
