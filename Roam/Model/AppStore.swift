@@ -304,6 +304,7 @@ final class AppStore {
                         plannedKm: km, paceSecPerKm: pace, route: plan.route, routeKm: plan.routeKm,
                         legID: leg.id, startProgressKm: leg.progressKm,
                         studyGoal: StudyGoal.normalized(studyGoal)))
+        studyGoalDraft = ""
     }
 
     /// A free run along `route` (already fit to `km`).
@@ -312,6 +313,7 @@ final class AppStore {
         begin(ActiveRun(kind: .explore, startDate: clock(), duration: durationFor(km: km), warp: warp,
                         plannedKm: km, paceSecPerKm: pace, route: route, routeKm: Track(route).totalKm,
                         studyGoal: StudyGoal.normalized(studyGoal)))
+        studyGoalDraft = ""
     }
 
     func createInvite(km: Double, startsIn: TimeInterval) -> GroupInvite {
@@ -347,11 +349,11 @@ final class AppStore {
         run.studyGoal = StudyGoal.normalized(studyGoal)
         lobbyInvite = nil
         begin(run)
+        studyGoalDraft = ""
     }
 
     private func begin(_ run: ActiveRun) {
         state.activeRun = run
-        studyGoalDraft = ""
         appBlocker?.synchronize(until: run.realEndDate)
         arrivedCity = nil
         guard notificationsEnabled else { return }
