@@ -62,6 +62,30 @@ struct Leg: Codable, Hashable, Identifiable {
 
 // MARK: - Runs
 
+enum StudyGoal {
+    static let characterLimit = 200
+
+    static func normalized(_ text: String?) -> String? {
+        guard let text else { return nil }
+        let trimmed = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(characterLimit))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+}
+
+enum StudyGoalOutcome: String, Codable, CaseIterable, Identifiable {
+    case done, partly, notYet
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .done: "Done"
+        case .partly: "Partly"
+        case .notYet: "Not yet"
+        }
+    }
+}
+
 struct RunRecord: Codable, Hashable, Identifiable {
     var id = UUID()
     var startDate: Date
@@ -78,6 +102,9 @@ struct RunRecord: Codable, Hashable, Identifiable {
     var distractions: Int
     var coins: Int
     var explore: Bool = false
+    /// Private, optional self-reflection; independent of timer completion.
+    var studyGoal: String?
+    var goalOutcome: StudyGoalOutcome?
 
     var duration: TimeInterval { endDate.timeIntervalSince(startDate) }
     var isGroup: Bool { groupHost != nil }
@@ -117,6 +144,7 @@ struct ActiveRun: Codable, Equatable {
     var group: GroupInvite?
     var distractions = 0
     var backgroundedAt: Date?
+    var studyGoal: String?
 
     var realEndDate: Date { startDate.addingTimeInterval(duration / max(warp, 1)) }
 

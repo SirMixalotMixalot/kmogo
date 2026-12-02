@@ -61,6 +61,7 @@ struct RunSetupView: View {
     }
 
     var body: some View {
+        @Bindable var store = store
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
@@ -75,6 +76,7 @@ struct RunSetupView: View {
                     }
                     modeHint
                     distancePicker
+                    StudyGoalInput(text: $store.studyGoalDraft)
                     AppBlockingView()
                     startButtons
                 }
@@ -294,7 +296,7 @@ struct RunSetupView: View {
 
     private var distancePicker: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Distance").font(.headline)
+            Text("Virtual distance").font(.headline)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(RunPreset.allCases) { p in
@@ -326,13 +328,13 @@ struct RunSetupView: View {
         VStack(spacing: 10) {
             Button {
                 switch effectiveMode {
-                case .journey: store.startRun(km: km)
-                case .explore: store.startExplore(route: preview, km: km)
+                case .journey: store.startRun(km: km, studyGoal: store.studyGoalDraft)
+                case .explore: store.startExplore(route: preview, km: km, studyGoal: store.studyGoalDraft)
                 }
             } label: {
                 VStack(spacing: 2) {
                     Text(effectiveMode == .explore ? "Start explore run" : "Start run").font(.headline)
-                    Text("\(Fmt.km(km, digits: 1)) km · \(Fmt.duration(store.durationFor(km: km))) of focus\(store.warp > 1 ? " · ⏩ \(Int(store.warp))×" : "")")
+                    Text("\(Fmt.km(km, digits: 1)) virtual km · \(Fmt.duration(store.durationFor(km: km))) of study\(store.warp > 1 ? " · ⏩ \(Int(store.warp))×" : "")")
                         .font(.caption).opacity(0.85)
                 }
                 .frame(maxWidth: .infinity)

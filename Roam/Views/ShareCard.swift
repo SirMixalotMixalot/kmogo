@@ -77,7 +77,7 @@ struct ShareCardView: View {
     private var stats: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(record.isGroup ? "GROUP STUDY RUN" : "STUDY RUN")
+                Text(record.isGroup ? "VIRTUAL GROUP STUDY RUN" : "VIRTUAL STUDY RUN")
                     .font(.system(size: 12, weight: .bold)).tracking(2)
                     .foregroundStyle(Theme.orange)
                 Text(record.routeLabel)
@@ -88,8 +88,8 @@ struct ShareCardView: View {
                 }
             }
             HStack(alignment: .top, spacing: 18) {
-                stat("Distance", Fmt.km(record.distanceKm), "km")
-                stat("Focus time", Fmt.duration(record.duration), nil)
+                stat("Virtual distance", Fmt.km(record.distanceKm), "km")
+                stat("Logged study time", Fmt.duration(record.duration), nil)
                 stat("Pace", Fmt.pace(record.paceSecPerKm), "/km")
             }
             if isSticker {
@@ -104,6 +104,7 @@ struct ShareCardView: View {
     private func stat(_ label: String, _ value: String, _ unit: String?) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label.uppercased()).font(.system(size: 10, weight: .bold)).tracking(1).opacity(0.7)
+                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
             HStack(alignment: .firstTextBaseline, spacing: 2) {
                 Text(value).font(.system(size: 28, weight: .heavy, design: .rounded)).minimumScaleFactor(0.5)
                 if let unit { Text(unit).font(.system(size: 13, weight: .semibold)).opacity(0.8) }
