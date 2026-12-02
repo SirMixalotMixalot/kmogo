@@ -142,9 +142,9 @@ struct ActiveRun: Codable, Equatable {
     var legID: UUID?
     var startProgressKm: Double = 0
     var group: GroupInvite?
+    var studyGoal: String?
     var distractions = 0
     var backgroundedAt: Date?
-    var studyGoal: String?
 
     var realEndDate: Date { startDate.addingTimeInterval(duration / max(warp, 1)) }
 
