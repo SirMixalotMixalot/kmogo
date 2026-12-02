@@ -305,10 +305,14 @@ struct ActiveRunView: View {
                 .font(.subheadline).foregroundStyle(.secondary)
             }
             LegProgressBar(fraction: fraction)
+            if let goal = run.studyGoal {
+                Label(goal, systemImage: "target")
+                    .font(.subheadline).lineLimit(3)
+            }
             HStack {
-                StatTile(label: "Distance", value: Fmt.km(run.distanceKm(at: now)), unit: "/ \(Fmt.km(run.plannedKm, digits: 1)) km")
+                StatTile(label: "Virtual distance", value: Fmt.km(run.distanceKm(at: now)), unit: "/ \(Fmt.km(run.plannedKm, digits: 1)) km")
                 StatTile(label: "Pace", value: Fmt.pace(run.paceSecPerKm), unit: "/km")
-                StatTile(label: "Elapsed", value: Fmt.clock(run.elapsed(at: now).rounded(.down)))
+                StatTile(label: "Logged time", value: Fmt.clock(run.elapsed(at: now).rounded(.down)))
             }
             if store.state.profile?.strictMode == true {
                 Label("Strict mode: leaving Roam for over a minute ends your run.", systemImage: "lock.fill")
@@ -432,6 +436,7 @@ struct LobbyView: View {
     private var isHost: Bool { invite.host == store.state.profile?.name }
 
     var body: some View {
+        @Bindable var store = store
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let now = context.date
             VStack(spacing: 24) {
@@ -451,6 +456,7 @@ struct LobbyView: View {
                 }
 
                 status(now: now)
+                StudyGoalInput(text: $store.studyGoalDraft)
 
                 ShareLink(item: invite.url, message: Text(invite.shareMessage)) {
                     Label("Invite friends", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
@@ -462,7 +468,8 @@ struct LobbyView: View {
             .padding()
             .onChange(of: Int(now.timeIntervalSince1970)) {
                 if now >= invite.start, now < invite.end, !store.isStartingGroup {
-                    Task { await store.startGroupRun(invite) }
+                    let goal = store.studyGoalDraft
+                    Task { await store.startGroupRun(invite, studyGoal: goal) }
                 }
             }
         }

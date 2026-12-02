@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct RunSummaryView: View {
+    @Environment(AppStore.self) private var store
     let record: RunRecord
     var arrivedCity: City?
     var isNew: Bool
@@ -10,12 +11,14 @@ struct RunSummaryView: View {
     @State private var mapImage: UIImage?
     @State private var rendered: UIImage?
     @State private var copied = false
+    private var currentRecord: RunRecord { store.run(id: record.id) ?? record }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 20) {
                     header
+                    if let goal = currentRecord.studyGoal { reflection(goal: goal) }
                     if let city = arrivedCity { arrival(city) }
                     preview
                     Picker("Style", selection: $style) {
@@ -41,10 +44,40 @@ struct RunSummaryView: View {
             Text(record.completed ? "🏁" : "🛑").font(.system(size: 52))
             Text(record.completed ? "Run complete!" : "Run ended early")
                 .font(.largeTitle.bold())
-            Text("\(Fmt.km(record.distanceKm)) km · \(Fmt.duration(record.duration)) of focus")
+            Text("\(Fmt.km(record.distanceKm)) virtual km · \(Fmt.duration(record.duration)) logged study time")
                 .font(.headline).foregroundStyle(.secondary)
         }
         .padding(.top, 8)
+    }
+
+    private func reflection(goal: String) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("Your study goal", systemImage: "target").font(.headline)
+            Text(goal).frame(maxWidth: .infinity, alignment: .leading)
+            Text("How did it go?").font(.subheadline.bold())
+            ViewThatFits(in: .horizontal) {
+                HStack { outcomeButtons }
+                VStack(alignment: .leading) { outcomeButtons }
+            }
+            Text("You can skip this or change your answer later. Goals and reflections stay off your shared card.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .padding()
+        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private var outcomeButtons: some View {
+        ForEach(StudyGoalOutcome.allCases) { outcome in
+            Button {
+                store.recordGoalOutcome(outcome, for: record.id)
+            } label: {
+                Label(outcome.title, systemImage: currentRecord.goalOutcome == outcome ? "checkmark.circle.fill" : "circle")
+                    .fixedSize()
+            }
+            .buttonStyle(.bordered)
+            .tint(currentRecord.goalOutcome == outcome ? Theme.orange : .gray)
+            .accessibilityValue(currentRecord.goalOutcome == outcome ? "Selected" : "Not selected")
+        }
     }
 
     private func arrival(_ city: City) -> some View {

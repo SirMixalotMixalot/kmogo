@@ -20,6 +20,8 @@ final class AppStore {
     var appBlocker: AppBlocker?
     var isRouting = false
     var isStartingGroup = false
+    /// Shared between solo setup and the group lobby; never included in invite links.
+    var studyGoalDraft = ""
 
     static let strictGrace: TimeInterval = 60
     static let coinsPerKm = 10.0
@@ -121,6 +123,7 @@ final class AppStore {
         arrivedCity = nil
         isRouting = false
         isStartingGroup = false
+        studyGoalDraft = ""
         if let run = state.activeRun { begin(run) }
         appDidBecomeActive()
     }
@@ -172,6 +175,7 @@ final class AppStore {
         pendingWork = nil
         isRouting = false
         isStartingGroup = false
+        studyGoalDraft = ""
         if notificationsEnabled { Notifier.cancel([Notifier.finishID, Notifier.strictID]) }
         state = GameState()
         lobbyInvite = nil
@@ -294,18 +298,20 @@ final class AppStore {
 
     // MARK: - Starting runs
 
-    func startRun(km: Double) {
+    func startRun(km: Double, studyGoal: String? = nil) {
         guard state.activeRun == nil, let leg = state.currentLeg, let plan = journeyRoute(km: km) else { return }
         begin(ActiveRun(kind: .journey, startDate: clock(), duration: durationFor(km: km), warp: warp,
                         plannedKm: km, paceSecPerKm: pace, route: plan.route, routeKm: plan.routeKm,
-                        legID: leg.id, startProgressKm: leg.progressKm))
+                        legID: leg.id, startProgressKm: leg.progressKm,
+                        studyGoal: StudyGoal.normalized(studyGoal)))
     }
 
     /// A free run along `route` (already fit to `km`).
-    func startExplore(route: [Coordinate], km: Double) {
+    func startExplore(route: [Coordinate], km: Double, studyGoal: String? = nil) {
         guard state.activeRun == nil, route.count >= 2, km > 0 else { return }
         begin(ActiveRun(kind: .explore, startDate: clock(), duration: durationFor(km: km), warp: warp,
-                        plannedKm: km, paceSecPerKm: pace, route: route, routeKm: Track(route).totalKm))
+                        plannedKm: km, paceSecPerKm: pace, route: route, routeKm: Track(route).totalKm,
+                        studyGoal: StudyGoal.normalized(studyGoal)))
     }
 
     func createInvite(km: Double, startsIn: TimeInterval) -> GroupInvite {
@@ -315,7 +321,7 @@ final class AppStore {
 
     /// Joins a group run. Late joiners run the remaining part, finishing with everyone.
     /// Follows your journey if you have a destination, otherwise explores nearby.
-    func startGroupRun(_ invite: GroupInvite) async {
+    func startGroupRun(_ invite: GroupInvite, studyGoal: String? = nil) async {
         guard state.activeRun == nil, !isStartingGroup else { return }
         let version = journeyVersion
         isStartingGroup = true
@@ -338,12 +344,14 @@ final class AppStore {
         guard journeyVersion == version, !Task.isCancelled, state.activeRun == nil else { return }
         run.duration = invite.end.timeIntervalSince(start)
         run.group = invite
+        run.studyGoal = StudyGoal.normalized(studyGoal)
         lobbyInvite = nil
         begin(run)
     }
 
     private func begin(_ run: ActiveRun) {
         state.activeRun = run
+        studyGoalDraft = ""
         appBlocker?.synchronize(until: run.realEndDate)
         arrivedCity = nil
         guard notificationsEnabled else { return }
@@ -386,7 +394,8 @@ final class AppStore {
                                plannedKm: run.plannedKm, distanceKm: km, paceSecPerKm: run.paceSecPerKm,
                                path: path, legFrom: from, legTo: to,
                                completed: didComplete, groupHost: run.group?.host,
-                               distractions: run.distractions, coins: coins, explore: run.kind == .explore)
+                                distractions: run.distractions, coins: coins, explore: run.kind == .explore,
+                                studyGoal: run.studyGoal)
 
         appBlocker?.stop()
         state.activeRun = nil
@@ -406,6 +415,12 @@ final class AppStore {
                 await self.finishExplore(record.id, start: named ? start : nil, end: endCoordinate, moved: km > 0.01)
             }
         }
+    }
+
+    func recordGoalOutcome(_ outcome: StudyGoalOutcome, for runID: UUID) {
+        guard let index = state.runs.firstIndex(where: { $0.id == runID }),
+              StudyGoal.normalized(state.runs[index].studyGoal) != nil else { return }
+        state.runs[index].goalOutcome = outcome
     }
 
     /// Reverse-geocodes a run's end (and optionally start), collecting new places.
