@@ -439,33 +439,34 @@ struct LobbyView: View {
         @Bindable var store = store
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let now = context.date
-            VStack(spacing: 24) {
-                HStack {
-                    Button("Leave") { store.lobbyInvite = nil }
-                    Spacer()
-                }
-                Spacer()
-                Image(systemName: "person.3.fill").font(.system(size: 54)).foregroundStyle(Theme.orange)
-                    .symbolEffect(.pulse, options: .repeating)
-                VStack(spacing: 6) {
-                    Text(isHost ? "Your group run" : "\(invite.host)'s group run").font(.title.bold())
-                    Text("\(invite.title) · \(Fmt.duration(invite.duration)) of focus")
-                        .foregroundStyle(.secondary)
-                    Text(store.state.currentLeg.map { "You'll run toward \($0.to.name)." } ?? "You'll explore around \(store.state.currentCity?.name ?? "you").")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
+            ScrollView {
+                VStack(spacing: 24) {
+                    HStack {
+                        Button("Leave") { store.lobbyInvite = nil }
+                        Spacer()
+                    }
+                    Image(systemName: "person.3.fill").font(.system(size: 54)).foregroundStyle(Theme.orange)
+                        .symbolEffect(.pulse, options: .repeating)
+                    VStack(spacing: 6) {
+                        Text(isHost ? "Your group run" : "\(invite.host)'s group run").font(.title.bold())
+                        Text("\(invite.title) · \(Fmt.duration(invite.duration)) of focus")
+                            .foregroundStyle(.secondary)
+                        Text(store.state.currentLeg.map { "You'll run toward \($0.to.name)." } ?? "You'll explore around \(store.state.currentCity?.name ?? "you").")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
 
-                status(now: now)
-                StudyGoalInput(text: $store.studyGoalDraft)
+                    status(now: now)
+                    StudyGoalInput(text: $store.studyGoalDraft)
 
-                ShareLink(item: invite.url, message: Text(invite.shareMessage)) {
-                    Label("Invite friends", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+                    ShareLink(item: invite.url, message: Text(invite.shareMessage)) {
+                        Label("Invite friends", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-                Spacer()
+                .padding()
             }
-            .padding()
+            .scrollDismissesKeyboard(.interactively)
             .onChange(of: Int(now.timeIntervalSince1970)) {
                 if now >= invite.start, now < invite.end, !store.isStartingGroup {
                     let goal = store.studyGoalDraft
