@@ -134,7 +134,7 @@ struct RootView: View {
             store.appDidBecomeActive()
             if !RoamApp.isTesting {
                 store.appBlocker = .shared
-                store.appBlocker?.synchronize(until: store.state.activeRun?.realEndDate)
+                store.synchronizeRunServices()
                 synchronizeRunActivity()
             }
         }
