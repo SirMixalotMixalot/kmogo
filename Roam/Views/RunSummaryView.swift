@@ -25,7 +25,15 @@ struct RunSummaryView: View {
                         ForEach(ShareStyle.allCases) { Text($0.rawValue).tag($0) }
                     }
                     .pickerStyle(.segmented)
-                    shareButtons
+                    VStack(spacing: 8) {
+                        shareButtons
+                        Text(style == .sticker
+                             ? "Transparent PNG image. The preview background isn't exported."
+                             : "PNG image with background. Choose Sticker for transparency.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
                     details
                 }
                 .padding()
@@ -115,18 +123,20 @@ struct RunSummaryView: View {
         HStack(spacing: 12) {
             if let rendered {
                 ShareLink(item: ShareableImage(image: rendered),
-                          preview: SharePreview("My Roam run", image: Image(uiImage: rendered))) {
-                    Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+                          preview: SharePreview("My Roam study run (PNG)", image: Image(uiImage: rendered))) {
+                    Label("Share PNG", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
+                .accessibilityHint("Shares your study-run recap as a PNG image.")
                 Button {
                     UIPasteboard.general.setData(rendered.pngData() ?? Data(), forPasteboardType: "public.png")
                     copied = true
                 } label: {
-                    Label(copied ? "Copied!" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+                    Label(copied ? "Copied PNG!" : "Copy PNG", systemImage: copied ? "checkmark" : "doc.on.doc")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
+                .accessibilityHint("Copies the PNG image to the clipboard.")
             }
         }
         .controlSize(.large)
