@@ -19,6 +19,7 @@ final class GroupRunStore {
     private(set) var isBusy = false
     private(set) var errorMessage: String?
     private(set) var serverOffset: TimeInterval = 0
+    var signInInvite: GroupInvite?
     @ObservationIgnored private var generation = UUID()
     @ObservationIgnored private var requestNumber = 0
     @ObservationIgnored private var appliedNumber = 0
@@ -92,6 +93,8 @@ final class GroupRunStore {
         let version = generation
         pulsing = true
         defer { if generation == version { pulsing = false } }
+        await flushFinals(store: store)
+        guard generation == version else { return }
         if let run = store.state.activeRun, let invite = run.group, invite.isSocial {
             await publish(run: run, store: store)
         } else if let invite = store.lobbyInvite, isJoined(invite) {
@@ -110,10 +113,31 @@ final class GroupRunStore {
 
     func finish(run: ActiveRun, record: RunRecord?, store: AppStore) async {
         guard let invite = run.group, invite.isSocial, userID != nil else { return }
+        if store.state.pendingCrewContributions?.contains(where: { $0.invite.id == invite.id }) == true {
+            await flushFinals(store: store)
+            return
+        }
         // A strict-mode failure may have stopped credit earlier than this callback.
         let seconds = record?.duration ?? run.elapsed(at: store.clock())
         await update(invite, action: "pulse", status: record?.completed == true ? .finished : .left,
                      seconds: seconds, origin: store.crewOrigin, destination: store.crewDestination)
+    }
+
+    private func flushFinals(store: AppStore) async {
+        let version = generation
+        let accountID = store.accountID
+        for final in store.state.pendingCrewContributions ?? [] {
+            if final.invite.end.addingTimeInterval(86_400) < store.clock() {
+                store.state.pendingCrewContributions?.removeAll { $0 == final }
+                continue
+            }
+            let acknowledged = await update(final.invite, action: "pulse",
+                status: final.completed ? .finished : .left, seconds: final.seconds,
+                origin: final.origin, destination: final.destination)
+            guard generation == version, store.accountID == accountID else { return }
+            if acknowledged { store.state.pendingCrewContributions?.removeAll { $0 == final } }
+            else { break }
+        }
     }
 
     func leave(_ invite: GroupInvite, store: AppStore) async {
@@ -122,9 +146,10 @@ final class GroupRunStore {
                      origin: store.crewOrigin, destination: store.crewDestination)
     }
 
+    @discardableResult
     private func update(_ invite: GroupInvite, action: String, status: CrewStatus, seconds: Double,
-                        origin: String, destination: String) async {
-        guard let token = invite.token else { return }
+                        origin: String, destination: String) async -> Bool {
+        guard let token = invite.token else { return false }
         let version = generation
         let caller = userID
         requestNumber += 1
@@ -132,19 +157,21 @@ final class GroupRunStore {
         do {
             let result = try await send(CrewUpdate(p_id: invite.id, p_token: token, p_action: action,
                 p_status: status, p_study_seconds: seconds, p_origin: origin, p_destination: destination))
-            guard generation == version, userID == caller, number >= appliedNumber else { return }
+            guard generation == version, userID == caller, number >= appliedNumber else { return false }
             guard result.session.matches(invite) else {
                 snapshot = nil
                 errorMessage = "This invite was changed. Ask the host for the original link."
-                return
+                return false
             }
             appliedNumber = number
             accept(result)
+            return true
         } catch {
-            guard generation == version, number >= appliedNumber else { return }
+            guard generation == version, number >= appliedNumber else { return false }
             errorMessage = action == "join"
                 ? "Couldn’t join. The run may be full, finished, or the invite may be invalid. Try again or ask for a new link."
                 : "Crew updates are unavailable. Your personal timer still works; we’ll retry while Roam is open."
+            return false
         }
     }
 

@@ -318,7 +318,7 @@ struct ActiveRunView: View {
                 StatTile(label: "Pace", value: Fmt.pace(run.paceSecPerKm), unit: "/km")
                 StatTile(label: "Logged time", value: Fmt.clock(run.elapsed(at: now).rounded(.down)))
             }
-            if run.group != nil {
+            if let group = run.group, !group.isSocial {
                 Text("Shared finish time. Only your active study time earns distance.")
                     .font(.caption).foregroundStyle(.secondary)
             }
@@ -484,7 +484,13 @@ struct LobbyView: View {
     let invite: GroupInvite
     @State private var showAccount = false
 
-    private var isHost: Bool { invite.isSocial ? crew.snapshot?.session.hostID == store.accountID : invite.host == store.state.profile?.name }
+    private var liveHost: String {
+        crew.snapshot?.session.matches(invite) == true ? crew.snapshot!.session.hostName : invite.host
+    }
+    private var isHost: Bool {
+        if !invite.isSocial { return invite.host == store.state.profile?.name }
+        return crew.snapshot?.session.matches(invite) == true && crew.snapshot?.session.hostID == store.accountID
+    }
     private var canStart: Bool { !invite.isSocial || crew.isJoined(invite) }
 
     var body: some View {
@@ -495,6 +501,7 @@ struct LobbyView: View {
                 VStack(spacing: 24) {
                     HStack {
                         Button("Leave") {
+                            crew.signInInvite = nil
                             store.lobbyInvite = nil
                             Task {
                                 await crew.leave(invite, store: store)
@@ -503,7 +510,7 @@ struct LobbyView: View {
                         Spacer()
                     }
                     VStack(spacing: 6) {
-                        Text(isHost ? "Your group run" : "\(invite.host)'s group run").font(.title.bold())
+                        Text(isHost ? "Your group run" : "\(liveHost)'s group run").font(.title.bold())
                         Text("\(invite.title) · \(Fmt.duration(invite.duration)) of focus")
                             .foregroundStyle(.secondary)
                         Text(store.state.currentLeg.map { "You'll run toward \($0.to.name)." } ?? "You'll explore around \(store.state.currentCity?.name ?? "you").")
@@ -554,7 +561,10 @@ struct LobbyView: View {
                     Task { await crew.join(invite, userID: userID, origin: store.crewOrigin, destination: store.crewDestination) }
                 }.buttonStyle(.borderedProminent).disabled(crew.isBusy || Date() >= invite.end)
             } else {
-                Button("Sign in to join") { showAccount = true }.buttonStyle(.borderedProminent)
+                Button("Sign in to join") {
+                    crew.signInInvite = invite
+                    showAccount = true
+                }.buttonStyle(.borderedProminent)
             }
             if let error = crew.errorMessage { Text(error).font(.caption).foregroundStyle(.secondary) }
         }

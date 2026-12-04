@@ -107,7 +107,11 @@ struct RootView: View {
                 else if let old { await crew.finish(run: old, record: store.state.runs.first, store: store) }
             }
         }
-        .onChange(of: store.accountID, initial: true) { _, id in crew.useAccount(id) }
+        .onChange(of: store.accountID, initial: true) { _, id in
+            crew.useAccount(id)
+            resumeCrewInviteAfterSignIn()
+        }
+        .onChange(of: store.state.profile) { _, _ in resumeCrewInviteAfterSignIn() }
         .onChange(of: account.isRestoring) { _, restoring in
             if !restoring { synchronizeRunActivity() }
         }
@@ -185,6 +189,12 @@ struct RootView: View {
                                     strict: store.state.profile?.strictMode == true)
         }
         runActivity.synchronize(presentation)
+    }
+
+    private func resumeCrewInviteAfterSignIn() {
+        guard store.accountID != nil, store.state.profile != nil, let invite = crew.signInInvite else { return }
+        crew.signInInvite = nil
+        if store.state.activeRun == nil, Date() < invite.end { store.lobbyInvite = invite }
     }
 }
 

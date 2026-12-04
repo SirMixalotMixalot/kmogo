@@ -96,3 +96,13 @@ struct CrewUpdate: Encodable {
     var p_origin: String
     var p_destination: String
 }
+
+/// Kept in the account's local cache until acknowledged, including across a
+/// relaunch. A network outage at the finish must not lose the last contribution.
+struct CrewFinalContribution: Codable, Equatable {
+    var invite: GroupInvite
+    var seconds: Double
+    var completed: Bool
+    var origin: String
+    var destination: String
+}
