@@ -141,6 +141,9 @@ struct FriendProfileView: View {
     @Environment(AppStore.self) private var store
     @Environment(AccountStore.self) private var account
     @State private var profile: RoamPublicProfile?
+    @State private var passport: FriendPassport?
+    @State private var passportFailure: String?
+    @State private var loadingPassport = false
     @State private var loading = true
     @State private var failure: String?
     @State private var actionFailure: String?
@@ -176,6 +179,27 @@ struct FriendProfileView: View {
                             LabeledContent("Virtual distance", value: "\(Fmt.km(km, digits: 1)) km")
                         } else {
                             Text("Progress isn’t shared yet.").foregroundStyle(.secondary)
+                        }
+                    }
+                    Section("Collected cities") {
+                        if loadingPassport {
+                            ProgressView("Loading collected cities…")
+                        } else if let passport, passport.cityIDs != nil {
+                            if passport.cities.isEmpty {
+                                Text("No cities collected yet.").foregroundStyle(.secondary)
+                            } else {
+                                PassportCityGrid(cityIDs: passport.cityIDs ?? [], showsNames: false)
+                                Text("\(passport.cities.count) cities reached on their virtual journey")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            NavigationLink {
+                                FriendPassportView(friendID: profile.id)
+                            } label: { Label("View passport", systemImage: "person.crop.square.filled.and.at.rectangle") }
+                        } else if let passportFailure {
+                            Text(passportFailure).font(.caption).foregroundStyle(.secondary)
+                            Button("Try again") { Task { await loadPassport() } }
+                        } else {
+                            Text("Collected cities aren’t shared yet.").foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -228,19 +252,37 @@ struct FriendProfileView: View {
     }
 
     private func load() async {
+        passport = nil
+        passportFailure = nil
         guard account.session != nil else { loading = false; return }
+        let viewer = account.session?.user.id
         loading = true
         failure = nil
         do {
             let result = try await account.publicProfile(username: username)
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, viewer == account.session?.user.id else { return }
             profile = result
             loading = false
+            if result?.relationship == .accepted { await loadPassport() }
         } catch {
             guard !Task.isCancelled else { return }
             failure = AccountMessages.message(for: error)
             loading = false
         }
+    }
+
+    private func loadPassport() async {
+        let viewer = account.session?.user.id
+        passport = nil
+        passportFailure = nil
+        loadingPassport = true
+        defer { loadingPassport = false }
+        do {
+            let result = try await account.friendPassport(username: username)
+            guard !Task.isCancelled, viewer == account.session?.user.id else { return }
+            passport = result
+        } catch is CancellationError { return }
+        catch { passportFailure = "Couldn’t load collected cities. Please try again." }
     }
 
     private func act(_ operation: () async -> Bool) async {
