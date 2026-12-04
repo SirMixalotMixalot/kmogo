@@ -367,6 +367,7 @@ struct GameState: Codable {
     var cities: [CollectedCity] = []
     var places: [Place] = []
     var activeRun: ActiveRun?
+    var pendingCrewContributions: [CrewFinalContribution]?
     var cheats = Cheats()
 }
 

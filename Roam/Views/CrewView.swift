@@ -19,6 +19,10 @@ struct CrewButton: View {
                     Text("Connecting…").font(.caption)
                 }
                 Image(systemName: "chevron.up").font(.caption.bold())
+                if crew.errorMessage != nil {
+                    Image(systemName: "wifi.exclamationmark").font(.caption)
+                        .accessibilityLabel("Crew updates unavailable")
+                }
             }
             .foregroundStyle(.primary)
             .padding(.horizontal, 16).padding(.vertical, 12)

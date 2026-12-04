@@ -45,6 +45,10 @@ Done / Partly / Not yet reflections are never uploaded to the crew.
   requests/minute in total, excluding those changes and existing friend polling.
   Payload is bounded to 12 members. Background polling stops. This is an
   architectural estimate, not a measured production load test.
+- Final contributions are queued in the account's local cache until the server
+  acknowledges them, including after relaunch. Foreground polling retries them
+  within the crew's 24-hour post-finish access window. The displayed shared
+  total can lag while a teammate is offline; personal credit remains local.
 - The crew panel animates progress for at most 15 seconds after a heartbeat.
   After 35 seconds it shows last seen; it never treats connectivity as proof of
   attention. Background status is explicit, while the personal timer follows
@@ -68,8 +72,10 @@ Done / Partly / Not yet reflections are never uploaded to the crew.
 
 ## Rollout and technical proof
 
-Apply `supabase/migrations/202612040001_social_group_runs.sql` to roam-dev before
-testing the new build. Older builds and links keep their existing behavior.
+The migration was applied to roam-dev on December 4, 2026, and the rollback-only
+SQL suite passed there. For another environment, apply
+`supabase/migrations/202612040001_social_group_runs.sql` before testing the new
+build. Older builds and links keep their existing behavior.
 Run `supabase/tests/social_group_runs.sql` in a privileged SQL session; fake
 accounts, fixtures and all mutations roll back. It checks anonymous access,
 RLS/table permissions, token validation, membership, duplicate joins, capacity,

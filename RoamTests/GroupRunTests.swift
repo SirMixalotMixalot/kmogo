@@ -175,6 +175,32 @@ final class GroupRunTests: XCTestCase {
         XCTAssertNotNil(crew.errorMessage)
     }
 
+    func testOfflineFinalContributionSurvivesRelaunchAndRetriesUntilAcknowledged() async throws {
+        var now = start
+        let app = app(now: { now })
+        await app.startGroupRun(invite)
+        now += 120
+        app.finishRun(completed: false)
+        let saved = try JSONEncoder().encode(app.state)
+        app.state = try JSONDecoder().decode(GameState.self, from: saved)
+        XCTAssertEqual(app.state.pendingCrewContributions?.first?.seconds, 120)
+        var online = false
+        var calls = 0
+        let crew = GroupRunStore(send: { _ in
+            calls += 1
+            if !online { throw URLError(.notConnectedToInternet) }
+            return self.fixture()
+        })
+        crew.useAccount(alice)
+        await crew.poll(store: app)
+        XCTAssertEqual(app.state.pendingCrewContributions?.count, 1)
+        online = true
+        await crew.poll(store: app)
+        XCTAssertTrue(app.state.pendingCrewContributions?.isEmpty == true)
+        XCTAssertEqual(calls, 2)
+        XCTAssertEqual(app.state.runs.first?.duration, 120)
+    }
+
     func testAccountSwitchDiscardsAnInflightResponseAndOldCrew() async {
         var continuation: CheckedContinuation<CrewSnapshot, Never>?
         let crew = GroupRunStore(send: { _ in await withCheckedContinuation { continuation = $0 } })

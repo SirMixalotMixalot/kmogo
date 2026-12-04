@@ -436,6 +436,14 @@ final class AppStore {
                                 distractions: run.distractions, coins: coins, explore: run.kind == .explore,
                                 studyGoal: run.studyGoal)
 
+        if let invite = run.group, invite.isSocial {
+            var pending = state.pendingCrewContributions ?? []
+            pending.removeAll { $0.invite.id == invite.id || $0.invite.end.addingTimeInterval(86_400) < clock() }
+            pending.append(CrewFinalContribution(invite: invite, seconds: elapsed, completed: didComplete,
+                                                 origin: crewOrigin, destination: crewDestination))
+            state.pendingCrewContributions = Array(pending.suffix(20))
+        }
+
         appBlocker?.stop()
         state.activeRun = nil
         state.coins += coins
