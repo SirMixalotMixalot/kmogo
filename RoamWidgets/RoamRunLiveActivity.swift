@@ -12,25 +12,13 @@ private let roamOrange = Color(red: 1, green: 0.42, blue: 0.17)
 struct RoamRunLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: RunActivityAttributes.self) { context in
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Label("Roam focus", systemImage: "figure.run").font(.headline)
-                    Spacer()
-                    Text(context.attributes.distance).font(.caption)
+            Group {
+                if let outcome = context.state.displayedOutcome(isStale: context.isStale) {
+                    RunActivityFinishView(outcome: outcome, isGroup: context.state.groupEndsAt != nil,
+                                          summary: context.state.finalSummary)
+                } else {
+                    runningCard(context)
                 }
-                HStack(alignment: .firstTextBaseline) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(context.state.returnBy == nil ? context.attributes.title : "Return to Roam")
-                            .font(.subheadline.weight(.semibold)).lineLimit(1)
-                        Text(status(context)).font(.caption).foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 12)
-                    countdown(context.state)
-                        .font(.system(size: 32, weight: .bold, design: .rounded))
-                        .frame(width: 150, alignment: .trailing)
-                }
-                progress(context.state)
-                    .tint(roamOrange)
             }
             .padding(16)
             .activityBackgroundTint(Color(red: 0.05, green: 0.06, blue: 0.09))
@@ -40,29 +28,72 @@ struct RoamRunLiveActivity: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Label("Roam", systemImage: context.state.isPaused ? "pause.fill" : "figure.run").foregroundStyle(roamOrange)
+                    Label("Roam", systemImage: symbol(context)).foregroundStyle(accent(context))
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    countdown(context.state).font(.title3.bold()).frame(width: 130, alignment: .trailing)
+                    if let outcome = context.state.displayedOutcome(isStale: context.isStale) {
+                        Text(outcome.compactTitle).font(.headline).foregroundStyle(accent(context))
+                    } else {
+                        countdown(context.state).font(.title3.bold()).frame(width: 130, alignment: .trailing)
+                    }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(context.state.returnBy == nil ? context.attributes.title : "Return to Roam")
-                            .font(.headline).lineLimit(1)
-                        Text(status(context)).font(.caption).foregroundStyle(.secondary)
-                        progress(context.state)
-                            .tint(roamOrange)
+                    if let outcome = context.state.displayedOutcome(isStale: context.isStale) {
+                        RunActivityFinishView(outcome: outcome, isGroup: context.state.groupEndsAt != nil,
+                                              summary: context.state.finalSummary, showsIcon: false)
+                    } else {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(context.state.returnBy == nil ? context.attributes.title : "Return to Roam")
+                                .font(.headline).lineLimit(1)
+                            Text(status(context)).font(.caption).foregroundStyle(.secondary)
+                            progress(context.state).tint(roamOrange)
+                        }
                     }
                 }
             } compactLeading: {
-                Image(systemName: context.state.isPaused ? "pause.fill" : "figure.run").foregroundStyle(roamOrange)
+                Image(systemName: symbol(context)).foregroundStyle(accent(context))
             } compactTrailing: {
-                countdown(context.state).font(.caption.monospacedDigit()).frame(width: 64)
+                if let outcome = context.state.displayedOutcome(isStale: context.isStale) {
+                    Text(outcome.compactTitle).font(.caption.bold()).foregroundStyle(accent(context))
+                } else {
+                    countdown(context.state).font(.caption.monospacedDigit()).frame(width: 64)
+                }
             } minimal: {
-                Image(systemName: context.state.isPaused ? "pause.fill" : "timer").foregroundStyle(roamOrange)
+                Image(systemName: symbol(context, minimal: true)).foregroundStyle(accent(context))
             }
             .widgetURL(URL(string: "roam://run"))
-            .keylineTint(roamOrange)
+            .keylineTint(accent(context))
+        }
+    }
+
+    private func symbol(_ context: ActivityViewContext<RunActivityAttributes>, minimal: Bool = false) -> String {
+        if let outcome = context.state.displayedOutcome(isStale: context.isStale) { return outcome.symbol }
+        return context.state.isPaused ? "pause.fill" : (minimal ? "timer" : "figure.run")
+    }
+
+    private func accent(_ context: ActivityViewContext<RunActivityAttributes>) -> Color {
+        context.state.displayedOutcome(isStale: context.isStale) == .completed ? .green : roamOrange
+    }
+
+    private func runningCard(_ context: ActivityViewContext<RunActivityAttributes>) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label("Roam focus", systemImage: "figure.run").font(.headline)
+                Spacer()
+                Text(context.attributes.distance).font(.caption)
+            }
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(context.state.returnBy == nil ? context.attributes.title : "Return to Roam")
+                        .font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text(status(context)).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 12)
+                countdown(context.state)
+                    .font(.system(size: 32, weight: .bold, design: .rounded))
+                    .frame(width: 150, alignment: .trailing)
+            }
+            progress(context.state).tint(roamOrange)
         }
     }
 
