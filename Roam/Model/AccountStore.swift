@@ -298,6 +298,26 @@ final class AccountStore {
         return profiles.first
     }
 
+    func friendPassport(username: String) async throws -> FriendPassport? {
+        guard let userID = session?.user.id else { throw AccountError.signInRequired }
+        let username = RoamUsername.normalized(username)
+        guard RoamUsername.isValid(username) else { return nil }
+        let rows: [FriendPassport] = try await client.rpc(
+            "roam_get_passport", params: ["p_username": username]
+        ).execute().value
+        guard session?.user.id == userID else { throw CancellationError() }
+        return rows.first
+    }
+
+    func friendPassport(userID: UUID) async throws -> FriendPassport? {
+        guard let viewer = session?.user.id else { throw AccountError.signInRequired }
+        let rows: [FriendPassport] = try await client.rpc(
+            "roam_get_passport", params: ["p_user_id": userID.uuidString]
+        ).execute().value
+        guard session?.user.id == viewer else { throw CancellationError() }
+        return rows.first
+    }
+
     @discardableResult
     func requestFriend(username: String, store: AppStore) async -> Bool {
         await perform {

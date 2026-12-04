@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct RunSummaryView: View {
     @Environment(AppStore.self) private var store
@@ -9,9 +10,12 @@ struct RunSummaryView: View {
     var onDone: () -> Void
 
     @State private var style: ShareStyle = .route
-    @State private var mapImage: UIImage?
-    @State private var rendered: UIImage?
+    @State private var exporter = RecapExportStore()
     @State private var copied = false
+    @State private var saving = false
+    @State private var saveDocument: RecapPNGDocument?
+    @State private var saveFilename = "roam-session.png"
+    @State private var saveFailure: String?
     private var currentRecord: RunRecord { store.run(id: record.id) ?? record }
 
     var body: some View {
@@ -46,7 +50,19 @@ struct RunSummaryView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done", action: onDone) }
             }
-            .task(id: "\(style.rawValue)-\(record.endPlace ?? "")") { await render() }
+            .task(id: RecapRenderRequest(record: currentRecord, style: style)) {
+                copied = false
+                await exporter.load(RecapRenderRequest(record: currentRecord, style: style))
+            }
+            .onDisappear { exporter.cancel() }
+            .fileExporter(isPresented: $saving, document: saveDocument,
+                          contentType: .png, defaultFilename: saveFilename) { result in
+                if case .failure = result { saveFailure = "Couldn’t save the PNG. Try another location or share it instead." }
+                saveDocument = nil
+            }
+            .alert("Couldn’t save PNG", isPresented: Binding(get: { saveFailure != nil }, set: { if !$0 { saveFailure = nil } })) {
+                Button("OK") { saveFailure = nil }
+            } message: { Text(saveFailure ?? "") }
             .sensoryFeedback(.success, trigger: isNew && record.completed)
         }
     }
@@ -58,6 +74,8 @@ struct RunSummaryView: View {
                 .font(.largeTitle.bold())
             Text("\(Fmt.km(record.distanceKm)) virtual km · \(Fmt.duration(record.duration)) logged study time")
                 .font(.headline).foregroundStyle(.secondary)
+            Text(record.startDate.formatted(date: .abbreviated, time: .shortened))
+                .font(.subheadline).foregroundStyle(.secondary)
         }
         .padding(.top, 8)
     }
@@ -111,8 +129,16 @@ struct RunSummaryView: View {
                 // Show the transparent sticker over a photo-ish backdrop.
                 LinearGradient(colors: [.teal, .indigo, .purple], startPoint: .topLeading, endPoint: .bottomTrailing)
             }
-            if let rendered {
-                Image(uiImage: rendered).resizable().scaledToFit()
+            if let result = exporter.result {
+                Image(uiImage: result.image).resizable().scaledToFit()
+            } else if let error = exporter.errorMessage {
+                VStack(spacing: 12) {
+                    Image(systemName: "photo.badge.exclamationmark").font(.largeTitle)
+                    Text(error).multilineTextAlignment(.center)
+                    Button("Try again") {
+                        Task { await exporter.load(RecapRenderRequest(record: currentRecord, style: style)) }
+                    }.buttonStyle(.bordered)
+                }.padding().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -124,23 +150,32 @@ struct RunSummaryView: View {
     }
 
     private var shareButtons: some View {
-        HStack(spacing: 12) {
-            if let rendered {
-                ShareLink(item: ShareableImage(image: rendered),
-                          preview: SharePreview("My Roam study run (PNG)", image: Image(uiImage: rendered))) {
-                    Label("Share PNG", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+        VStack(spacing: 12) {
+            if let result = exporter.result {
+                HStack(spacing: 12) {
+                    ShareLink(item: ShareablePNG(data: result.data),
+                              preview: SharePreview("My Roam study run (PNG)", image: Image(uiImage: result.image))) {
+                        Label("Share PNG", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityHint("Shares your study-run recap as a PNG image.")
+                    Button {
+                        UIPasteboard.general.setData(result.data, forPasteboardType: UTType.png.identifier)
+                        copied = true
+                    } label: {
+                        Label(copied ? "Copied PNG!" : "Copy PNG", systemImage: copied ? "checkmark" : "doc.on.doc")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityHint("Copies the PNG image to the clipboard.")
                 }
-                .buttonStyle(.borderedProminent)
-                .accessibilityHint("Shares your study-run recap as a PNG image.")
                 Button {
-                    UIPasteboard.general.setData(rendered.pngData() ?? Data(), forPasteboardType: "public.png")
-                    copied = true
+                    saveDocument = RecapPNGDocument(data: result.data)
+                    saveFilename = result.filename
+                    saving = true
                 } label: {
-                    Label(copied ? "Copied PNG!" : "Copy PNG", systemImage: copied ? "checkmark" : "doc.on.doc")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                .accessibilityHint("Copies the PNG image to the clipboard.")
+                    Label("Save PNG to Files", systemImage: "square.and.arrow.down").frame(maxWidth: .infinity)
+                }.buttonStyle(.bordered)
             }
         }
         .controlSize(.large)
@@ -166,11 +201,4 @@ struct RunSummaryView: View {
         }
     }
 
-    private func render() async {
-        copied = false
-        if style == .map, mapImage == nil {
-            mapImage = await MapSnapshot.make(path: record.path, size: ShareCardView.size, accent: Theme.uiOrange)
-        }
-        rendered = ShareCardRenderer.render(record, style: style, mapImage: mapImage)
-    }
 }

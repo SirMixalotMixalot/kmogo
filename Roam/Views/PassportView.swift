@@ -17,6 +17,19 @@ struct PassportView: View {
                     }
                 }
 
+                Section("Study sessions") {
+                    NavigationLink { StudySessionsView() } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Label("View all \(store.state.runs.count) sessions", systemImage: "clock.arrow.circlepath")
+                                .font(.headline)
+                            Text("Review your history and export PNG recaps").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    ForEach(store.state.runs.sorted { $0.startDate > $1.startDate }.prefix(3)) { run in
+                        Button { selected = run } label: { StudySessionRow(run: run) }.foregroundStyle(.primary)
+                    }
+                }
+
                 Section("Cities collected · \(store.state.cities.count)/\(Cities.all.count)") {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 14) {
                         ForEach(Cities.all) { city in
@@ -45,15 +58,6 @@ struct PassportView: View {
                     }
                 }
 
-                Section("Runs") {
-                    if store.state.runs.isEmpty {
-                        Text("No runs yet. Your first 5K is 30 minutes away.").foregroundStyle(.secondary)
-                    }
-                    ForEach(store.state.runs) { run in
-                        Button { selected = run } label: { runRow(run) }
-                            .foregroundStyle(.primary)
-                    }
-                }
             }
             .navigationTitle("Passport")
             .toolbar {
@@ -88,28 +92,6 @@ struct PassportView: View {
         .padding(.vertical, 6)
     }
 
-    private func runRow(_ run: RunRecord) -> some View {
-        HStack(spacing: 12) {
-            RouteShape(points: run.path)
-                .stroke(Theme.orange, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
-                .frame(width: 44, height: 44)
-                .padding(4)
-                .background(.background.secondary, in: RoundedRectangle(cornerRadius: 10))
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text("\(Fmt.km(run.distanceKm)) km").font(.headline)
-                    if run.isGroup { Image(systemName: "person.3.fill").font(.caption) }
-                    if !run.completed { Text("DNF").font(.caption2.bold()).foregroundStyle(.red) }
-                }
-                Text(run.routeLabel).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(Fmt.duration(run.duration)).font(.subheadline.monospacedDigit())
-                Text(run.startDate.formatted(date: .abbreviated, time: .omitted)).font(.caption).foregroundStyle(.secondary)
-            }
-        }
-    }
 }
 
 struct SettingsView: View {

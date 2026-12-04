@@ -144,7 +144,8 @@ final class AppStore {
             studySeconds: Int64(max(0, totalStudyTime + elapsed).rounded(.down)),
             virtualKm: totalKm + distance,
             virtualLatitude: coordinate.lat,
-            virtualLongitude: coordinate.lon
+            virtualLongitude: coordinate.lon,
+            collectedCityIDs: PassportCities.resolve(state.cities.map { $0.city.id }).map(\.id)
         )
     }
     var longestRun: RunRecord? { state.runs.max { $0.duration < $1.duration } }

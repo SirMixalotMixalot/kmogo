@@ -81,6 +81,7 @@ struct ProgressSnapshot: Encodable, Equatable, Sendable {
     let virtualKm: Double
     let virtualLatitude: Double
     let virtualLongitude: Double
+    let collectedCityIDs: [String]
 
     enum CodingKeys: String, CodingKey {
         case userID = "user_id"
@@ -88,5 +89,31 @@ struct ProgressSnapshot: Encodable, Equatable, Sendable {
         case virtualKm = "virtual_km"
         case virtualLatitude = "virtual_latitude"
         case virtualLongitude = "virtual_longitude"
+        case collectedCityIDs = "city_ids"
+    }
+}
+
+struct FriendPassport: Decodable, Sendable {
+    let userID: UUID
+    let displayName: String
+    let username: String?
+    let cityIDs: [String]?
+    let studySeconds: Int64?
+    let virtualKm: Double?
+
+    var cities: [City] { PassportCities.resolve(cityIDs ?? []) }
+
+    enum CodingKeys: String, CodingKey {
+        case userID = "user_id", displayName = "display_name", username
+        case cityIDs = "city_ids", studySeconds = "study_seconds", virtualKm = "virtual_km"
+    }
+}
+
+enum PassportCities {
+    /// Use the app's city catalogue for names/emojis; never display arbitrary
+    /// server-provided emoji/name markup, duplicate stamps or unknown city IDs.
+    static func resolve(_ ids: [String]) -> [City] {
+        let known = Set(ids)
+        return Cities.all.filter { known.contains($0.id) }
     }
 }

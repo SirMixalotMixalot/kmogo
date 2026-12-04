@@ -59,7 +59,7 @@ struct FriendsView: View {
                         } header: {
                             Text("Progress sharing")
                         } footer: {
-                            Text("Shares your virtual map position, study time, and virtual distance. Updates while Roam is open.")
+                            Text("Shares your virtual map position, study time, virtual distance and collected-city passport with accepted friends. Your session history and study goals stay private. Updates while Roam is open.")
                         }
                     }
                     if !visibleFriends.isEmpty {
@@ -117,6 +117,8 @@ struct FriendsView: View {
         HStack {
             if let username = friend.username {
                 NavigationLink { FriendProfileView(username: username) } label: { friendDetails(friend) }
+            } else if friend.status == .accepted {
+                NavigationLink { FriendPassportView(friendID: friend.friendID) } label: { friendDetails(friend) }
             } else {
                 friendDetails(friend)
             }
