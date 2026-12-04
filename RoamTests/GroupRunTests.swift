@@ -45,6 +45,7 @@ final class GroupRunTests: XCTestCase {
             XCTAssertNil(GroupInvite(url: URL(string: "roam://group?id=abc&start=1800000000&\(query)")!))
         }
         XCTAssertNil(GroupInvite(url: URL(string: "roam://group?id=abc&start=nan&km=5&pace=360")!))
+        XCTAssertNil(GroupInvite(url: URL(string: "roam://group?id=abc&start=1e100&km=5&pace=360")!))
     }
 
     func testCrewDistanceAddsConfirmedContributionsWithoutMultiplyingIndividuals() {

@@ -485,7 +485,8 @@ struct LobbyView: View {
     @State private var showAccount = false
 
     private var liveHost: String {
-        crew.snapshot?.session.matches(invite) == true ? crew.snapshot!.session.hostName : invite.host
+        if let session = crew.snapshot?.session, session.matches(invite) { return session.hostName }
+        return invite.host
     }
     private var isHost: Bool {
         if !invite.isSocial { return invite.host == store.state.profile?.name }

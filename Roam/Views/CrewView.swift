@@ -112,25 +112,29 @@ struct CrewBoard: View {
     }
 
     private var startingLine: some View {
-        ScrollView(.horizontal) {
-            HStack(alignment: .bottom, spacing: 14) {
-                ForEach(Array(snapshot.members.enumerated()), id: \.element.id) { index, member in
-                    VStack(spacing: 6) {
-                        CrewAvatar(name: member.displayName, index: index)
-                        Image(systemName: "figure.run").font(.title2).foregroundStyle(Theme.orange)
-                        Text(member.userID == userID ? "You" : member.displayName)
-                            .font(.caption).lineLimit(1).frame(width: 64)
+        VStack(spacing: 12) {
+            ForEach(0..<((snapshot.members.count + 3) / 4), id: \.self) { row in
+                HStack(alignment: .bottom, spacing: 8) {
+                    ForEach((row * 4)..<min(row * 4 + 4, snapshot.members.count), id: \.self) { index in
+                        let member = snapshot.members[index]
+                        VStack(spacing: 6) {
+                            CrewAvatar(name: member.displayName, index: index)
+                            Image(systemName: "figure.run").font(.title2).foregroundStyle(Theme.orange)
+                            Text(member.userID == userID ? "You" : member.displayName)
+                                .font(.caption).lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .opacity(member.status == .left || member.isStale(at: now) ? 0.45 : 1)
                     }
-                    .opacity(member.status == .left || member.isStale(at: now) ? 0.45 : 1)
-                    .accessibilityElement(children: .combine)
                 }
-                Image(systemName: "flag.checkered").font(.title2).padding(.bottom, 22)
             }
-            .padding(.bottom, 12)
-            .overlay(alignment: .bottom) {
-                Rectangle().fill(Theme.orange).frame(height: 3).accessibilityHidden(true)
+            HStack(spacing: 10) {
+                Rectangle().fill(Theme.orange).frame(height: 3)
+                Image(systemName: "flag.checkered").font(.title3)
             }
         }
+        // Names, routes and states are read once in the detailed rows below.
+        .accessibilityHidden(true)
     }
 
     private func memberRow(_ member: CrewMember, index: Int) -> some View {
@@ -149,7 +153,7 @@ struct CrewBoard: View {
                 Text("\(member.origin) → \(member.destination)")
                     .font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 if !waiting {
-                    ProgressView(value: fraction).tint(member.userID == userID ? Theme.orange : .blue)
+                    CrewContributionBar(fraction: fraction, color: member.userID == userID ? Theme.orange : .blue)
                         .accessibilityLabel("\(member.displayName)'s session contribution")
                     Text("\(Fmt.km(seconds / Double(snapshot.session.pace))) virtual km · \(Fmt.duration(seconds)) logged")
                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
@@ -157,6 +161,22 @@ struct CrewBoard: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+private struct CrewContributionBar: View {
+    let fraction: Double
+    let color: Color
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .leading) {
+                Capsule().fill(.quaternary)
+                Capsule().fill(color).frame(width: geometry.size.width * min(1, max(0, fraction)))
+            }
+        }
+        .frame(height: 6)
+        .accessibilityValue("\(Int(min(1, max(0, fraction)) * 100)) percent")
     }
 }
 
