@@ -110,8 +110,10 @@ struct RootView: View {
         .onChange(of: store.accountID, initial: true) { _, id in
             crew.useAccount(id)
             resumeCrewInviteAfterSignIn()
+            synchronizeRunActivity()
         }
         .onChange(of: store.state.profile) { _, _ in resumeCrewInviteAfterSignIn() }
+        .onChange(of: store.runActivityCompletion) { _, _ in synchronizeRunActivity() }
         .onChange(of: account.isRestoring) { _, restoring in
             if !restoring { synchronizeRunActivity() }
         }
@@ -188,7 +190,7 @@ struct RootView: View {
             RunActivityPresentation(run: $0, destination: store.state.currentLeg?.to.name,
                                     strict: store.state.profile?.strictMode == true)
         }
-        runActivity.synchronize(presentation)
+        runActivity.synchronize(presentation, completion: store.runActivityCompletion)
     }
 
     private func resumeCrewInviteAfterSignIn() {

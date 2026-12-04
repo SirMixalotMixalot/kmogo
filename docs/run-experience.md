@@ -8,14 +8,30 @@ com.roamstudy.Roam.Widgets and uses the app's existing signing team.
 Starting a run requests one Live Activity. Its date-based countdown and progress
 bar animate on the Lock Screen and Dynamic Island without a background timer,
 push service, or additional Supabase calls. Returning to Roam reuses the activity.
-Finishing, resetting, or changing accounts reconciles and removes old activities.
+Finishing, resetting, or changing accounts reconciles old activities. Completed
+runs receive final content and request a five-minute Lock Screen dismissal delay;
+early endings, reset, account changes and starting another run clear old cards.
 Unavailable or disabled Live Activities do not prevent a run from starting.
 
 Normal mode continues counting down when the phone locks. Strict Mode retains
 the existing one-minute-away rule, including when locking the phone. While away,
 its Live Activity displays the return deadline rather than claiming continued
-verified focus. Returning in time restores the normal countdown. A finished timer
-clamps at zero; reopening Roam records completion and removes the activity.
+verified focus. Returning in time restores the normal countdown. At the scheduled
+finish, the system's stale-content transition switches the card to a large green
+checkmark, “Run complete!” and “Nice work. Take a breather.” The countdown and
+progress bar disappear. Group runs say “Group run complete!” even if a participant
+took breaks; full personal distance is never inferred from that shared deadline.
+The Dynamic Island uses a checkmark and “Done” instead of 00:00 in its compact
+presentation, with the completion message in its expanded view. A paused solo run
+never completes at its old deadline. An earlier Strict Mode return timeout is a
+neutral “Run ended,” not a success badge.
+
+Reopening Roam records completion, provides actual logged time / virtual distance,
+and ends the Live Activity with final content. The requested five-minute retention
+is anchored to the actual wall-clock finish, excluding synthetic logged-time dates
+used for pauses/time warp. iOS controls refresh/dismissal timing; a suspended app
+does not execute an exact-deadline callback or automatically end the activity.
+This uses the existing local stale date, with no new pushes or backend services.
 No background completion callback is assumed. Apple controls activity lifetime
 (normally up to eight hours), so very long custom sessions can outlast the card.
 
@@ -47,12 +63,16 @@ still needs the device check below.
 
 Device checks with an updated signed build:
 
-- Start a normal run, lock the phone, and verify the countdown advances and clamps
-  at zero. Open the card to resume Roam. End early and confirm removal.
+- Start a short normal run, lock the phone and let it finish without reopening.
+  Verify that the timer/progress becomes a checkmark and completion message. Open
+  the card to see the recap; check the final earned stats and requested five-minute
+  Lock Screen retention. End another run early and confirm immediate removal.
 - Check compact/expanded/minimal Dynamic Island presentations where available.
 - Relaunch during a run and switch accounts/reset after a run; ensure no duplicate
   or previous-account card remains. Disable Live Activities and verify runs work.
 - In Strict Mode, verify the return warning and existing failure/completion rules.
+- Leave a solo run paused past its original end: it must still say paused. Let a
+  group finish during a break: celebrate the group finish with personal credit only.
 - Close/reopen and resize Street View while moving through covered/uncovered
   streets. Check that updates keep a stable viewer and old requests do not flash.
 - On a fresh install, grant Screen Time access, choose apps, and verify blocking
@@ -66,3 +86,15 @@ to the detour's endpoint and recalculates the remaining city route from there.
 That route can be longer. Current map taps also switch setup into Explore mode.
 Toward remains the clearest primary flow for steady progress toward a destination;
 moving Explore behind an explicit optional detour choice would avoid surprises.
+
+## Completion references and proof
+
+Apple documents [stale content](https://developer.apple.com/documentation/activitykit/activitystate/stale),
+[ending with final content](https://developer.apple.com/documentation/activitykit/activity/end(_:dismissalpolicy:))
+and [delayed dismissal](https://developer.apple.com/documentation/activitykit/activityuidismissalpolicy/after(_:)).
+Completion tests cover normal/strict/paused/group transitions, legacy content,
+actual earned summaries, privacy and wall-clock retention after breaks/time warp.
+The manual CI workflow exports solo/group completion card renders in its test
+proof artifact. These renders verify the shared SwiftUI card; they do not verify
+the device's actual Lock Screen or Dynamic Island scheduling. Use the device
+checks above for that.

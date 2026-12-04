@@ -15,6 +15,8 @@ final class AppStore {
     var lobbyInvite: GroupInvite?
     /// Run to show the summary / share card for, right after finishing.
     var finishedRunID: UUID?
+    /// Transient final content for the matching Live Activity; not journey data.
+    private(set) var runActivityCompletion: RunActivityCompletion?
     /// City reached during the last run or ticket ride.
     var arrivedCity: City?
     var appBlocker: AppBlocker?
@@ -120,6 +122,7 @@ final class AppStore {
         state = nextState
         lobbyInvite = nil
         finishedRunID = nil
+        runActivityCompletion = nil
         arrivedCity = nil
         isRouting = false
         isStartingGroup = false
@@ -180,6 +183,7 @@ final class AppStore {
         state = GameState()
         lobbyInvite = nil
         finishedRunID = nil
+        runActivityCompletion = nil
         arrivedCity = nil
     }
 
@@ -355,6 +359,7 @@ final class AppStore {
     }
 
     private func begin(_ run: ActiveRun) {
+        runActivityCompletion = nil
         state.activeRun = run
         arrivedCity = nil
         synchronizeRunServices()
@@ -435,6 +440,8 @@ final class AppStore {
                                completed: didComplete, groupHost: run.group?.host, groupID: run.group?.id,
                                 distractions: run.distractions, coins: coins, explore: run.kind == .explore,
                                 studyGoal: run.studyGoal)
+
+        runActivityCompletion = RunActivityCompletion(run: run, record: record, endedAt: realEnd)
 
         if let invite = run.group, invite.isSocial {
             var pending = state.pendingCrewContributions ?? []
