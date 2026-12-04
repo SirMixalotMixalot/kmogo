@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RunSummaryView: View {
     @Environment(AppStore.self) private var store
+    @Environment(GroupRunStore.self) private var crew
     let record: RunRecord
     var arrivedCity: City?
     var isNew: Bool
@@ -18,6 +19,9 @@ struct RunSummaryView: View {
             ScrollView {
                 VStack(spacing: 20) {
                     header
+                    if isNew, let id = record.groupID, let snapshot = crew.snapshot, snapshot.session.id == id {
+                        CrewBoard(snapshot: snapshot, userID: crew.userID, now: crew.serverTime(.now))
+                    }
                     if let goal = currentRecord.studyGoal { reflection(goal: goal) }
                     if let city = arrivedCity { arrival(city) }
                     preview

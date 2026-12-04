@@ -48,5 +48,24 @@ jobs:
             -scheme Roam \
             -configuration Debug \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -resultBundlePath "$RUNNER_TEMP/RoamTests.xcresult" \
             -parallel-testing-enabled NO \
             CODE_SIGNING_ALLOWED=NO
+
+      - name: Export test screenshots
+        if: always() && github.event_name == 'workflow_dispatch'
+        run: |
+          if [ -d "$RUNNER_TEMP/RoamTests.xcresult" ]; then
+            xcrun xcresulttool export attachments \
+              --path "$RUNNER_TEMP/RoamTests.xcresult" \
+              --output-path "$RUNNER_TEMP/roam-test-proof"
+          fi
+
+      - name: Upload test proof
+        if: always() && github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: roam-test-proof
+          path: ${{ runner.temp }}/roam-test-proof
+          if-no-files-found: ignore
+          retention-days: 7

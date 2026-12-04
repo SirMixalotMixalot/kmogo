@@ -99,6 +99,7 @@ struct RunRecord: Codable, Hashable, Identifiable {
     var endPlace: String?
     var completed: Bool
     var groupHost: String?
+    var groupID: String?
     var distractions: Int
     var coins: Int
     var explore: Bool = false
@@ -199,25 +200,30 @@ struct ActiveRun: Codable, Equatable {
 
 // MARK: - Group runs
 
-/// A group run is fully described by its invite link – everyone who opens the link
-/// runs the same distance and finishes at the same instant, no server required.
+/// Everyone keeps their own journey and shares a finish time. New invites also
+/// carry a private capability for the server-backed crew; old timer links still open.
 struct GroupInvite: Codable, Hashable, Identifiable {
     var id: String
     var host: String
     var start: Date
     var km: Double
     var paceSecPerKm: Int
+    var token: String?
+
+    var isSocial: Bool { token != nil }
 
     var duration: TimeInterval { km * Double(paceSecPerKm) }
     var end: Date { start.addingTimeInterval(duration) }
 
-    init(id: String = GroupInvite.makeID(), host: String, start: Date, km: Double, paceSecPerKm: Int) {
+    init(id: String = GroupInvite.makeID(), host: String, start: Date, km: Double, paceSecPerKm: Int,
+         token: String? = nil) {
         self.id = id
         self.host = host
         // Whole seconds so the link round-trips exactly.
         self.start = Date(timeIntervalSince1970: start.timeIntervalSince1970.rounded())
         self.km = km
         self.paceSecPerKm = paceSecPerKm
+        self.token = token
     }
 
     static func makeID() -> String {
@@ -236,6 +242,7 @@ struct GroupInvite: Codable, Hashable, Identifiable {
             URLQueryItem(name: "km", value: String(format: "%.3f", km)),
             URLQueryItem(name: "pace", value: String(paceSecPerKm)),
         ]
+        if let token { c.queryItems?.append(URLQueryItem(name: "key", value: token)) }
         return c.url!
     }
 
@@ -245,12 +252,18 @@ struct GroupInvite: Codable, Hashable, Identifiable {
         else { return nil }
         func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
         guard let id = value("id"), !id.isEmpty,
-              let startS = value("start"), let start = TimeInterval(startS),
-              let kmS = value("km"), let km = Double(kmS), km > 0,
-              let paceS = value("pace"), let pace = Int(paceS), pace > 0
+              let startS = value("start"), let start = TimeInterval(startS), start.isFinite,
+              let kmS = value("km"), let km = Double(kmS), km.isFinite, km > 0, km <= 100,
+              let paceS = value("pace"), let pace = Int(paceS), (60...3600).contains(pace),
+              km * Double(pace) <= 43_200
         else { return nil }
+        let token = value("key")
+        if let token {
+            guard UUID(uuidString: id) != nil, token.count == 32,
+                  token.allSatisfy({ $0.isHexDigit && !$0.isUppercase }) else { return nil }
+        }
         self.init(id: id, host: value("host") ?? "A friend", start: Date(timeIntervalSince1970: start),
-                  km: km, paceSecPerKm: pace)
+                  km: km, paceSecPerKm: pace, token: token)
     }
 
     var title: String { RunPreset.name(forKm: km) }

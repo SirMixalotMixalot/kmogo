@@ -326,6 +326,7 @@ final class AppStore {
     func startGroupRun(_ invite: GroupInvite, studyGoal: String? = nil) async {
         guard state.activeRun == nil, !isStartingGroup else { return }
         let version = journeyVersion
+        let cameFromLobby = lobbyInvite?.id == invite.id
         isStartingGroup = true
         defer { if journeyVersion == version { isStartingGroup = false } }
         let start = max(clock(), invite.start)
@@ -343,7 +344,8 @@ final class AppStore {
             run = ActiveRun(kind: .explore, startDate: start, duration: 0, plannedKm: km,
                             paceSecPerKm: invite.paceSecPerKm, route: route, routeKm: Track(route).totalKm)
         }
-        guard journeyVersion == version, !Task.isCancelled, state.activeRun == nil else { return }
+        guard journeyVersion == version, !Task.isCancelled, state.activeRun == nil,
+              !cameFromLobby || lobbyInvite?.id == invite.id else { return }
         run.duration = invite.end.timeIntervalSince(start)
         run.group = invite
         run.studyGoal = StudyGoal.normalized(studyGoal)
@@ -430,7 +432,7 @@ final class AppStore {
         let record = RunRecord(startDate: run.startDate, endDate: run.startDate.addingTimeInterval(elapsed),
                                plannedKm: run.plannedKm, distanceKm: km, paceSecPerKm: run.paceSecPerKm,
                                path: path, legFrom: from, legTo: to,
-                               completed: didComplete, groupHost: run.group?.host,
+                               completed: didComplete, groupHost: run.group?.host, groupID: run.group?.id,
                                 distractions: run.distractions, coins: coins, explore: run.kind == .explore,
                                 studyGoal: run.studyGoal)
 

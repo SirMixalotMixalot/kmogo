@@ -1,0 +1,98 @@
+import Foundation
+
+enum CrewStatus: String, Codable {
+    case ready, running, paused, away, finished, left
+
+    var label: String {
+        switch self {
+        case .ready: "At the starting line"
+        case .running: "Studying"
+        case .paused: "On a break"
+        case .away: "App in background"
+        case .finished: "Finished"
+        case .left: "Left the run"
+        }
+    }
+}
+
+struct CrewMember: Codable, Equatable, Identifiable {
+    var userID: UUID
+    var displayName: String
+    var status: CrewStatus
+    var studySeconds: Double
+    var origin: String
+    var destination: String
+    var updatedAt: Date
+    var id: UUID { userID }
+
+    enum CodingKeys: String, CodingKey {
+        case userID = "user_id", displayName = "display_name", status, origin, destination
+        case studySeconds = "study_seconds", updatedAt = "updated_at"
+    }
+
+    func isStale(at now: Date) -> Bool {
+        ![.finished, .left].contains(status) && now.timeIntervalSince(updatedAt) > 35
+    }
+
+    /// Animate only a short interval between foreground heartbeats. A disconnected
+    /// device never looks indefinitely live, and this estimate never awards credit.
+    func displaySeconds(at now: Date, session: CrewSession) -> Double {
+        let seconds = max(0, studySeconds)
+        guard status == .running, now >= session.startsAt else { return seconds }
+        let through = min(now, min(session.endsAt, updatedAt.addingTimeInterval(15)))
+        return min(session.duration, seconds + max(0, through.timeIntervalSince(updatedAt)))
+    }
+}
+
+struct CrewSession: Codable, Equatable {
+    var id: String
+    var hostID: UUID
+    var hostName: String
+    var startsAt: Date
+    var km: Double
+    var pace: Int
+    var duration: TimeInterval { km * Double(pace) }
+    var endsAt: Date { startsAt.addingTimeInterval(duration) }
+
+    enum CodingKeys: String, CodingKey {
+        case id, km, pace
+        case hostID = "host_id", hostName = "host_name", startsAt = "starts_at"
+    }
+
+    func matches(_ invite: GroupInvite) -> Bool {
+        id.lowercased() == invite.id.lowercased() && startsAt == invite.start
+            && abs(km - invite.km) < 0.000_001 && pace == invite.paceSecPerKm
+    }
+}
+
+struct CrewSnapshot: Codable, Equatable {
+    var session: CrewSession
+    var members: [CrewMember]
+    var serverNow: Date
+
+    enum CodingKeys: String, CodingKey {
+        case session, members
+        case serverNow = "server_now"
+    }
+
+    /// Confirmed contributions, not the interpolated animation. No team distance
+    /// is copied into anybody's personal journey, study minutes, coins or recap.
+    var combinedKm: Double {
+        members.reduce(0) { $0 + max(0, min(session.duration, $1.studySeconds)) / Double(session.pace) }
+    }
+
+    func studyingCount(at now: Date) -> Int {
+        guard now >= session.startsAt, now < session.endsAt else { return 0 }
+        return members.filter { $0.status == .running && !$0.isStale(at: now) }.count
+    }
+}
+
+struct CrewUpdate: Encodable {
+    var p_id: String
+    var p_token: String
+    var p_action: String
+    var p_status: CrewStatus
+    var p_study_seconds: Double
+    var p_origin: String
+    var p_destination: String
+}
