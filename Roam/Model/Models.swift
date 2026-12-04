@@ -253,6 +253,7 @@ struct GroupInvite: Codable, Hashable, Identifiable {
         func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
         guard let id = value("id"), !id.isEmpty,
               let startS = value("start"), let start = TimeInterval(startS), start.isFinite,
+              (0...4_102_444_800).contains(start),
               let kmS = value("km"), let km = Double(kmS), km.isFinite, km > 0, km <= 100,
               let paceS = value("pace"), let pace = Int(paceS), (60...3600).contains(pace),
               km * Double(pace) <= 43_200
