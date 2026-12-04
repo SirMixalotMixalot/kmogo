@@ -453,7 +453,6 @@ struct GroupRunCreateView: View {
                         Button("Sign in to create a crew") { showAccount = true }
                         Text("Accounts give each crew member a name and their own progress.").font(.caption)
                     }
-                    .listRowBackground(Color.clear)
                     if let error = crew.errorMessage { Text(error).font(.caption).foregroundStyle(.secondary) }
                 } footer: {
                     Text("Joining shares your name, virtual route labels, run status and session progress with people who have the invite. Your study goal stays private.")

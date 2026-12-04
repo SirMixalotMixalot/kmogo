@@ -81,6 +81,10 @@ final class GroupRunStore {
         defer { if generation == version { isBusy = false } }
         await update(invite, action: "join", status: .ready, seconds: 0,
                      origin: origin, destination: destination)
+        if generation == version, snapshot?.session.matches(invite) == true,
+           snapshot?.members.first(where: { $0.userID == userID })?.status == .left {
+            errorMessage = "You already left this crew. Join a new group run for another session."
+        }
     }
 
     func poll(store: AppStore) async {
