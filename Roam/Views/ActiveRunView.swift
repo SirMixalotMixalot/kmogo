@@ -101,6 +101,7 @@ struct ActiveRunView: View {
                     .foregroundStyle(.white)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
+            if let invite = run.group, invite.isSocial { CrewButton(invite: invite) }
             panel(now: now)
         }
     }
@@ -396,6 +397,8 @@ struct RunnerSprite: View {
 
 struct GroupRunCreateView: View {
     @Environment(AppStore.self) private var store
+    @Environment(AccountStore.self) private var account
+    @Environment(GroupRunStore.self) private var crew
     @Environment(\.dismiss) private var dismiss
     let defaultKm: Double
     let onCreate: (GroupInvite) -> Void
@@ -403,6 +406,7 @@ struct GroupRunCreateView: View {
     @State private var preset: RunPreset = .fiveK
     @State private var minutes: Double = 60
     @State private var startsIn = 2
+    @State private var showAccount = false
 
     private var km: Double { preset.km ?? minutes * 60 / Double(store.pace) }
 
@@ -423,17 +427,36 @@ struct GroupRunCreateView: View {
                         ForEach([1, 2, 5, 10, 15, 30], id: \.self) { Text("\($0) min").tag($0) }
                     }
                 } footer: {
-                    Text("Group members share a finish time. Late joiners and anyone taking a break earn distance only for their own logged study time.")
+                    Text("Up to 12 people, one start and finish. Everyone follows their own virtual journey. Crew distance adds your contributions; your own distance and study credit stay personal.")
                 }
                 Section {
-                    Button {
-                        onCreate(store.createInvite(km: km, startsIn: TimeInterval(startsIn * 60)))
-                        dismiss()
-                    } label: {
-                        Text("Create group run").font(.headline).frame(maxWidth: .infinity)
+                    if let userID = account.session?.user.id {
+                        Button {
+                            Task {
+                                let invite = GroupInvite(id: UUID().uuidString.lowercased(),
+                                    host: store.state.profile?.name ?? "Runner",
+                                    start: Date().addingTimeInterval(TimeInterval(startsIn * 60)),
+                                    km: (km * 1000).rounded() / 1000, paceSecPerKm: store.pace,
+                                    token: UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased())
+                                if let created = await crew.create(invite: invite, userID: userID,
+                                    origin: store.crewOrigin, destination: store.crewDestination) {
+                                    onCreate(created)
+                                    dismiss()
+                                }
+                            }
+                        } label: {
+                            Text(crew.isBusy ? "Creating…" : "Create group run").font(.headline).frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(crew.isBusy)
+                    } else {
+                        Button("Sign in to create a crew") { showAccount = true }
+                        Text("Accounts give each crew member a name and their own progress.").font(.caption)
                     }
-                    .buttonStyle(.borderedProminent)
                     .listRowBackground(Color.clear)
+                    if let error = crew.errorMessage { Text(error).font(.caption).foregroundStyle(.secondary) }
+                } footer: {
+                    Text("Joining shares your name, virtual route labels, run status and session progress with people who have the invite. Your study goal stays private.")
                 }
             }
             .navigationTitle("Group run")
@@ -448,15 +471,22 @@ struct GroupRunCreateView: View {
                 }
             }
         }
+        .sheet(isPresented: $showAccount) {
+            NavigationStack { AccountView().toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showAccount = false } } } }
+        }
         .presentationDetents([.medium, .large])
     }
 }
 
 struct LobbyView: View {
     @Environment(AppStore.self) private var store
+    @Environment(AccountStore.self) private var account
+    @Environment(GroupRunStore.self) private var crew
     let invite: GroupInvite
+    @State private var showAccount = false
 
-    private var isHost: Bool { invite.host == store.state.profile?.name }
+    private var isHost: Bool { invite.isSocial ? crew.snapshot?.session.hostID == store.accountID : invite.host == store.state.profile?.name }
+    private var canStart: Bool { !invite.isSocial || crew.isJoined(invite) }
 
     var body: some View {
         @Bindable var store = store
@@ -465,11 +495,14 @@ struct LobbyView: View {
             ScrollView {
                 VStack(spacing: 24) {
                     HStack {
-                        Button("Leave") { store.lobbyInvite = nil }
+                        Button("Leave") {
+                            store.lobbyInvite = nil
+                            Task {
+                                await crew.leave(invite, store: store)
+                            }
+                        }.disabled(crew.isBusy)
                         Spacer()
                     }
-                    Image(systemName: "person.3.fill").font(.system(size: 54)).foregroundStyle(Theme.orange)
-                        .symbolEffect(.pulse, options: .repeating)
                     VStack(spacing: 6) {
                         Text(isHost ? "Your group run" : "\(invite.host)'s group run").font(.title.bold())
                         Text("\(invite.title) · \(Fmt.duration(invite.duration)) of focus")
@@ -479,6 +512,16 @@ struct LobbyView: View {
                     }
 
                     status(now: now)
+                    if invite.isSocial {
+                        if canStart {
+                            CrewContent(invite: invite)
+                        } else {
+                            joinCrew
+                        }
+                    } else {
+                        Text("This older invite shares a timer only. Create a new group run for a live crew.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                     StudyGoalInput(text: $store.studyGoalDraft)
 
                     ShareLink(item: invite.url, message: Text(invite.shareMessage)) {
@@ -491,11 +534,30 @@ struct LobbyView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: Int(now.timeIntervalSince1970)) {
-                if now >= invite.start, now < invite.end, !store.isStartingGroup {
+                if canStart, now >= invite.start, now < invite.end, !store.isStartingGroup {
                     let goal = store.studyGoalDraft
                     Task { await store.startGroupRun(invite, studyGoal: goal) }
                 }
             }
+        }
+        .sheet(isPresented: $showAccount) {
+            NavigationStack { AccountView().toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showAccount = false } } } }
+        }
+    }
+
+    private var joinCrew: some View {
+        VStack(spacing: 12) {
+            Text("Join the starting line").font(.headline)
+            Text("Share your name, virtual route labels, run status and session progress with this crew. Your study goal stays private.")
+                .font(.caption).foregroundStyle(.secondary)
+            if let userID = account.session?.user.id {
+                Button(crew.isBusy ? "Joining…" : "Join crew") {
+                    Task { await crew.join(invite, userID: userID, origin: store.crewOrigin, destination: store.crewDestination) }
+                }.buttonStyle(.borderedProminent).disabled(crew.isBusy || Date() >= invite.end)
+            } else {
+                Button("Sign in to join") { showAccount = true }.buttonStyle(.borderedProminent)
+            }
+            if let error = crew.errorMessage { Text(error).font(.caption).foregroundStyle(.secondary) }
         }
     }
 
@@ -510,8 +572,10 @@ struct LobbyView: View {
                     .font(.system(size: 56, weight: .heavy, design: .rounded).monospacedDigit())
                 Text("at \(invite.start.formatted(date: .omitted, time: .shortened))").foregroundStyle(.secondary)
             }
-        } else {
+        } else if canStart {
             ProgressView("Starting…")
+        } else {
+            Text("Already started. Join for the remaining time.").font(.subheadline)
         }
     }
 }

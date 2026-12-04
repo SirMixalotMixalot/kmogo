@@ -5,6 +5,7 @@ struct RoamApp: App {
     @State private var store = AppStore(fileURL: RoamApp.isTesting ? nil : AppStore.defaultURL,
                                         notificationsEnabled: !RoamApp.isTesting)
     @State private var account = AccountStore()
+    @State private var crew = GroupRunStore()
 
     static var isTesting: Bool { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil }
 
@@ -13,6 +14,7 @@ struct RoamApp: App {
             RootView()
                 .environment(store)
                 .environment(account)
+                .environment(crew)
                 .tint(Theme.orange)
         }
     }
@@ -31,6 +33,7 @@ struct RootView: View {
     @State private var pendingProfile: ProfileLink?
     @Environment(AppStore.self) private var store
     @Environment(AccountStore.self) private var account
+    @Environment(GroupRunStore.self) private var crew
     @Environment(\.scenePhase) private var scenePhase
 
     private var showFlow: Binding<Bool> {
@@ -96,7 +99,15 @@ struct RootView: View {
             }
             synchronizeRunActivity()
         }
-        .onChange(of: store.state.activeRun) { _, _ in synchronizeRunActivity() }
+        .onChange(of: store.state.activeRun) { old, new in
+            synchronizeRunActivity()
+            guard !RoamApp.isTesting else { return }
+            Task {
+                if let new { await crew.publish(run: new, store: store) }
+                else if let old { await crew.finish(run: old, record: store.state.runs.first, store: store) }
+            }
+        }
+        .onChange(of: store.accountID, initial: true) { _, id in crew.useAccount(id) }
         .onChange(of: account.isRestoring) { _, restoring in
             if !restoring { synchronizeRunActivity() }
         }
@@ -148,6 +159,14 @@ struct RootView: View {
             while !Task.isCancelled {
                 await account.refresh(store: store)
                 do { try await Task.sleep(for: .seconds(15)) }
+                catch { break }
+            }
+        }
+        .task(id: scenePhase) {
+            guard scenePhase == .active, !RoamApp.isTesting else { return }
+            while !Task.isCancelled {
+                await crew.poll(store: store)
+                do { try await Task.sleep(for: .seconds(store.lobbyInvite == nil ? 10 : 5)) }
                 catch { break }
             }
         }
