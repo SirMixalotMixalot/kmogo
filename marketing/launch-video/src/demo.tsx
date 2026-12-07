@@ -1,7 +1,18 @@
 import React from "react";
-import { AbsoluteFill, Easing, Img, interpolate, OffthreadVideo, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import {
+  AbsoluteFill,
+  Easing,
+  Img,
+  interpolate,
+  OffthreadVideo,
+  random,
+  Sequence,
+  staticFile,
+  useCurrentFrame,
+  useVideoConfig,
+} from "remotion";
 import { Caption, fill, Flash, GlowBackdrop, Part, Phone, RouteBackdrop, usePop, usePulse } from "./components";
-import { ColdOpen, Drop, EndCard } from "./scenes";
+import { ColdBackground, Drop, EndCard } from "./scenes";
 import { C, fontFamily } from "./theme";
 import { FPS, useTimeline } from "./timeline";
 
@@ -19,10 +30,10 @@ const DEMO = staticFile("clips/demo.mp4");
 type Segment = { src: [number, number]; beats: number };
 
 const SEGMENTS: Segment[] = [
-  { src: [20.31, 25.17], beats: 8 }, // 3K, then 5K, each on a beat
-  { src: [25.17, 29.45], beats: 3 }, // scroll down, tap the goal field
-  { src: [29.45, 37.9], beats: 7 }, // type the goal
-  { src: [37.9, 42.4], beats: 6 }, // scroll, tap Start; the run screen lands on the bar line
+  { src: [20.31, 25.16], beats: 4 }, // 3K, then 5K, two beats apart
+  { src: [25.16, 29.45], beats: 2 }, // scroll down, tap the goal field
+  { src: [29.45, 37.9], beats: 5 }, // type the goal
+  { src: [37.9, 42.4], beats: 5 }, // scroll, tap Start; the run screen lands on the song's drop
   { src: [42.4, 53.74], beats: 6 }, // running
   { src: [53.74, 57.19], beats: 4 }, // paused
   { src: [57.19, 75.95], beats: 6 }, // fast-forward to the finish
@@ -66,46 +77,49 @@ const SIMULATOR_NOTES = [
 
 /** Step captions, in beats from the start of the demo. */
 const CAPTIONS: { from: number; to: number; parts: Part[]; size?: number }[] = [
-  { from: 0, to: 8, parts: [{ text: "pick a distance.", beat: 0 }, { text: "30 min = a 5K.", beat: 2, accent: true }] },
-  { from: 8, to: 18, parts: [{ text: "set a goal.", beat: 0 }, { text: "it stays private.", beat: 2, accent: true }] },
-  { from: 18, to: 24, parts: [{ text: "hit start.", beat: 0 }, { text: "phone down.", beat: 2, accent: true }] },
-  { from: 24, to: 30, parts: [{ text: "you study.", beat: 0 }, { text: "your runner runs.", beat: 2, accent: true }] },
-  { from: 30, to: 34, parts: [{ text: "need a break?", beat: 0 }, { text: "pause it.", beat: 1, accent: true }] },
-  { from: 34, to: 40, parts: [{ text: "30 min of focus", beat: 0 }, { text: "= 5 km.", beat: 2, accent: true }] },
+  { from: 0, to: 4, parts: [{ text: "pick a distance.", beat: 0 }, { text: "30 min = a 5K.", beat: 2, accent: true }] },
+  { from: 4, to: 11, parts: [{ text: "set a goal.", beat: 0, accent: true }] },
+  { from: 11, to: 16, parts: [{ text: "hit start.", beat: 0 }, { text: "phone down.", beat: 2, accent: true }] },
+  { from: 16, to: 22, parts: [{ text: "you study.", beat: 0 }, { text: "your runner runs.", beat: 2, accent: true }] },
+  { from: 22, to: 26, parts: [{ text: "need a break?", beat: 0 }, { text: "pause it.", beat: 1, accent: true }] },
+  { from: 26, to: 32, parts: [{ text: "30 min of focus", beat: 0 }, { text: "= 5 km.", beat: 2, accent: true }] },
   {
-    from: 40,
-    to: 48,
+    from: 32,
+    to: 40,
     parts: [{ text: "run complete.", beat: 0 }, { text: "did you hit your goal?", beat: 2, accent: true }],
     size: 84,
   },
-  { from: 48, to: 56, parts: [{ text: "get a run card.", beat: 0 }, { text: "post it.", beat: 4, accent: true }] },
+  { from: 40, to: 48, parts: [{ text: "get a run card.", beat: 0 }, { text: "post it.", beat: 4, accent: true }] },
 ];
+
+/** The run screen appears on this beat of the demo (the song's drop). */
+const RUN_BEAT = 16;
 
 /** Camera: zoom `s` centred on point (x, y), keyed in beats. Neutral is the whole phone. */
 type Cam = { b: number; s: number; x: number; y: number };
 const N = { s: 1, x: 215, y: 466 };
 const CAMERA: Cam[] = [
   { b: 0, ...N },
-  { b: 1, s: 1.28, x: 215, y: 700 }, // distance chips
-  { b: 7.2, s: 1.28, x: 215, y: 700 },
-  { b: 8.4, ...N },
-  { b: 10.6, ...N },
-  { b: 11.6, s: 1.6, x: 215, y: 430 }, // typing the goal
-  { b: 17.4, s: 1.6, x: 215, y: 430 },
-  { b: 18.6, ...N },
-  { b: 21.4, ...N },
-  { b: 23.2, s: 1.25, x: 215, y: 470 }, // Start run
-  { b: 24, s: 1.25, x: 215, y: 470 },
-  { b: 24.6, ...N },
-  { b: 29.8, s: 1.04, x: 215, y: 466 },
-  { b: 30.6, s: 1.32, x: 215, y: 780 }, // paused panel
-  { b: 33.4, s: 1.32, x: 215, y: 780 },
-  { b: 34.3, ...N },
-  { b: 40.4, ...N },
-  { b: 41.4, s: 1.45, x: 215, y: 340 }, // goal reflection
-  { b: 46.6, s: 1.45, x: 215, y: 340 },
-  { b: 47.6, ...N },
-  { b: 56, ...N },
+  { b: 0.6, s: 1.28, x: 215, y: 700 }, // distance chips
+  { b: 3.4, s: 1.28, x: 215, y: 700 },
+  { b: 4.2, ...N },
+  { b: 5.4, ...N },
+  { b: 6.2, s: 1.6, x: 215, y: 430 }, // typing the goal
+  { b: 10.6, s: 1.6, x: 215, y: 430 },
+  { b: 11.5, ...N },
+  { b: 13.6, ...N },
+  { b: 15, s: 1.25, x: 215, y: 470 }, // Start run
+  { b: 16, s: 1.25, x: 215, y: 470 },
+  { b: 16.6, ...N },
+  { b: 21.8, s: 1.04, x: 215, y: 466 },
+  { b: 22.6, s: 1.32, x: 215, y: 780 }, // paused panel
+  { b: 25.4, s: 1.32, x: 215, y: 780 },
+  { b: 26.3, ...N },
+  { b: 32.4, ...N },
+  { b: 33.4, s: 1.45, x: 215, y: 340 }, // goal reflection
+  { b: 38.6, s: 1.45, x: 215, y: 340 },
+  { b: 39.6, ...N },
+  { b: 48, ...N },
 ];
 
 // Phone layout
@@ -230,8 +244,10 @@ export const DemoScene: React.FC = () => {
   const fx = PHONE_W / 2 + (cam.x - 215) * K;
   const fy = BEZEL + cam.y * K;
   const s = cam.s * (1 + pulse * 0.008);
-  const tx = ANCHOR.x - fx * s;
-  const ty = ANCHOR.y - fy * s + (1 - enter) * 1300;
+  const sinceDrop = frame - beats(RUN_BEAT);
+  const shake = sinceDrop >= 0 ? interpolate(sinceDrop, [0, 14], [26, 0], clamp) : 0;
+  const tx = ANCHOR.x - fx * s + (random(`dx-${frame}`) - 0.5) * 2 * shake;
+  const ty = ANCHOR.y - fy * s + (1 - enter) * 1300 + (random(`dy-${frame}`) - 0.5) * 2 * shake;
   return (
     <AbsoluteFill>
       <GlowBackdrop y={58} />
@@ -318,11 +334,13 @@ export const DemoScene: React.FC = () => {
       >
         real app · sped up
       </div>
-      {[24, 40].map((b) => (
-        <Sequence key={`f${b}`} from={beats(b)} durationInFrames={8} layout="none">
-          <Flash frames={7} color="rgba(255,255,255,0.3)" />
-        </Sequence>
-      ))}
+      {/* The song's drop lands as the run starts; the summary gets a softer hit. */}
+      <Sequence from={beats(RUN_BEAT)} durationInFrames={12} layout="none">
+        <Flash frames={10} color="rgba(255,255,255,0.65)" />
+      </Sequence>
+      <Sequence from={beats(32)} durationInFrames={8} layout="none">
+        <Flash frames={7} color="rgba(255,255,255,0.3)" />
+      </Sequence>
     </AbsoluteFill>
   );
 };
@@ -404,14 +422,58 @@ export const AppStoreScene: React.FC = () => {
 // ---------------------------------------------------------------------------
 // Bookends
 
-const COLD_LINES: Part[][] = [
-  [{ text: "how does", beat: 0 }, { text: "Roam work?", beat: 2, accent: true }],
-  [{ text: "here's the", beat: 0 }, { text: "real app.", beat: 2, accent: true }],
-  [{ text: "but first,", beat: 0 }, { text: "big news…", beat: 2, accent: true }],
-  [{ text: "we're", beat: 0 }, { text: "live.", beat: 2, accent: true }],
+/**
+ * The intro runs from the top of the song: the first line rides the two pickup beats,
+ * then three quick lines fill bars 0–1 and the last beat rushes into the drop on bar 2.
+ * `at` is the line's start in beats from bar 0 (negative = pickup).
+ */
+const COLD_LINES: { at: number; parts: Part[] }[] = [
+  { at: -2, parts: [{ text: "how does", beat: 0 }, { text: "Roam work?", beat: 1, accent: true }] },
+  {
+    at: 0,
+    parts: [
+      { text: "let's go", beat: 0 },
+      { text: "through it", beat: 1 },
+      { text: "together!", beat: 2, accent: true },
+    ],
+  },
+  { at: 3, parts: [{ text: "but first,", beat: 0 }, { text: "big news…", beat: 1, accent: true }] },
+  { at: 5, parts: [{ text: "we're", beat: 0 }, { text: "live.", beat: 1, accent: true }] },
 ];
+const COLD_END = 8; // bar 2, where the drop scene starts
 
-export const DemoColdOpen: React.FC = () => <ColdOpen lines={COLD_LINES} size={132} />;
+/** Starts at video frame 0, so beat positions are absolute frames. */
+export const DemoColdOpen: React.FC = () => {
+  const frame = useCurrentFrame();
+  const { beatFrame } = useTimeline();
+  const at = (beat: number) => beatFrame(0, beat);
+  const rush = interpolate(frame, [at(COLD_END - 1), at(COLD_END)], [0, 1], clamp);
+  return (
+    <AbsoluteFill style={{ background: C.night }}>
+      <ColdBackground rush={rush} />
+      <GlowBackdrop base={false} y={50} strength={interpolate(frame, [at(3), at(COLD_END)], [0.3, 1.1], clamp)} />
+      {COLD_LINES.map((line, i) => {
+        const from = Math.max(0, at(line.at));
+        const to = i + 1 < COLD_LINES.length ? at(COLD_LINES[i + 1].at) : at(COLD_END);
+        const last = i === COLD_LINES.length - 1;
+        return (
+          <Sequence key={i} from={from} durationInFrames={to - from} layout="none">
+            <AbsoluteFill
+              style={{
+                justifyContent: "center",
+                transform: last ? `scale(${1 + rush * 0.6})` : undefined,
+                filter: last ? `blur(${rush * 14}px)` : undefined,
+                opacity: last ? 1 - rush * 0.7 : 1,
+              }}
+            >
+              <Caption parts={line.parts} top={line.parts.length > 2 ? 660 : 740} size={140} />
+            </AbsoluteFill>
+          </Sequence>
+        );
+      })}
+    </AbsoluteFill>
+  );
+};
 
 export const LiveDrop: React.FC = () => (
   <Drop

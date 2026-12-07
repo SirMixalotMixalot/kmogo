@@ -19,13 +19,20 @@ export type Analysis = {
  * `gridNudge` (s) shifts the whole beat grid; onset detection can land a hair after
  * the true transient, so a cut can pull its grid onto the measured drop hit.
  */
-export const makeTimeline = (analysis: Analysis, firstSongBar: number, totalBars: number, gridNudge = 0) => {
+export const makeTimeline = (
+  analysis: Analysis,
+  firstSongBar: number,
+  totalBars: number,
+  gridNudge = 0,
+  /** Song time (s) the video starts at, if earlier than bar 0 (e.g. 0 to keep the pickup). */
+  audioFrom?: number,
+) => {
   const BEAT_S = 60 / analysis.bpm;
   const BAR_S = 4 * BEAT_S;
-  /** Song time (s) where the video starts. */
+  /** Song time (s) of video bar 0. */
   const SONG_START = analysis.bars[firstSongBar] + gridNudge;
-  /** Frames of audio skipped at the start of the song. */
-  const AUDIO_TRIM = Math.round(SONG_START * FPS);
+  /** Frames of audio skipped at the start of the song (video frame 0 plays this song frame). */
+  const AUDIO_TRIM = Math.round((audioFrom ?? SONG_START) * FPS);
   /** Song time (s) → composition frame. */
   const frameAtSong = (t: number) => Math.round(t * FPS) - AUDIO_TRIM;
   /** Start of video bar `v` as a song time. */

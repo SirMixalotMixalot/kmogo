@@ -48,7 +48,7 @@ const STREET_CARD = { x: 45, y: 325, w: 990, h: 358 }; // run-clip px
 // Cold opens (4 bars before the drop)
 
 /** Blurred night city behind the cold open. */
-const ColdBackground: React.FC<{ rush: number; darken?: number }> = ({ rush, darken = 0 }) => {
+export const ColdBackground: React.FC<{ rush: number; darken?: number }> = ({ rush, darken = 0 }) => {
   const frame = useCurrentFrame();
   const { durationInFrames } = useVideoConfig();
   const bgScale = interpolate(frame, [0, durationInFrames], [1.25, 1.45]) + rush * 0.35;

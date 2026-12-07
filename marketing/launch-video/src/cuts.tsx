@@ -81,23 +81,25 @@ export const mollyTalk: Cut = {
 };
 
 /**
- * App Store launch demo — wassup (133.6 BPM, bar ≈ 1.80 s).
- * Starts on song bar 4 so the cold open rides the build; the drop hits on song bar 8
- * (15.43 s). The demo's run starts on song bar 16 and the App Store reveal lands on
- * song bar 24, the next two energy rises. 26 bars ≈ 46.7 s.
+ * App Store launch demo — wassup (133.6 BPM, bar ≈ 1.80 s), from the top of the song.
+ * Bar 0 is the first downbeat (1.06 s); the intro rides the two pickup beats and bars
+ * 0–1, ROAM slams in on bar 2, and the demo's Start tap lands the run screen on the
+ * song's drop at bar 8 (15.43 s). The App Store reveal hits the next rise at bar 16.
+ * 22 bars + pickup ≈ 40.6 s.
  */
 export const launchDemo: Cut = {
   song: "wassup.mp3",
   analysis: wassupBeats as Analysis,
-  firstSongBar: 4,
-  totalBars: 26,
+  firstSongBar: 0,
+  audioFrom: 0,
+  totalBars: 22,
   look: { pulse: "kick", uppercase: false, glitch: false },
   edit: [
-    { bars: [0, 4], Scene: DemoColdOpen, name: "Cold open" },
-    { bars: [4, 6], Scene: LiveDrop, name: "Drop: ROAM / out now" },
-    { bars: [6, 20], Scene: DemoScene, name: "Demo (real app)" },
-    { bars: [20, 23], Scene: AppStoreScene, name: "App Store listing" },
-    { bars: [23, 26], Scene: LiveEndCard, name: "End card" },
+    { bars: [-1, 2], Scene: DemoColdOpen, name: "Cold open (from 0:00)" },
+    { bars: [2, 4], Scene: LiveDrop, name: "ROAM / out now" },
+    { bars: [4, 16], Scene: DemoScene, name: "Demo (real app)" },
+    { bars: [16, 19], Scene: AppStoreScene, name: "App Store listing" },
+    { bars: [19, 22], Scene: LiveEndCard, name: "End card" },
   ],
 };
 
