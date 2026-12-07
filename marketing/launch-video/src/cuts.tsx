@@ -1,6 +1,8 @@
 import React from "react";
 import headlockBeats from "./beats-headlock.json";
 import mollyBeats from "./beats-molly.json";
+import wassupBeats from "./beats-wassup.json";
+import { AppStoreScene, DemoColdOpen, DemoScene, LiveDrop, LiveEndCard } from "./demo";
 import { Cut, EditEntry, LaunchVideo } from "./LaunchVideo";
 import {
   CardHeroScene,
@@ -78,5 +80,27 @@ export const mollyTalk: Cut = {
   ],
 };
 
+/**
+ * App Store launch demo — wassup (133.6 BPM, bar ≈ 1.80 s).
+ * Starts on song bar 4 so the cold open rides the build; the drop hits on song bar 8
+ * (15.43 s). The demo's run starts on song bar 16 and the App Store reveal lands on
+ * song bar 24, the next two energy rises. 26 bars ≈ 46.7 s.
+ */
+export const launchDemo: Cut = {
+  song: "wassup.mp3",
+  analysis: wassupBeats as Analysis,
+  firstSongBar: 4,
+  totalBars: 26,
+  look: { pulse: "kick", uppercase: false, glitch: false },
+  edit: [
+    { bars: [0, 4], Scene: DemoColdOpen, name: "Cold open" },
+    { bars: [4, 6], Scene: LiveDrop, name: "Drop: ROAM / out now" },
+    { bars: [6, 20], Scene: DemoScene, name: "Demo (real app)" },
+    { bars: [20, 23], Scene: AppStoreScene, name: "App Store listing" },
+    { bars: [23, 26], Scene: LiveEndCard, name: "End card" },
+  ],
+};
+
+export const LaunchDemoVideo: React.FC = () => <LaunchVideo cut={launchDemo} />;
 export const HeadlockVideo: React.FC = () => <LaunchVideo cut={headlock} />;
 export const MollyTalkVideo: React.FC = () => <LaunchVideo cut={mollyTalk} />;

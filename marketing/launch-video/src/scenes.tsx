@@ -72,7 +72,7 @@ export const HEADLOCK_LINES: Part[][] = [
 ];
 
 /** Kinetic type, one line per bar; the last beat rushes toward the camera. */
-export const ColdOpen: React.FC<{ lines?: Part[][] }> = ({ lines = HEADLOCK_LINES }) => {
+export const ColdOpen: React.FC<{ lines?: Part[][]; size?: number }> = ({ lines = HEADLOCK_LINES, size = 150 }) => {
   const frame = useCurrentFrame();
   const { durationInFrames } = useVideoConfig();
   const { beats: beats_ } = useTimeline();
@@ -91,7 +91,7 @@ export const ColdOpen: React.FC<{ lines?: Part[][] }> = ({ lines = HEADLOCK_LINE
               opacity: i === lines.length - 1 ? 1 - rush * 0.7 : 1,
             }}
           >
-            <Caption parts={parts} top={740} size={150} />
+            <Caption parts={parts} top={740} size={size} />
           </AbsoluteFill>
         </Sequence>
       ))}
@@ -208,24 +208,22 @@ const DropBackground: React.FC<{ rate?: number }> = ({ rate = 1.4 }) => {
   );
 };
 
-const Tagline: React.FC<{ fromBeat: number }> = ({ fromBeat }) => {
+const DEFAULT_TAGLINE: Part[] = [
+  { text: "study to run", beat: 0 },
+  { text: "across the world.", beat: 2, accent: true },
+];
+
+const Tagline: React.FC<{ fromBeat: number; parts?: Part[] }> = ({ fromBeat, parts = DEFAULT_TAGLINE }) => {
   const { beats: beats_ } = useTimeline();
   return (
     <Sequence from={beats_(fromBeat)} layout="none">
-      <Caption
-        top={1210}
-        size={84}
-        parts={[
-          { text: "study to run", beat: 0 },
-          { text: "across the world.", beat: 2, accent: true },
-        ]}
-      />
+      <Caption top={1210} size={84} parts={parts} />
     </Sequence>
   );
 };
 
 /** HEADLOCK: flash, shake, R-O-A-M slams one letter per beat. */
-export const Drop: React.FC = () => {
+export const Drop: React.FC<{ tagline?: Part[] }> = ({ tagline }) => {
   const pulse = usePulse();
   const shake = useShake(34, 16);
   const { beats: beats_ } = useTimeline();
@@ -250,7 +248,7 @@ export const Drop: React.FC = () => {
           ))}
         </div>
       </AbsoluteFill>
-      <Tagline fromBeat={4} />
+      <Tagline fromBeat={4} parts={tagline} />
       {[1, 2, 3].map((b) => (
         <Sequence key={b} from={beats_(b)} durationInFrames={8} layout="none">
           <Flash frames={6} color="rgba(255,255,255,0.35)" />
@@ -728,7 +726,7 @@ export const StickerScene: React.FC = () => {
 // ---------------------------------------------------------------------------
 // End card
 
-export const EndCard: React.FC = () => {
+export const EndCard: React.FC<{ pill?: string }> = ({ pill: pillText = "Coming soon to the App Store" }) => {
   const pulse = usePulse();
   const { beats: beats_ } = useTimeline();
   const icon = usePop(0, { damping: 11, stiffness: 160 });
@@ -790,7 +788,7 @@ export const EndCard: React.FC = () => {
             transform: `scale(${0.8 + 0.2 * pill})`,
           }}
         >
-          Coming soon to the App Store
+          {pillText}
         </div>
       </AbsoluteFill>
       <Flash frames={8} color="rgba(255,255,255,0.6)" />
