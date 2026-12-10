@@ -6,6 +6,15 @@ import UniformTypeIdentifiers
 struct RecapRenderRequest: Equatable {
     let record: RunRecord
     let style: ShareStyle
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        // Attendance is private session detail, not a PNG element. A history
+        // refresh must not blank/re-render the export while someone is sharing.
+        var left = lhs.record, right = rhs.record
+        left.crewAttendance = nil
+        right.crewAttendance = nil
+        return lhs.style == rhs.style && left == right
+    }
 }
 
 struct RenderedRecap {

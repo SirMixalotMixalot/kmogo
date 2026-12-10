@@ -87,6 +87,7 @@ enum StudyGoalOutcome: String, Codable, CaseIterable, Identifiable {
 }
 
 struct RunRecord: Codable, Hashable, Identifiable {
+    var crewAttendance: CrewAttendance?
     var id = UUID()
     var startDate: Date
     var endDate: Date
@@ -356,6 +357,7 @@ struct Profile: Codable, Equatable {
 }
 
 struct GameState: Codable {
+    var publicUsername: String?
     var passportRulesVersion: Int?
     var profile: Profile?
     var coins = 150
@@ -370,6 +372,7 @@ struct GameState: Codable {
     var places: [Place] = []
     var activeRun: ActiveRun?
     var pendingCrewContributions: [CrewFinalContribution]?
+    var pendingCrewAttendance: CrewAttendance?
     var cheats = Cheats()
 }
 
