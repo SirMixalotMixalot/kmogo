@@ -10,16 +10,24 @@ struct RouteResult: Sendable {
     var path: [Coordinate]
     var km: Double
     var mode: RouteMode
+
+    /// An unavailable route has no geometry. Never invent a line across water.
+    static let unavailable = RouteResult(path: [], km: 0, mode: .foot)
+    var isUsable: Bool {
+        mode != .greatCircle && path.count >= 2 && km.isFinite && km > 0
+            && path.allSatisfy { $0.lat.isFinite && $0.lon.isFinite
+                && abs($0.lat) <= 90 && abs($0.lon) <= 180 }
+    }
 }
 
-/// Real-world routes from Apple Maps (no API key needed). Tries walking directions
-/// first, falls back to driving for long legs, and finally to a great-circle line
-/// (e.g. across water).
+/// Only use directions returned by Apple Maps. An unavailable route is recoverable
+/// in the city picker; it is not permission to run across an ocean.
 enum RouteService {
     static let maxPoints = 2_000
 
     static func route(from a: Coordinate, to b: Coordinate) async -> RouteResult {
         for (type, mode) in [(MKDirectionsTransportType.walking, RouteMode.foot), (.automobile, .road)] {
+            guard !Task.isCancelled else { return .unavailable }
             if let route = await directions(from: a, to: b, type: type) {
                 let pts = route.polyline.coordinates
                 if pts.count >= 2 {
@@ -28,8 +36,7 @@ enum RouteService {
                 }
             }
         }
-        let path = Geo.greatCircle(from: a, to: b, segments: 256)
-        return RouteResult(path: path, km: Geo.distanceKm(a, b), mode: .greatCircle)
+        return .unavailable
     }
 
     private static func directions(from a: Coordinate, to b: Coordinate, type: MKDirectionsTransportType) async -> MKRoute? {

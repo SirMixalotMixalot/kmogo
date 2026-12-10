@@ -78,23 +78,36 @@ enum Geo {
         return Coordinate(lat: p2 * 180 / .pi, lon: l2 * 180 / .pi)
     }
 
-    /// Makes a run of exactly `km` from a route: trims it if it's too long, or turns
-    /// it into an out-and-back (and back again…) if it's too short.
+    /// Trim to the available forward route. Never repeat it in reverse to fill time.
     static func fit(_ path: [Coordinate], toKm km: Double) -> [Coordinate] {
         guard path.count >= 2, km > 0 else { return path }
-        var combined = path
-        var track = Track(combined)
+        let track = Track(path)
         guard track.totalKm > 0.001 else { return path }
-        var forward = false
-        var laps = 0
-        while track.totalKm < km - 1e-9, laps < 64 {
-            let leg = forward ? path : path.reversed()
-            combined += leg.dropFirst()
-            forward.toggle()
-            laps += 1
-            track = Track(combined)
-        }
         return track.slice(fromKm: 0, toKm: km)
+    }
+
+    /// Distance to the travelled polyline, including the interiors of segments.
+    /// City stamps use short, local distances; project around the city to avoid
+    /// depending on how densely Apple sampled a road.
+    static func distanceKm(from city: Coordinate, to path: [Coordinate]) -> Double {
+        guard let first = path.first else { return .infinity }
+        var closest = distanceKm(city, first)
+        let scale = cos(city.lat * .pi / 180)
+        func xy(_ c: Coordinate) -> (Double, Double) {
+            var delta = (c.lon - city.lon).truncatingRemainder(dividingBy: 360)
+            if delta > 180 { delta -= 360 }
+            if delta < -180 { delta += 360 }
+            return (delta * .pi / 180 * earthRadiusKm * scale,
+                    (c.lat - city.lat) * .pi / 180 * earthRadiusKm)
+        }
+        for (a, b) in zip(path, path.dropFirst()) {
+            let (ax, ay) = xy(a), (bx, by) = xy(b)
+            let dx = bx - ax, dy = by - ay
+            let lengthSquared = dx * dx + dy * dy
+            let t = lengthSquared > 0 ? min(1, max(0, -(ax * dx + ay * dy) / lengthSquared)) : 0
+            closest = min(closest, hypot(ax + t * dx, ay + t * dy))
+        }
+        return closest
     }
 
     /// Reduces a dense polyline to roughly `maxPoints` evenly spaced points, keeping both ends.

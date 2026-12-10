@@ -21,14 +21,13 @@ final class AppStore {
     var arrivedCity: City?
     var appBlocker: AppBlocker?
     var isRouting = false
+    var routeError: String?
     var isStartingGroup = false
     /// Shared between solo setup and the group lobby; never included in invite links.
     var studyGoalDraft = ""
 
     static let strictGrace: TimeInterval = 60
     static let coinsPerKm = 10.0
-    /// Finish an explore run this close to a city and you've reached it.
-    static let cityRadiusKm = 2.5
     static let cheatCode = "ROAMFAST"
 
     /// Cheats only exist in Xcode and TestFlight builds (see `BuildChannel`). Release builds
@@ -72,6 +71,7 @@ final class AppStore {
         } else {
             state = GameState()
         }
+        reconcilePassport()
     }
 
     private func save() {
@@ -120,11 +120,13 @@ final class AppStore {
         journeyVersion = UUID()
         fileURL = destination
         state = nextState
+        reconcilePassport()
         lobbyInvite = nil
         finishedRunID = nil
         runActivityCompletion = nil
         arrivedCity = nil
         isRouting = false
+        routeError = nil
         isStartingGroup = false
         studyGoalDraft = ""
         if let run = state.activeRun { begin(run) }
@@ -197,12 +199,17 @@ final class AppStore {
     // MARK: - Journey
 
     func setDestination(_ city: City) async {
-        guard state.currentLeg == nil, let origin = state.currentCity, origin.id != city.id else { return }
+        guard state.currentLeg == nil, !isRouting, let origin = state.currentCity, origin.id != city.id else { return }
         let version = journeyVersion
+        routeError = nil
         isRouting = true
         defer { if journeyVersion == version { isRouting = false } }
         let route = await routeProvider(origin.coordinate, city.coordinate)
         guard journeyVersion == version, !Task.isCancelled, state.currentLeg == nil else { return }
+        guard route.isUsable else {
+            routeError = "We couldn’t find a road to \(city.name). Check your connection or choose another city. Your progress is safe."
+            return
+        }
         var leg = Leg(from: origin, to: city, path: route.path, totalKm: max(route.km, 0.01),
                       mode: route.mode, startedAt: clock())
         // Spend any distance banked from overshooting the previous city.
@@ -218,18 +225,25 @@ final class AppStore {
 
     /// Switch destination, even mid-route: the new route starts from where you are now.
     func changeDestination(_ city: City) async {
+        guard !isRouting, state.activeRun == nil else { return }
+        guard let oldLeg = state.currentLeg else { await setDestination(city); return }
+        guard oldLeg.to.id != city.id || oldLeg.mode == .greatCircle else { return }
         let version = journeyVersion
-        if let leg = state.currentLeg {
-            guard leg.to.id != city.id else { return }
-            isRouting = true
-            state.currentLeg = nil
-            if leg.progressKm > 0.01 {
-                let spot = await makeSpot(at: leg.currentCoordinate)
-                guard journeyVersion == version, !Task.isCancelled else { return }
-                state.currentCity = spot
-            }
+        routeError = nil
+        isRouting = true
+        defer { if journeyVersion == version { isRouting = false } }
+        let start = oldLeg.currentCoordinate
+        let route = await routeProvider(start, city.coordinate)
+        guard journeyVersion == version, !Task.isCancelled, state.currentLeg?.id == oldLeg.id else { return }
+        guard route.isUsable else {
+            routeError = "We couldn’t find a road to \(city.name). Check your connection or choose another city. Your current journey is unchanged."
+            return
         }
-        await setDestination(city)
+        let origin = oldLeg.progressKm > 0.01 ? await makeSpot(at: start) : oldLeg.from
+        guard journeyVersion == version, !Task.isCancelled, state.currentLeg?.id == oldLeg.id else { return }
+        state.currentCity = origin
+        state.currentLeg = Leg(from: origin, to: city, path: route.path, totalKm: route.km,
+                               mode: route.mode, startedAt: clock())
     }
 
     private func makeSpot(at c: Coordinate, name: String? = nil) async -> City {
@@ -242,7 +256,7 @@ final class AppStore {
     private func nearbyCity(_ c: Coordinate) -> City? {
         Cities.all
             .map { ($0, Geo.distanceKm($0.coordinate, c)) }
-            .filter { $0.1 <= Self.cityRadiusKm }
+            .filter { $0.1 <= $0.0.passportRadiusKm }
             .min { $0.1 < $1.1 }?.0
     }
 
@@ -252,6 +266,31 @@ final class AppStore {
         guard !state.cities.contains(where: { $0.city.id == city.id }) else { return false }
         state.cities.append(CollectedCity(city: city, date: clock()))
         return true
+    }
+
+    /// Credit every catalogue city passed through, not just the final coordinate.
+    private func collectCities(along path: [Coordinate], at date: Date) {
+        let known = Set(state.cities.map { $0.city.id })
+        let added = Cities.all.filter { !known.contains($0.id)
+            && Geo.distanceKm(from: $0.coordinate, to: path) <= $0.passportRadiusKm }
+        if !added.isEmpty { state.cities += added.map { CollectedCity(city: $0, date: date) } }
+    }
+
+    /// Upgrade existing passports once, using the paths already saved on device.
+    /// Tickets count too. This repairs missed stamps without requiring another run.
+    private func reconcilePassport() {
+        guard state.passportRulesVersion != 1 else { return }
+        for run in state.runs { collectCities(along: run.path, at: run.endDate) }
+        for ride in state.transits { collectCities(along: ride.path, at: ride.date) }
+        for leg in state.completedLegs where leg.mode != .greatCircle {
+            collectCities(along: leg.path, at: leg.arrivedAt ?? leg.startedAt)
+            collect(leg.to)
+        }
+        if let city = state.currentCity, Cities.city(id: city.id) != nil { collect(city) }
+        if let leg = state.currentLeg, leg.mode != .greatCircle, leg.progressKm > 0 {
+            collectCities(along: leg.slice(fromKm: 0, toKm: leg.progressKm), at: clock())
+        }
+        state.passportRulesVersion = 1
     }
 
     private func arrive(_ leg: Leg) {
@@ -272,6 +311,7 @@ final class AppStore {
             return
         }
         let moved = min(km, leg.remainingKm)
+        collectCities(along: leg.slice(fromKm: leg.progressKm, toKm: leg.progressKm + moved), at: clock())
         leg.progressKm += moved
         state.bankedKm += km - moved
         if leg.isComplete {
@@ -292,7 +332,8 @@ final class AppStore {
 
     /// A real-world route from the runner toward any point (fit it with `Geo.fit`).
     func rawRoute(to target: Coordinate) async -> [Coordinate] {
-        await routeProvider(currentCoordinate, target).path
+        let result = await routeProvider(currentCoordinate, target)
+        return result.isUsable ? result.path : []
     }
 
     /// Picks a point roughly `km` of running away in a compass direction.
@@ -304,7 +345,13 @@ final class AppStore {
     // MARK: - Starting runs
 
     func startRun(km: Double, studyGoal: String? = nil) {
-        guard state.activeRun == nil, let leg = state.currentLeg, let plan = journeyRoute(km: km) else { return }
+        guard state.activeRun == nil, km > 0, let leg = state.currentLeg,
+              leg.mode != .greatCircle, let plan = journeyRoute(km: km) else {
+            if state.currentLeg?.mode == .greatCircle {
+                routeError = "This older journey needs a road route. Choose a destination again to continue safely."
+            }
+            return
+        }
         begin(ActiveRun(kind: .journey, startDate: clock(), duration: durationFor(km: km), warp: warp,
                         plannedKm: km, paceSecPerKm: pace, route: plan.route, routeKm: plan.routeKm,
                         legID: leg.id, startProgressKm: leg.progressKm,
@@ -346,6 +393,10 @@ final class AppStore {
         } else {
             let raw = await rawRoute(to: exploreTarget(bearing: .random(in: 0..<360), km: km))
             let route = Geo.fit(raw, toKm: km)
+            guard route.count >= 2 else {
+                routeError = "We couldn’t find a road for this run. Choose a destination and try again."
+                return
+            }
             run = ActiveRun(kind: .explore, startDate: start, duration: 0, plannedKm: km,
                             paceSecPerKm: invite.paceSecPerKm, route: route, routeKm: Track(route).totalKm)
         }
@@ -418,6 +469,7 @@ final class AppStore {
 
         let track = Track(run.route)
         let path = run.donePath(at: realEnd, track: track)
+        collectCities(along: path, at: realEnd)
         let endCoordinate = run.coordinate(at: realEnd, track: track)
         let leg = state.currentLeg
 

@@ -101,7 +101,7 @@ struct DestinationPicker: View {
                 Button {
                     Task {
                         await store.changeDestination(city)
-                        dismiss()
+                        if store.routeError == nil { dismiss() }
                     }
                 } label: {
                     row(city)
@@ -111,6 +111,10 @@ struct DestinationPicker: View {
             .searchable(text: $query, prompt: "Search cities")
             .navigationTitle("Where to?")
             .navigationBarTitleDisplayMode(.inline)
+            .alert("Route unavailable", isPresented: Binding(
+                get: { store.routeError != nil }, set: { if !$0 { store.routeError = nil } })) {
+                    Button("OK", role: .cancel) { store.routeError = nil }
+                } message: { Text(store.routeError ?? "") }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
