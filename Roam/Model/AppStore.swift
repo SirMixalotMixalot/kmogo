@@ -29,7 +29,9 @@ final class AppStore {
     /// Public identity only; a private on-device nickname must never enter an invite.
     var publicUsername: String? {
         get { state.publicUsername }
-        set { state.publicUsername = newValue }
+        set {
+            if state.publicUsername != newValue { state.publicUsername = newValue }
+        }
     }
     var publicName: String { publicUsername.map { "@\($0)" } ?? "Roam user" }
 
