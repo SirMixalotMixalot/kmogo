@@ -216,6 +216,7 @@ final class AppStore {
         let used = min(state.bankedKm, leg.totalKm)
         leg.progressKm = used
         state.bankedKm -= used
+        if used > 0 { collectCities(along: leg.slice(fromKm: 0, toKm: used), at: clock()) }
         if leg.isComplete {
             arrive(leg)
         } else {
@@ -232,18 +233,28 @@ final class AppStore {
         routeError = nil
         isRouting = true
         defer { if journeyVersion == version { isRouting = false } }
-        let start = oldLeg.currentCoordinate
+        let repairingLegacyRoute = oldLeg.mode == .greatCircle
+        let start = repairingLegacyRoute ? oldLeg.from.coordinate : oldLeg.currentCoordinate
         let route = await routeProvider(start, city.coordinate)
         guard journeyVersion == version, !Task.isCancelled, state.currentLeg?.id == oldLeg.id else { return }
         guard route.isUsable else {
             routeError = "We couldn’t find a road to \(city.name). Check your connection or choose another city. Your current journey is unchanged."
             return
         }
-        let origin = oldLeg.progressKm > 0.01 ? await makeSpot(at: start) : oldLeg.from
+        let origin = !repairingLegacyRoute && oldLeg.progressKm > 0.01 ? await makeSpot(at: start) : oldLeg.from
         guard journeyVersion == version, !Task.isCancelled, state.currentLeg?.id == oldLeg.id else { return }
         state.currentCity = origin
-        state.currentLeg = Leg(from: origin, to: city, path: route.path, totalKm: route.km,
-                               mode: route.mode, startedAt: clock())
+        var replacement = Leg(from: origin, to: city, path: route.path, totalKm: route.km,
+                              mode: route.mode, startedAt: clock())
+        // An unsupported old route may have left the avatar offshore. Recover
+        // from its last known city and carry already-earned distance onto roads.
+        if repairingLegacyRoute { state.bankedKm += max(0, oldLeg.progressKm) }
+        let used = min(state.bankedKm, replacement.totalKm)
+        replacement.progressKm = used
+        state.bankedKm -= used
+        if used > 0 { collectCities(along: replacement.slice(fromKm: 0, toKm: used), at: clock()) }
+        if replacement.isComplete { arrive(replacement) }
+        else { state.currentLeg = replacement }
     }
 
     private func makeSpot(at c: Coordinate, name: String? = nil) async -> City {
