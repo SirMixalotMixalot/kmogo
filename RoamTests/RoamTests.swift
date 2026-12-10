@@ -51,12 +51,11 @@ final class GeoTests: XCTestCase {
         XCTAssertEqual(fit.first, path.first)
     }
 
-    func testFitMakesOutAndBackForShortRoutes() {
+    func testFitNeverReversesShortRoutes() {
         let path = [Coordinate(lat: 0, lon: 0), Coordinate(lat: 0, lon: 0.018)] // ~2 km
         let fit = Geo.fit(path, toKm: 5)
-        XCTAssertEqual(Track(fit).totalKm, 5, accuracy: 1e-6)
-        // 2 km out, 2 km back, 1 km out again.
-        XCTAssertEqual(fit.last!.lon, 0.018 / 2, accuracy: 0.0005)
+        XCTAssertEqual(Track(fit).totalKm, Track(path).totalKm, accuracy: 1e-6)
+        XCTAssertEqual(fit.last, path.last)
     }
 
     func testThinKeepsEndsAndCapsCount() {

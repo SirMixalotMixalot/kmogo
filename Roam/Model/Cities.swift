@@ -1,5 +1,17 @@
 import Foundation
 
+extension City {
+    /// Deliberately forgiving virtual-stamp areas, not municipal boundaries.
+    /// Major cities include their suburban approach roads.
+    var passportRadiusKm: Double {
+        switch id {
+        case "toronto", "la", "nyc": 18
+        case "montreal", "chicago", "vancouver": 12
+        default: 8
+        }
+    }
+}
+
 enum Cities {
     private static func c(_ id: String, _ name: String, _ region: String, _ emoji: String, _ lat: Double, _ lon: Double) -> City {
         City(id: id, name: name, region: region, emoji: emoji, coordinate: Coordinate(lat: lat, lon: lon))

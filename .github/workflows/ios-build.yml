@@ -14,7 +14,7 @@ jobs:
   build:
     name: Build Roam for iOS Simulator
     runs-on: xcode-27
-    timeout-minutes: 15
+    timeout-minutes: 25
 
     steps:
       - name: Check out source
@@ -33,7 +33,6 @@ jobs:
             CODE_SIGNING_ALLOWED=NO
 
       - name: Run unit tests on a simulator
-        if: github.event_name == 'workflow_dispatch'
         run: |
           SIMULATOR_ID=$(xcrun simctl list devices available -j | python3 -c '
           import json
@@ -53,7 +52,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO
 
       - name: Export test screenshots
-        if: always() && github.event_name == 'workflow_dispatch'
+        if: always()
         run: |
           if [ -d "$RUNNER_TEMP/RoamTests.xcresult" ]; then
             xcrun xcresulttool export attachments \
@@ -62,7 +61,7 @@ jobs:
           fi
 
       - name: Upload test proof
-        if: always() && github.event_name == 'workflow_dispatch'
+        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: roam-test-proof
