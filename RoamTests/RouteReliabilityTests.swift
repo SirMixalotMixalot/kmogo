@@ -62,6 +62,25 @@ final class RouteReliabilityTests: XCTestCase {
         XCTAssertEqual(store.state.cities.filter { $0.id == "toronto" }.count, 1)
     }
 
+    func testLegacyOffshorePositionRepairsFromKnownCityAndRetainsEarnedDistance() async {
+        let store = app()
+        await store.setDestination(toronto)
+        store.state.currentLeg?.mode = .greatCircle
+        store.state.currentLeg?.path = [Cities.waterloo.coordinate, Coordinate(lat: 10, lon: -40), toronto.coordinate]
+        store.state.currentLeg?.progressKm = 20
+        store.state.bankedKm = 3
+        var requestedStart: Coordinate?
+        store.routeProvider = { a, b in
+            requestedStart = a
+            return RouteResult(path: [a, b], km: 100, mode: .foot)
+        }
+        await store.changeDestination(toronto)
+        XCTAssertEqual(requestedStart, Cities.waterloo.coordinate)
+        XCTAssertEqual(store.state.currentLeg?.progressKm, 23)
+        XCTAssertEqual(store.state.bankedKm, 0)
+        XCTAssertEqual(store.state.currentLeg?.mode, .foot)
+    }
+
     func testCityCorridorCountsBetweenSamplesButDoesNotCollectDistantCity() {
         let west = Geo.destination(from: toronto.coordinate, bearing: 270, km: 30)
         let east = Geo.destination(from: toronto.coordinate, bearing: 90, km: 30)

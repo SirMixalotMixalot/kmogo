@@ -253,7 +253,7 @@ final class AppStoreTests: XCTestCase {
         XCTAssertEqual(run.routeLabel, "Waterloo → Guelph")
         // Runner now stands where the run ended, 5 km north…
         XCTAssertEqual(Geo.distanceKm(start, store.state.currentCity!.coordinate), 5, accuracy: 0.01)
-        XCTAssertTrue(store.state.currentCity!.id.hasPrefix("spot-"))
+        XCTAssertEqual(store.state.currentLeg?.path.first, run.path.last)
         // …and the journey to Toronto re-routes from there, from scratch.
         XCTAssertEqual(store.state.currentLeg?.to.id, "toronto")
         XCTAssertEqual(store.state.currentLeg?.progressKm, 0)

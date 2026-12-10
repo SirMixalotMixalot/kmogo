@@ -31,7 +31,7 @@ Fix trust in the core session before expanding the game: valid forward routes, e
 
 Regression tests cover failed destination changes, legacy unsupported routes, short routes that must never reverse, city proximity between sparse samples, ticket pass-through, and idempotent passport repair on relaunch. MapKit outages and real geographic coverage still require online/device validation. A returned automobile route may include transport links; the app describes road fallback honestly rather than promising every segment is a pedestrian trail.
 
-Existing great-circle legs remain saved but cannot start a new solo run. Selecting that destination again requests fresh road directions. No existing earned distance, coins or history are erased.
+Existing great-circle legs remain saved but cannot start a new solo run. Selecting that destination again requests fresh road directions from the last known city, carrying earned progress onto the replacement road route so an offshore legacy position cannot strand the runner. No earned distance, coins or history are erased.
 
 ## Release gate
 
