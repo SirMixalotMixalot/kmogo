@@ -27,7 +27,10 @@ final class AppStore {
     var studyGoalDraft = ""
     var goalPromptRunID: UUID?
     /// Public identity only; a private on-device nickname must never enter an invite.
-    var publicUsername: String?
+    var publicUsername: String? {
+        get { state.publicUsername }
+        set { state.publicUsername = newValue }
+    }
     var publicName: String { publicUsername.map { "@\($0)" } ?? "Roam user" }
 
     static let strictGrace: TimeInterval = 60
@@ -134,7 +137,6 @@ final class AppStore {
         isStartingGroup = false
         studyGoalDraft = ""
         goalPromptRunID = nil
-        publicUsername = nil
         if let run = state.activeRun { begin(run) }
         appDidBecomeActive()
     }

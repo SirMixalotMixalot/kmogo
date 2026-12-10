@@ -357,6 +357,7 @@ struct Profile: Codable, Equatable {
 }
 
 struct GameState: Codable {
+    var publicUsername: String?
     var passportRulesVersion: Int?
     var profile: Profile?
     var coins = 150
