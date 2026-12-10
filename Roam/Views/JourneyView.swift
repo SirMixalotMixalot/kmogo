@@ -50,7 +50,7 @@ struct JourneyView: View {
             Annotation("You", coordinate: store.currentCoordinate.cl) { RunnerDot(size: 30) }
             ForEach(account.friends) { friend in
                 if let coordinate = friend.coordinate {
-                    Marker("\(friend.displayName) · virtual", systemImage: "person.fill", coordinate: coordinate.cl)
+                    Marker("\(friend.publicName) · virtual", systemImage: "person.fill", coordinate: coordinate.cl)
                         .tint(.blue)
                 }
             }

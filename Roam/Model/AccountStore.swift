@@ -95,11 +95,15 @@ final class AccountStore {
     }
 
     @discardableResult
-    func signUp(email: String, password: String, name: String, importJourney: Bool, store: AppStore) async -> Bool {
+    func signUp(email: String, password: String, username: String, importJourney: Bool, store: AppStore) async -> Bool {
         await perform(failureTitle: "Couldn’t create account") {
+            let handle = RoamUsername.normalized(username)
+            guard RoamUsername.isValid(handle) else { throw AccountError.invalidUsername }
+            let available: Bool = try await client.rpc("roam_username_available", params: ["p_username": handle]).execute().value
+            guard available else { throw AccountError.usernameTaken }
             importGuestProgress = importJourney
             let result = try await client.auth.signUp(
-                email: email, password: password, data: ["display_name": .string(cleanName(name))]
+                email: email, password: password, data: ["roam_username": .string(handle)]
             )
             if let resultSession = result.session {
                 try apply(resultSession, store: store)
@@ -192,11 +196,9 @@ final class AccountStore {
             var rows: [CloudProfile] = try await client.from("roam_profiles")
                 .select().eq("user_id", value: user.id.uuidString).execute().value
             if rows.isEmpty {
-                let name = user.userMetadata["display_name"]?.stringValue
-                    ?? store.state.profile?.name ?? "Runner"
                 // Concurrent first sign-ins retain the existing profile and sharing choice.
                 try await client.from("roam_profiles").upsert(
-                    ["user_id": user.id.uuidString, "display_name": cleanName(name)],
+                    ["user_id": user.id.uuidString, "display_name": "Roam user"],
                     onConflict: "user_id", ignoreDuplicates: true
                 ).execute()
                 rows = try await client.from("roam_profiles")
@@ -205,14 +207,7 @@ final class AccountStore {
             guard session?.user.id == user.id else { return }
             guard let row = rows.first else { throw AccountError.profileUnavailable }
             profile = row
-
-            if let localProfile = store.state.profile, cleanName(localProfile.name) != profile?.displayName {
-                let updated: CloudProfile = try await client.from("roam_profiles")
-                    .update(["display_name": cleanName(localProfile.name)])
-                    .eq("user_id", value: user.id.uuidString).select().single().execute().value
-                guard session?.user.id == user.id else { return }
-                profile = updated
-            }
+            store.publicUsername = row.username
 
             // Publish the current device's virtual journey. Whole-journey sync is separate.
             if store.state.profile != nil {
