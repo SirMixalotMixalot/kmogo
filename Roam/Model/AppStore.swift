@@ -269,11 +269,13 @@ final class AppStore {
     }
 
     /// Credit every catalogue city passed through, not just the final coordinate.
-    private func collectCities(along path: [Coordinate], at date: Date) {
+    @discardableResult
+    private func collectCities(along path: [Coordinate], at date: Date) -> [City] {
         let known = Set(state.cities.map { $0.city.id })
         let added = Cities.all.filter { !known.contains($0.id)
             && Geo.distanceKm(from: $0.coordinate, to: path) <= $0.passportRadiusKm }
         if !added.isEmpty { state.cities += added.map { CollectedCity(city: $0, date: date) } }
+        return added
     }
 
     /// Upgrade existing passports once, using the paths already saved on device.
@@ -469,7 +471,7 @@ final class AppStore {
 
         let track = Track(run.route)
         let path = run.donePath(at: realEnd, track: track)
-        collectCities(along: path, at: realEnd)
+        if let stamp = collectCities(along: path, at: realEnd).last { arrivedCity = stamp }
         let endCoordinate = run.coordinate(at: realEnd, track: track)
         let leg = state.currentLeg
 
@@ -557,12 +559,16 @@ final class AppStore {
 
         if let city = nearbyCity(end) {
             if collect(city) { arrivedCity = city }
-            if let leg = state.currentLeg, leg.to.id == city.id {
+            if let leg = state.currentLeg, leg.to.id == city.id,
+               Geo.distanceKm(end, city.coordinate) < 0.1 {
                 arrive(leg)
                 return
             }
             state.currentLeg = nil
-            state.currentCity = city
+            // A forgiving stamp area must not snap a legacy free run back to
+            // the city centre. The next route starts from the actual finish.
+            state.currentCity = City(id: city.id, name: city.name, region: city.region,
+                                     emoji: city.emoji, coordinate: end)
         } else {
             state.currentLeg = nil
             let spot = await makeSpot(at: end, name: endName)
