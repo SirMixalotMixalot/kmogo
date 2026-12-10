@@ -1,5 +1,6 @@
 import XCTest
 import SwiftUI
+import UIKit
 @testable import Roam
 
 @MainActor
@@ -34,15 +35,28 @@ final class StudyFlowPolishTests: XCTestCase {
         XCTAssertNil(store.state.activeRun?.studyGoal)
     }
 
-    func testGoalPromptAndStaticAvatarRenderingProof() throws {
+    func testGoalPromptAndStaticAvatarRenderingProof() async throws {
         let content = VStack(alignment: .leading, spacing: 24) {
             StudyGoalPromptContent(goal: .constant("Finish practice questions 1–3"), onFinish: { _ in })
             HStack { RunnerSprite(paused: true); Text("Avatar motion off · progress stays visible") }
                 .padding(.top)
         }.padding(24).frame(width: 390).background(Color.white).tint(Theme.orange).environment(\.colorScheme, .light)
-        let renderer = ImageRenderer(content: content)
-        renderer.scale = 2
-        let image = try XCTUnwrap(renderer.uiImage)
+        // ImageRenderer cannot draw UIKit-backed TextFields. Host the actual
+        // view hierarchy so the proof includes the native input control.
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let oldKeyWindow = scene.windows.first { $0.isKeyWindow }
+        let window = UIWindow(windowScene: scene)
+        let controller = UIHostingController(rootView: content)
+        window.rootViewController = controller
+        window.frame = CGRect(x: 0, y: 0, width: 390, height: 740)
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true; oldKeyWindow?.makeKeyAndVisible() }
+        controller.view.setNeedsLayout()
+        controller.view.layoutIfNeeded()
+        try await Task.sleep(for: .milliseconds(300))
+        let image = UIGraphicsImageRenderer(size: controller.view.bounds.size).image { _ in
+            controller.view.drawHierarchy(in: controller.view.bounds, afterScreenUpdates: true)
+        }
         let attachment = XCTAttachment(image: image)
         attachment.name = "study-goal-and-static-avatar"
         attachment.lifetime = .keepAlways

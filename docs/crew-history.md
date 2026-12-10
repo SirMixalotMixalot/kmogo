@@ -2,6 +2,8 @@
 
 The group shares its start/end time and combined contribution. Each person follows their own chosen city route; neither joining nor the host's route can teleport another person. There is no new random Explore fallback. Choose a personal destination in the lobby if none is set, then join for the remaining time.
 
+An interrupted sign-in invite waits until username setup is complete. The last verified handle is cached with that account's local journey so an ordinary offline relaunch does not lock an existing user out of their study timer. It is never reused for a different account.
+
 Leaving is labelled **Leave group**, including the confirmation. It ends only that person's participation and retains their logged minutes/distance. Other members keep studying. Existing final-contribution retries remain durable across network outages.
 
 The session recap/history saves known crew members, public handles, contributed study seconds and terminal states. Only explicit `left` means Left early. A stale/missing final update reads Result not received. Updating a roster does not mutate ActiveRun or emit another heartbeat. Study goals and invitation tokens are not stored in attendance or PNGs.
