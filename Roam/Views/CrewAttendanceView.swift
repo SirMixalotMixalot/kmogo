@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct CrewAttendanceView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let attendance: CrewAttendance
     var userID: UUID?
 
@@ -14,9 +15,14 @@ struct CrewAttendanceView: View {
                         Text(person.username + (person.id == userID ? " (you)" : "")).font(.subheadline.bold())
                         Text(person.resultLabel).font(.caption)
                             .foregroundStyle(person.status == .left ? Color.orange : Color.secondary)
+                        if typeSize.isAccessibilitySize {
+                            Text(Fmt.duration(person.studySeconds)).font(.subheadline.monospacedDigit())
+                        }
                     }
                     Spacer(minLength: 4)
-                    Text(Fmt.duration(person.studySeconds)).font(.subheadline.monospacedDigit())
+                    if !typeSize.isAccessibilitySize {
+                        Text(Fmt.duration(person.studySeconds)).font(.subheadline.monospacedDigit())
+                    }
                 }.accessibilityElement(children: .combine)
             }
             Text("Saved \(attendance.capturedAt.formatted(date: .abbreviated, time: .shortened)). A missing final update doesn’t mean someone left. Open this session again to refresh recent results.")

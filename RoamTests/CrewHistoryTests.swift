@@ -65,6 +65,10 @@ final class CrewHistoryTests: XCTestCase {
         XCTAssertEqual(decoded.duration, 600)
         XCTAssertEqual(decoded.distanceKm, 600.0 / 360, accuracy: 1e-8)
         XCTAssertEqual(store.state.pendingCrewContributions?.count, 1)
+        var refreshed = record
+        refreshed.crewAttendance = CrewAttendance(sample)
+        XCTAssertEqual(RecapRenderRequest(record: record, style: .route),
+                       RecapRenderRequest(record: refreshed, style: .route))
     }
 
     func testAttendanceLayoutProofWithFinishedEarlyAndUnknownResults() throws {
