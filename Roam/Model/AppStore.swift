@@ -25,6 +25,7 @@ final class AppStore {
     var isStartingGroup = false
     /// Shared between solo setup and the group lobby; never included in invite links.
     var studyGoalDraft = ""
+    var goalPromptRunID: UUID?
     /// Public identity only; a private on-device nickname must never enter an invite.
     var publicUsername: String?
     var publicName: String { publicUsername.map { "@\($0)" } ?? "Roam user" }
@@ -132,6 +133,7 @@ final class AppStore {
         routeError = nil
         isStartingGroup = false
         studyGoalDraft = ""
+        goalPromptRunID = nil
         publicUsername = nil
         if let run = state.activeRun { begin(run) }
         appDidBecomeActive()
@@ -374,6 +376,7 @@ final class AppStore {
                         legID: leg.id, startProgressKm: leg.progressKm,
                         studyGoal: StudyGoal.normalized(studyGoal)))
         studyGoalDraft = ""
+        if StudyGoal.normalized(studyGoal) == nil { goalPromptRunID = state.activeRun?.id }
     }
 
     /// A free run along `route` (already fit to `km`).
@@ -425,6 +428,7 @@ final class AppStore {
         lobbyInvite = nil
         begin(run)
         studyGoalDraft = ""
+        if run.studyGoal == nil { goalPromptRunID = run.id }
     }
 
     private func begin(_ run: ActiveRun) {
@@ -545,6 +549,12 @@ final class AppStore {
         guard let index = state.runs.firstIndex(where: { $0.id == runID }),
               StudyGoal.normalized(state.runs[index].studyGoal) != nil else { return }
         state.runs[index].goalOutcome = outcome
+    }
+
+    func setActiveStudyGoal(_ text: String?, for runID: UUID) {
+        guard state.activeRun?.id == runID else { return }
+        state.activeRun?.studyGoal = StudyGoal.normalized(text)
+        goalPromptRunID = nil
     }
 
     /// Reverse-geocodes a run's end (and optionally start), collecting new places.

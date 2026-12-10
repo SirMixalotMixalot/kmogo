@@ -5,6 +5,8 @@ struct JourneyView: View {
     @Environment(AppStore.self) private var store
     @Environment(AccountStore.self) private var account
     @State private var showDestinations = false
+    @State private var camera: MapCameraPosition = .automatic
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         NavigationStack {
@@ -13,6 +15,20 @@ struct JourneyView: View {
                 summary
             }
             .navigationTitle("Journey")
+            .safeAreaInset(edge: .top) {
+                HStack {
+                    Text("Virtual journeys · no GPS tracking").font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Button {
+                        let position = MapCameraPosition.region(MKCoordinateRegion(center: store.currentCoordinate.cl,
+                            latitudinalMeters: 12_000, longitudinalMeters: 12_000))
+                        if reduceMotion { camera = position }
+                        else { withAnimation(.easeInOut(duration: 0.4)) { camera = position } }
+                    } label: {
+                        Label("You", systemImage: "location.fill").font(.subheadline.bold()).frame(minHeight: 44)
+                    }.buttonStyle(.borderedProminent).accessibilityLabel("Find my virtual position")
+                }.padding(.horizontal).background(.regularMaterial)
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.visible, for: .navigationBar)
             .sheet(isPresented: $showDestinations) { DestinationPicker() }
@@ -20,7 +36,7 @@ struct JourneyView: View {
     }
 
     private var worldMap: some View {
-        Map(initialPosition: .automatic, interactionModes: .all) {
+        Map(position: $camera, interactionModes: .all) {
             // Everywhere you've actually been: runs (solid) and ticket rides (dashed).
             ForEach(store.state.runs) { run in
                 MapPolyline(coordinates: run.path.clCoordinates)

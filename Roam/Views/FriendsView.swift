@@ -2,6 +2,7 @@ import SwiftUI
 import MapKit
 
 struct FriendsView: View {
+    var onOpenJourney: (() -> Void)? = nil
     @Environment(AppStore.self) private var store
     @Environment(AccountStore.self) private var account
     @State private var showUsernameEditor = false
@@ -10,7 +11,6 @@ struct FriendsView: View {
 
     private var requests: [RoamFriend] { account.friends.filter { $0.status != .accepted } }
     private var accepted: [RoamFriend] { account.friends.filter { $0.status == .accepted } }
-    private var visibleFriends: [RoamFriend] { accepted.filter { $0.coordinate != nil } }
 
     var body: some View {
         NavigationStack {
@@ -20,6 +20,7 @@ struct FriendsView: View {
                         ContentUnavailableView("Study with friends", systemImage: "person.2",
                             description: Text("Find friends by username and share your virtual journey."))
                         NavigationLink("Sign in or create an account") { AccountView() }
+                            .font(.headline).buttonStyle(.borderedProminent)
                     }
                 } else {
                     if let profile = account.profile {
@@ -60,18 +61,13 @@ struct FriendsView: View {
                             Text("Shares your virtual map position, study time, virtual distance and collected-city passport with accepted friends. Your session history and study goals stay private. Updates while Roam is open.")
                         }
                     }
-                    if !visibleFriends.isEmpty {
-                        Section("Virtual positions") {
-                            Map(initialPosition: .automatic) {
-                                ForEach(visibleFriends) { friend in
-                                    if let coordinate = friend.coordinate {
-                                        Marker(friend.publicName, systemImage: "person.fill", coordinate: coordinate.cl)
-                                            .tint(Theme.orange)
-                                    }
-                                }
+                    if let onOpenJourney {
+                        Section {
+                            Button(action: onOpenJourney) {
+                                Label("See everyone on Journey", systemImage: "map")
                             }
-                            .frame(height: 250)
-                            .listRowInsets(EdgeInsets())
+                        } footer: {
+                            Text("Your virtual position and your friends’ shared positions are together on the Journey map.")
                         }
                     }
                     if !requests.isEmpty {

@@ -1,41 +1,13 @@
 import SwiftUI
 import MapKit
 
-enum SetupMode: String, Hashable { case journey, explore }
-
-/// Where an explore run heads: a spot the user tapped, or a compass direction.
-enum ExploreTarget: Equatable {
-    case point(Coordinate)
-    case bearing(Double)
-
-    var key: String {
-        switch self {
-        case .point(let c): String(format: "p%.5f,%.5f", c.lat, c.lon)
-        case .bearing(let b): String(format: "b%.0f", b)
-        }
-    }
-
-    static var random: ExploreTarget { .bearing(.random(in: 0..<360)) }
-}
-
+/// Choose a destination once. Every new study run continues forward along it.
 struct RunSetupView: View {
     @Environment(AppStore.self) private var store
     @Environment(AccountStore.self) private var account
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var preset: RunPreset = .fiveK
     @State private var customMinutes: Double = 60
-    @State private var mode: SetupMode = ProcessInfo.processInfo.arguments.contains("-explore") ? .explore : .journey
-    @State private var target: ExploreTarget = {
-        // DEBUG staging: -exploreBearing <degrees> for a deterministic preview.
-        let args = ProcessInfo.processInfo.arguments
-        if let i = args.firstIndex(of: "-exploreBearing"), i + 1 < args.count, let b = Double(args[i + 1]) {
-            return .bearing(b)
-        }
-        return .random
-    }()
-    @State private var rawRoute: [Coordinate] = []
-    @State private var rawKey = ""
-    @State private var preview: [Coordinate] = []
-    @State private var loadingRoute = false
     @State private var camera: MapCameraPosition = .automatic
     @State private var bigMap = false
     @State private var showFriends = true
@@ -43,256 +15,130 @@ struct RunSetupView: View {
     @State private var showGroup = false
     @State private var pendingInvite: GroupInvite?
 
-    private var km: Double { preset.km ?? customMinutes * 60 / Double(store.pace) }
+    private var requestedKm: Double { preset.km ?? customMinutes * 60 / Double(store.pace) }
     private var leg: Leg? { store.state.currentLeg }
-    private var effectiveMode: SetupMode { leg == nil ? .explore : mode }
+    private var km: Double { min(requestedKm, leg?.remainingKm ?? requestedKm) }
     private var here: Coordinate { store.currentCoordinate }
+    private var preview: [Coordinate] { store.journeyRoute(km: km)?.route ?? [] }
     private var visibleFriends: [RoamFriend] { account.friends.filter { $0.coordinate != nil } }
-
-    private var planKey: String {
-        let legKey = leg.map { "\($0.id)-\(Int($0.progressKm * 1000))" } ?? "none"
-        return "\(effectiveMode)-\(Int(km * 1000))-\(target.key)-\(legKey)-\(here.lat)"
-    }
-
-    /// Bearing targets are recomputed for each distance; tapped points are fixed.
-    private func fetchKey(for t: ExploreTarget) -> String {
-        if case .bearing = t { return "\(t.key)-\(Int(km * 1000))-\(here.lat)" }
-        return "\(t.key)-\(here.lat)"
-    }
+    private var canStart: Bool { leg != nil && leg?.mode != .greatCircle && preview.count >= 2 && km > 0 && !store.isRouting }
 
     var body: some View {
-        @Bindable var store = store
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 20) {
                     mapCard
-                    statusRow
-                    if leg != nil {
-                        Picker("Mode", selection: $mode) {
-                            Text("Toward \(leg?.to.name ?? "")").tag(SetupMode.journey)
-                            Text("Explore").tag(SetupMode.explore)
+                    destinationCard
+                    if let leg, leg.mode != .greatCircle {
+                        Text("Keep moving toward \(leg.to.name). Your next run starts exactly where you left off.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                        distancePicker
+                        if km < requestedKm {
+                            Label("This session finishes the remaining \(Fmt.km(km, digits: 1)) km to \(leg.to.name). Choose a new city afterward to keep going.", systemImage: "flag.checkered")
+                                .font(.callout).foregroundStyle(.secondary)
                         }
-                        .pickerStyle(.segmented)
+                        AppBlockingView()
+                        startButtons
                     }
-                    modeHint
-                    distancePicker
-                    StudyGoalInput(text: $store.studyGoalDraft)
-                    AppBlockingView()
-                    startButtons
                 }
                 .padding()
             }
-            .navigationTitle("Roam")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { CoinBadge(coins: store.state.coins) }
-            }
-            .task(id: planKey) { await plan() }
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle("Your next study run")
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { CoinBadge(coins: store.state.coins) } }
+            .onChange(of: preview, initial: true) { _, _ in fitCamera() }
             .sheet(isPresented: $showDestinations) { DestinationPicker() }
             .sheet(isPresented: $showGroup, onDismiss: {
-                // Hand off to the full-screen lobby only after this sheet is gone.
                 if let invite = pendingInvite {
                     pendingInvite = nil
                     store.lobbyInvite = invite
                 }
-            }) {
-                GroupRunCreateView(defaultKm: km) { pendingInvite = $0 }
-            }
+            }) { GroupRunCreateView(defaultKm: km) { pendingInvite = $0 } }
+            .alert("Route unavailable", isPresented: Binding(
+                get: { store.routeError != nil && !showDestinations },
+                set: { if !$0 { store.routeError = nil } })) {
+                    Button("OK", role: .cancel) { store.routeError = nil }
+                } message: { Text(store.routeError ?? "") }
         }
-    }
-
-    // MARK: - Planning
-
-    private func plan() async {
-        if effectiveMode == .journey {
-            preview = store.journeyRoute(km: km)?.route ?? []
-            fitCamera()
-            return
-        }
-        let key = fetchKey(for: target)
-        if key != rawKey {
-            // Debounce slider drags before hitting Apple Maps.
-            try? await Task.sleep(for: .milliseconds(350))
-            guard !Task.isCancelled else { return }
-            loadingRoute = true
-            let destination: Coordinate
-            switch target {
-            case .point(let c): destination = c
-            case .bearing(let b): destination = store.exploreTarget(bearing: b, km: km)
-            }
-            let raw = await store.rawRoute(to: destination)
-            loadingRoute = false
-            guard !Task.isCancelled else { return }
-            rawRoute = raw
-            rawKey = key
-        }
-        preview = Geo.fit(rawRoute, toKm: km)
-        fitCamera()
     }
 
     private func fitCamera() {
-        let pts = preview.count >= 2 ? preview : [here]
-        withAnimation(.easeInOut(duration: 0.6)) {
-            camera = .rect(pts.boundingMapRect(padding: 0.3, minSize: 1_500))
-        }
+        let rect = (preview.count >= 2 ? preview : [here]).boundingMapRect(padding: 0.3, minSize: 1_500)
+        if reduceMotion { camera = .rect(rect) }
+        else { withAnimation(.easeInOut(duration: 0.4)) { camera = .rect(rect) } }
     }
-
-    /// Whether the tapped point is closer than the chosen distance (so it's an out-and-back).
-    private var isOutAndBack: Bool {
-        guard effectiveMode == .explore, rawRoute.count >= 2 else { return false }
-        return Track(rawRoute).totalKm < km - 0.05
-    }
-
-    // MARK: - Map
 
     private var mapCard: some View {
-        MapReader { proxy in
-            Map(position: $camera) {
-                if let leg {
-                    MapPolyline(coordinates: leg.path.clCoordinates)
-                        .stroke(.gray.opacity(0.6), style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [2, 6]))
-                    Marker(leg.to.name, systemImage: "flag.checkered", coordinate: leg.to.coordinate.cl).tint(.gray)
-                }
-                if preview.count >= 2 {
-                    MapPolyline(coordinates: preview.clCoordinates)
-                        .stroke(.white, style: StrokeStyle(lineWidth: 9, lineCap: .round, lineJoin: .round))
-                    MapPolyline(coordinates: preview.clCoordinates)
-                        .stroke(Theme.orange, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
-                    if let end = preview.last, !isOutAndBack {
-                        Annotation("Finish", coordinate: end.cl) {
-                            Image(systemName: "flag.checkered").font(.caption.bold()).padding(5)
-                                .background(.white, in: Circle()).shadow(radius: 2)
-                        }
+        Map(position: $camera) {
+            if let leg, leg.mode != .greatCircle {
+                MapPolyline(coordinates: leg.path.clCoordinates)
+                    .stroke(.gray.opacity(0.6), style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [2, 6]))
+                Marker(leg.to.name, systemImage: "flag.checkered", coordinate: leg.to.coordinate.cl).tint(.gray)
+                MapPolyline(coordinates: preview.clCoordinates)
+                    .stroke(.white, style: StrokeStyle(lineWidth: 9, lineCap: .round, lineJoin: .round))
+                MapPolyline(coordinates: preview.clCoordinates)
+                    .stroke(Theme.orange, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+            }
+            if showFriends {
+                ForEach(visibleFriends) { friend in
+                    if let coordinate = friend.coordinate {
+                        Marker("\(friend.publicName) · virtual", systemImage: "person.fill", coordinate: coordinate.cl).tint(.blue)
                     }
                 }
-                if effectiveMode == .explore, case .point(let c) = target {
-                    Marker("Run here", systemImage: "mappin", coordinate: c.cl).tint(Theme.orange)
-                }
-                if showFriends {
-                    ForEach(visibleFriends) { friend in
-                        if let coordinate = friend.coordinate {
-                            Marker("\(friend.publicName) · virtual", systemImage: "person.fill", coordinate: coordinate.cl)
-                                .tint(.blue)
-                        }
-                    }
-                }
-                Annotation("You", coordinate: here.cl) { RunnerDot(size: 28) }
             }
-            .mapStyle(.standard(elevation: .realistic))
-            .mapControls {
-                MapCompass()
-                MapScaleView()
-                MapPitchToggle()
-            }
-            .onAppear { fitCamera() }
-            .onTapGesture { screenPoint in
-                guard let c = proxy.convert(screenPoint, from: .local) else { return }
-                mode = .explore
-                target = .point(Coordinate(c))
-            }
+            Annotation("You · virtual", coordinate: here.cl) { RunnerDot(size: 28) }
         }
-        .frame(height: bigMap ? 520 : 330)
+        .mapStyle(.standard(elevation: .realistic))
+        .mapControls { MapCompass(); MapScaleView() }
+        .frame(height: bigMap ? 500 : 280)
         .clipShape(RoundedRectangle(cornerRadius: 20))
+        .overlay(alignment: .topTrailing) {
+            HStack(spacing: 8) {
+                Button { bigMap.toggle() } label: {
+                    Image(systemName: bigMap ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                        .frame(width: 44, height: 44).background(.regularMaterial, in: Circle())
+                }.accessibilityLabel(bigMap ? "Shrink route map" : "Expand route map")
+                Button { fitCamera() } label: {
+                    Image(systemName: "scope").frame(width: 44, height: 44).background(.regularMaterial, in: Circle())
+                }.accessibilityLabel("Show my planned route")
+            }.padding(8)
+        }
         .overlay(alignment: .topLeading) {
-            if loadingRoute {
-                Label("Finding a route…", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
-                    .font(.caption.bold())
-                    .padding(.horizontal, 10).padding(.vertical, 6)
-                    .background(.regularMaterial, in: Capsule())
-                    .padding(10)
-            }
-        }
-        .overlay(alignment: .bottomTrailing) {
-            VStack(spacing: 8) {
-                mapButton(bigMap ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") {
-                    withAnimation(.spring) { bigMap.toggle() }
-                }
-                mapButton("scope") { fitCamera() }
-            }
-            .padding(10)
-        }
-        .overlay(alignment: .bottomLeading) {
             if !visibleFriends.isEmpty {
-                Button {
-                    showFriends.toggle()
-                } label: {
-                    Label(showFriends ? "Hide friends" : "Show friends", systemImage: "person.2.fill")
-                        .font(.caption.bold())
-                        .foregroundStyle(showFriends ? Color.blue : Color.primary)
-                        .frame(height: 40)
-                        .padding(.horizontal, 12)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-                }
-                .buttonStyle(.plain)
-                .padding(10)
+                Button { showFriends.toggle() } label: {
+                    Image(systemName: showFriends ? "person.2.fill" : "person.2")
+                        .frame(width: 44, height: 44).background(.regularMaterial, in: Circle())
+                }.accessibilityLabel(showFriends ? "Hide friends" : "Show friends").padding(8)
             }
         }
     }
 
-    private func mapButton(_ symbol: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol).font(.body.bold()).frame(width: 40, height: 40)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-        }
-        .buttonStyle(.plain)
-    }
-
-    // MARK: - Status
-
-    @ViewBuilder private var statusRow: some View {
-        if let leg {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text("\(leg.from.emoji) \(leg.from.name) → \(leg.to.name) \(leg.to.emoji)")
-                        .font(.subheadline.bold()).lineLimit(1)
+    private var destinationCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let leg, leg.mode != .greatCircle {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("HEADING TO").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        Text("\(leg.to.emoji) \(leg.to.name)").font(.title2.bold())
+                    }
                     Spacer()
-                    Button("Change") { showDestinations = true }.font(.subheadline)
+                    Button("Change city") { showDestinations = true }.buttonStyle(.bordered)
                 }
                 LegProgressBar(fraction: leg.fraction)
-                Text("\(Fmt.km(leg.progressKm, digits: 1)) of \(Fmt.km(leg.totalKm, digits: 1)) km · \(Fmt.duration(store.durationFor(km: leg.remainingKm))) of study to go")
+                Text("\(Fmt.km(leg.remainingKm, digits: 1)) km to go · \(leg.mode.label)")
                     .font(.caption).foregroundStyle(.secondary)
+            } else {
+                Text(leg == nil ? "Where will studying take you?" : "Let’s find a road for your journey")
+                    .font(.title2.bold())
+                Text(leg == nil ? "Choose your next city, then turn study minutes into forward progress. You can add a private goal after starting." : "This older route has no road directions. Pick its destination again or choose another city; your history stays safe.")
+                    .foregroundStyle(.secondary)
+                Button { showDestinations = true } label: {
+                    Label("Choose a destination", systemImage: "flag.checkered")
+                        .font(.headline).frame(maxWidth: .infinity, minHeight: 44)
+                }.buttonStyle(.borderedProminent)
             }
-        } else if let city = store.state.currentCity {
-            HStack {
-                Text("\(city.emoji) You're in \(city.name)").font(.headline)
-                Spacer()
-                Button {
-                    showDestinations = true
-                } label: {
-                    Label("Pick a city", systemImage: "mappin.and.ellipse")
-                }
-                .buttonStyle(.bordered)
-            }
-        }
+        }.padding(16).background(.background.secondary, in: RoundedRectangle(cornerRadius: 18))
     }
-
-    @ViewBuilder private var modeHint: some View {
-        if effectiveMode == .explore {
-            HStack(alignment: .center, spacing: 10) {
-                Image(systemName: "hand.tap.fill").foregroundStyle(Theme.orange)
-                Text(exploreHint)
-                    .font(.subheadline).foregroundStyle(.secondary)
-                Spacer(minLength: 0)
-                Button {
-                    target = .random
-                } label: {
-                    Image(systemName: "dice.fill").font(.title3)
-                }
-                .buttonStyle(.bordered)
-            }
-        } else if let leg {
-            Text("Follow the road toward \(leg.to.name). Your runner picks up right where you left off.")
-                .font(.subheadline).foregroundStyle(.secondary)
-        }
-    }
-
-    private var exploreHint: String {
-        guard isOutAndBack else { return "Tap anywhere on the map to run there, or roll a random direction." }
-        let distance = Fmt.km(km, digits: 1)
-        if case .point = target { return "Out-and-back: run to your pin and turn around to make \(distance) km." }
-        return "Out-and-back: head out this way and turn around to make \(distance) km."
-    }
-
-    // MARK: - Distance
 
     private var distancePicker: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -300,10 +146,13 @@ struct RunSetupView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(RunPreset.allCases) { p in
-                        DistanceChip(title: p.title,
+                        Button { preset = p } label: {
+                            DistanceChip(title: p.title,
                                      subtitle: p.km.map { Fmt.duration(store.durationFor(km: $0)) } ?? Fmt.duration(customMinutes * 60),
                                      selected: p == preset)
-                            .onTapGesture { withAnimation(.snappy) { preset = p } }
+                        }.buttonStyle(.plain)
+                            .accessibilityLabel("\(p.title), \(p.km.map { Fmt.duration(store.durationFor(km: $0)) } ?? Fmt.duration(customMinutes * 60)) of study")
+                            .accessibilityValue(p == preset ? "Selected" : "")
                     }
                 }
             }
@@ -325,32 +174,17 @@ struct RunSetupView: View {
     }
 
     private var startButtons: some View {
-        VStack(spacing: 10) {
-            Button {
-                switch effectiveMode {
-                case .journey: store.startRun(km: km, studyGoal: store.studyGoalDraft)
-                case .explore: store.startExplore(route: preview, km: km, studyGoal: store.studyGoalDraft)
-                }
-            } label: {
-                VStack(spacing: 2) {
-                    Text(effectiveMode == .explore ? "Start explore run" : "Start run").font(.headline)
-                    Text("\(Fmt.km(km, digits: 1)) virtual km · \(Fmt.duration(store.durationFor(km: km))) of study\(store.warp > 1 ? " · ⏩ \(Int(store.warp))×" : "")")
-                        .font(.caption).opacity(0.85)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .disabled(preview.count < 2 || loadingRoute)
-
-            Button {
-                showGroup = true
-            } label: {
-                Label("Start a group run", systemImage: "person.3.fill").frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
+        VStack(spacing: 12) {
+            Button { store.startRun(km: km) } label: {
+                VStack(spacing: 4) {
+                    Text("Start study run").font(.headline)
+                    Text("\(Fmt.duration(store.durationFor(km: km))) of study · \(Fmt.km(km, digits: 1)) virtual km")
+                        .font(.caption).opacity(0.9)
+                }.frame(maxWidth: .infinity, minHeight: 44)
+            }.buttonStyle(.borderedProminent).controlSize(.large).disabled(!canStart)
+            Button { showGroup = true } label: {
+                Label("Study with a group", systemImage: "person.3.fill").frame(maxWidth: .infinity, minHeight: 44)
+            }.buttonStyle(.bordered).controlSize(.large).disabled(!canStart)
         }
     }
 }

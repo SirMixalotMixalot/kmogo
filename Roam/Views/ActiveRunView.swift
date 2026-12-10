@@ -3,6 +3,7 @@ import MapKit
 
 struct ActiveRunView: View {
     @Environment(AppStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let run: ActiveRun
     private let track: Track
 
@@ -37,6 +38,8 @@ struct ActiveRunView: View {
     @State private var toast: String?
     @State private var lastWholeKm = -1
     @State private var confirmEnd = false
+    @State private var showStreetViewer = false
+    @State private var browsingScene: MKLookAroundScene?
 
     private var leg: Leg? {
         guard run.kind == .journey, let leg = store.state.currentLeg, leg.id == run.legID else { return nil }
@@ -79,6 +82,9 @@ struct ActiveRunView: View {
         } message: {
             Text("You'll keep the distance you've covered, but only earn half the coins.")
         }
+        .sheet(isPresented: $showStreetViewer) {
+            if let browsingScene { InteractiveStreetView(scene: browsingScene) }
+        }
     }
 
     private func overlays(now: Date) -> some View {
@@ -113,7 +119,7 @@ struct ActiveRunView: View {
         if follow {
             let cam = MapCamera(centerCoordinate: here.cl, distance: followDistance,
                                 heading: run.heading(at: now, track: track), pitch: 62)
-            if animated {
+            if animated && !reduceMotion {
                 withAnimation(.linear(duration: 1)) { camera = .camera(cam) }
             } else {
                 camera = .camera(cam)
@@ -236,12 +242,12 @@ struct ActiveRunView: View {
             return host == store.publicName ? "Group run" : "Group run with \(host)"
         }
         if let leg { return "\(leg.from.name) → \(leg.to.name)" }
-        return "Explore run"
+        return "Study run"
     }
 
     private func headerButton(_ symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.body.weight(.semibold)).frame(width: 30, height: 30)
+            Image(systemName: symbol).font(.body.weight(.semibold)).frame(width: 44, height: 44)
         }
     }
 
@@ -264,6 +270,19 @@ struct ActiveRunView: View {
         }
         .frame(height: bigStreetView ? 260 : 130)
         .clipShape(RoundedRectangle(cornerRadius: 18))
+        .overlay(alignment: .topLeading) {
+            if let scene {
+                Button {
+                    // Hold this scene stable while browsing. Live route updates stay in the inset.
+                    browsingScene = scene
+                    showStreetViewer = true
+                } label: {
+                    Label("Look around", systemImage: "viewfinder")
+                        .font(.caption.bold()).padding(.horizontal, 10).frame(minHeight: 44)
+                        .background(.regularMaterial, in: Capsule())
+                }.padding(6)
+            }
+        }
         .overlay(alignment: .topTrailing) {
             HStack(spacing: 6) {
                 Button {
@@ -367,12 +386,14 @@ struct ActiveRunView: View {
 
 /// The runner, bobbing along in stride. Cadence speeds up with time warp.
 struct RunnerSprite: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(MotionPreferences.avatarMotionKey) private var motionEnabled = true
     var size: CGFloat = 46
     var warp: Double = 1
     var paused = false
 
     var body: some View {
-        if paused {
+        if !MotionPreferences.animatesAvatar(enabled: motionEnabled, reduceMotion: reduceMotion, paused: paused) {
             RunnerDot(size: size)
         } else {
             TimelineView(.animation) { ctx in
@@ -483,6 +504,7 @@ struct LobbyView: View {
     @Environment(GroupRunStore.self) private var crew
     let invite: GroupInvite
     @State private var showAccount = false
+    @State private var showDestination = false
 
     private var liveHost: String {
         if let session = crew.snapshot?.session, session.matches(invite) { return session.hostName }
@@ -514,11 +536,20 @@ struct LobbyView: View {
                         Text(isHost ? "Your group run" : "\(liveHost)'s group run").font(.title.bold())
                         Text("\(invite.title) · \(Fmt.duration(invite.duration)) of focus")
                             .foregroundStyle(.secondary)
-                        Text(store.state.currentLeg.map { "You'll run toward \($0.to.name)." } ?? "You'll explore around \(store.state.currentCity?.name ?? "you").")
+                        Text(store.state.currentLeg.map { "You'll run toward \($0.to.name)." } ?? "Choose your own destination before joining the run.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
 
                     status(now: now)
+                    if store.state.currentLeg == nil || store.state.currentLeg?.mode == .greatCircle {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Choose where your runner is heading").font(.headline)
+                            Text("The crew shares a timer. Everyone keeps their own city journey.")
+                                .font(.subheadline).foregroundStyle(.secondary)
+                            Button("Choose my destination") { showDestination = true }
+                                .buttonStyle(.borderedProminent)
+                        }
+                    }
                     if invite.isSocial {
                         if canStart {
                             CrewContent(invite: invite)
@@ -529,7 +560,6 @@ struct LobbyView: View {
                         Text("This older invite shares a timer only. Create a new group run for a live crew.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
-                    StudyGoalInput(text: $store.studyGoalDraft)
 
                     ShareLink(item: invite.url, message: Text(invite.shareMessage)) {
                         Label("Invite friends", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
@@ -541,21 +571,22 @@ struct LobbyView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: Int(now.timeIntervalSince1970)) {
-                if canStart, now >= invite.start, now < invite.end, !store.isStartingGroup {
-                    let goal = store.studyGoalDraft
-                    Task { await store.startGroupRun(invite, studyGoal: goal) }
+                if canStart, store.state.currentLeg != nil, store.state.currentLeg?.mode != .greatCircle,
+                   now >= invite.start, now < invite.end, !store.isStartingGroup {
+                    Task { await store.startGroupRun(invite) }
                 }
             }
         }
         .sheet(isPresented: $showAccount) {
             NavigationStack { AccountView().toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showAccount = false } } } }
         }
+        .sheet(isPresented: $showDestination) { DestinationPicker() }
     }
 
     private var joinCrew: some View {
         VStack(spacing: 12) {
             Text("Join the starting line").font(.headline)
-            Text("Share your name, virtual route labels, run status and session progress with this crew. Your study goal stays private.")
+            Text("Share your username, virtual route labels, run status and session progress with this crew. Your study goal stays private.")
                 .font(.caption).foregroundStyle(.secondary)
             if let userID = account.session?.user.id {
                 Button(crew.isBusy ? "Joining…" : "Join crew") {
