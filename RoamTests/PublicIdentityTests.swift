@@ -22,4 +22,22 @@ final class PublicIdentityTests: XCTestCase {
         try store.useAccount(UUID())
         XCTAssertNil(store.publicUsername)
     }
+
+    func testVerifiedHandleCacheIsAccountScopedForOfflineUse() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("handle-cache-\(UUID()).json")
+        let alice = UUID(), bob = UUID()
+        let store = AppStore(fileURL: url, notificationsEnabled: false)
+        defer {
+            try? FileManager.default.removeItem(at: url)
+            try? store.useAccount(nil)
+            store.removeAccountCache(for: alice)
+            store.removeAccountCache(for: bob)
+        }
+        try store.useAccount(alice)
+        store.publicUsername = "alice"
+        try store.useAccount(bob)
+        XCTAssertNil(store.publicUsername)
+        try store.useAccount(alice)
+        XCTAssertEqual(store.publicUsername, "alice")
+    }
 }
