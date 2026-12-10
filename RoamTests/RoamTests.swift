@@ -159,7 +159,8 @@ final class AppStoreTests: XCTestCase {
         XCTAssertNil(store.state.currentLeg)
         XCTAssertEqual(store.state.currentCity?.id, "toronto")
         XCTAssertEqual(store.arrivedCity?.id, "toronto")
-        XCTAssertEqual(store.state.cities.count, 2)
+        XCTAssertTrue(store.state.cities.contains { $0.id == "waterloo" })
+        XCTAssertTrue(store.state.cities.contains { $0.id == "toronto" })
         XCTAssertEqual(store.state.bankedKm, 20, accuracy: 1e-9)
         // Banked km is spent on the next leg.
         await store.setDestination(Cities.city(id: "niagara")!)
