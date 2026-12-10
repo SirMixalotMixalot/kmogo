@@ -1,6 +1,6 @@
 import Foundation
 
-enum CrewStatus: String, Codable {
+enum CrewStatus: String, Codable, Hashable {
     case ready, running, paused, away, finished, left
 
     var label: String {
@@ -105,4 +105,58 @@ struct CrewFinalContribution: Codable, Equatable {
     var completed: Bool
     var origin: String
     var destination: String
+}
+
+/// A small, local recap of known crew contributions. No invite token or goals.
+struct CrewAttendance: Codable, Hashable {
+    struct Person: Codable, Hashable, Identifiable {
+        var id: UUID
+        var username: String
+        var status: CrewStatus
+        var studySeconds: Double
+
+        var resultLabel: String {
+            switch status {
+            case .finished: "Finished session"
+            case .left: "Left early"
+            default: "Result not received"
+            }
+        }
+    }
+
+    var sessionID: String
+    var capturedAt: Date
+    var people: [Person]
+
+    init(sessionID: String, capturedAt: Date, people: [Person]) {
+        self.sessionID = sessionID
+        self.capturedAt = capturedAt
+        self.people = people
+    }
+
+    init(_ snapshot: CrewSnapshot) {
+        sessionID = snapshot.session.id
+        capturedAt = snapshot.serverNow
+        var seen = Set<UUID>()
+        people = snapshot.members.filter { seen.insert($0.userID).inserted }.prefix(12).map { member in
+            let name = member.displayName.hasPrefix("@") ? member.displayName : "Roam user"
+            return Person(id: member.userID, username: name, status: member.status,
+                          studySeconds: max(0, min(snapshot.session.duration, member.studySeconds)))
+        }
+    }
+
+    func merging(_ newer: CrewAttendance) -> CrewAttendance {
+        guard sessionID.lowercased() == newer.sessionID.lowercased(), newer.capturedAt >= capturedAt else { return self }
+        var result = newer
+        let old = Dictionary(uniqueKeysWithValues: people.map { ($0.id, $0) })
+        result.people = newer.people.map { person in
+            guard let previous = old[person.id], [.finished, .left].contains(previous.status),
+                  ![.finished, .left].contains(person.status) else { return person }
+            return previous
+        }
+        // Keep known attendees when an account was deleted after the session.
+        let present = Set(result.people.map(\.id))
+        result.people += people.filter { !present.contains($0.id) }
+        return result
+    }
 }

@@ -30,6 +30,9 @@ final class GroupRunTests: XCTestCase {
             placeNamer: { _ in nil }, notificationsEnabled: false)
         app.clock = now
         app.completeOnboarding(name: "Alice", home: Cities.waterloo, pace: 360)
+        app.state.currentLeg = Leg(from: Cities.waterloo, to: Cities.city(id: "toronto")!,
+            path: [Cities.waterloo.coordinate, Cities.city(id: "toronto")!.coordinate],
+            totalKm: 100, mode: .foot, startedAt: start)
         return app
     }
 
@@ -235,18 +238,16 @@ final class GroupRunTests: XCTestCase {
         XCTAssertEqual(crew.snapshot?.members[0].status, .left)
     }
 
-    func testLeavingLobbyDuringRoutePreparationDoesNotStartRun() async {
+    func testGroupRequiresPersonalRoadDestinationInsteadOfRandomExploreFallback() async {
         let app = app(now: { self.start })
-        var continuation: CheckedContinuation<RouteResult, Never>?
-        app.routeProvider = { _, _ in await withCheckedContinuation { continuation = $0 } }
+        app.state.currentLeg = nil
+        var requestedRoute = false
+        app.routeProvider = { _, _ in requestedRoute = true; return .unavailable }
         app.lobbyInvite = invite
-        let task = Task { await app.startGroupRun(invite) }
-        while continuation == nil { await Task.yield() }
-        app.lobbyInvite = nil
-        continuation?.resume(returning: RouteResult(path: [Cities.waterloo.coordinate,
-            Coordinate(lat: 43.5, lon: -80.4)], km: 5, mode: .foot))
-        await task.value
+        await app.startGroupRun(invite)
         XCTAssertNil(app.state.activeRun)
+        XCTAssertFalse(requestedRoute)
+        XCTAssertNotNil(app.routeError)
     }
 
     func testCrewScreenProofAtStartingLineAndDuringRun() throws {
