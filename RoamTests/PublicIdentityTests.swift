@@ -28,10 +28,10 @@ final class PublicIdentityTests: XCTestCase {
         let alice = UUID(), bob = UUID()
         let store = AppStore(fileURL: url, notificationsEnabled: false)
         defer {
-            try? FileManager.default.removeItem(at: url)
             try? store.useAccount(nil)
             store.removeAccountCache(for: alice)
             store.removeAccountCache(for: bob)
+            try? FileManager.default.removeItem(at: url)
         }
         try store.useAccount(alice)
         store.publicUsername = "alice"
