@@ -233,7 +233,7 @@ struct ActiveRunView: View {
 
     private var title: String {
         if let host = run.group?.host {
-            return host == store.state.profile?.name ? "Group run" : "Group run with \(host)"
+            return host == store.publicName ? "Group run" : "Group run with \(host)"
         }
         if let leg { return "\(leg.from.name) → \(leg.to.name)" }
         return "Explore run"
@@ -434,7 +434,7 @@ struct GroupRunCreateView: View {
                         Button {
                             Task {
                                 let invite = GroupInvite(id: UUID().uuidString.lowercased(),
-                                    host: store.state.profile?.name ?? "Runner",
+                                    host: store.publicName,
                                     start: Date().addingTimeInterval(TimeInterval(startsIn * 60)),
                                     km: (km * 1000).rounded() / 1000, paceSecPerKm: store.pace,
                                     token: UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased())
@@ -489,7 +489,7 @@ struct LobbyView: View {
         return invite.host
     }
     private var isHost: Bool {
-        if !invite.isSocial { return invite.host == store.state.profile?.name }
+        if !invite.isSocial { return invite.host == store.publicName }
         return crew.snapshot?.session.matches(invite) == true && crew.snapshot?.session.hostID == store.accountID
     }
     private var canStart: Bool { !invite.isSocial || crew.isJoined(invite) }

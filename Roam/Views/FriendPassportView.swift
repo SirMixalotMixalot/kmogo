@@ -55,10 +55,9 @@ struct FriendPassportContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             HStack(spacing: 12) {
-                ProfileAvatar(name: passport.displayName, size: 60)
+                ProfileAvatar(name: passport.publicName, size: 60)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("\(passport.displayName)’s passport").font(.title2.bold())
-                    if let username = passport.username { Text("@\(username)").foregroundStyle(.secondary) }
+                    Text("\(passport.publicName)’s passport").font(.title2.bold())
                 }
             }
             HStack {

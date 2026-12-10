@@ -1,6 +1,7 @@
 import Foundation
 
 struct CloudProfile: Decodable, Equatable, Sendable {
+    var publicName: String { username.map { "@\($0)" } ?? "Roam user" }
     let userID: UUID
     let displayName: String
     let username: String?
@@ -17,6 +18,7 @@ struct CloudProfile: Decodable, Equatable, Sendable {
 }
 
 struct RoamFriend: Decodable, Identifiable, Sendable {
+    var publicName: String { username.map { "@\($0)" } ?? "Roam user" }
     enum Status: String, Decodable, Sendable {
         case incoming, outgoing, accepted
     }
@@ -50,6 +52,7 @@ struct RoamFriend: Decodable, Identifiable, Sendable {
 }
 
 struct RoamPublicProfile: Decodable, Identifiable, Sendable {
+    var publicName: String { "@\(username)" }
     enum Relationship: String, Decodable, Sendable {
         case ownProfile = "self", none, incoming, outgoing, accepted
     }
@@ -94,6 +97,7 @@ struct ProgressSnapshot: Encodable, Equatable, Sendable {
 }
 
 struct FriendPassport: Decodable, Sendable {
+    var publicName: String { username.map { "@\($0)" } ?? "Roam user" }
     let userID: UUID
     let displayName: String
     let username: String?

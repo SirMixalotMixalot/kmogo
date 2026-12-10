@@ -1,0 +1,47 @@
+name: Roam database tests
+on:
+  pull_request:
+    branches: [main, 'bk/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: roam_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: roam_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Create disposable Supabase-shaped schema
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/fixtures/auth.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/fixtures/original_schema.sql
+      - name: Apply migrations
+        run: |
+          for file in supabase/migrations/*.sql; do
+            psql -v ON_ERROR_STOP=1 -f "$file"
+          done
+      - name: Run transactional SQL and access-control checks
+        run: |
+          for file in supabase/tests/*.sql; do
+            psql -v ON_ERROR_STOP=1 -f "$file"
+          done

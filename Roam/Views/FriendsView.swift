@@ -25,12 +25,10 @@ struct FriendsView: View {
                     if let profile = account.profile {
                         Section {
                             HStack(spacing: 12) {
-                                ProfileAvatar(name: profile.displayName)
+                                ProfileAvatar(name: profile.publicName)
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(profile.displayName).font(.headline)
-                                    if let username = profile.username {
-                                        Text("@\(username)").foregroundStyle(.secondary)
-                                    } else {
+                                    Text(profile.publicName).font(.headline)
+                                    if profile.username == nil {
                                         Text("Choose a username so friends can find you.")
                                             .font(.subheadline).foregroundStyle(.secondary)
                                     }
@@ -67,7 +65,7 @@ struct FriendsView: View {
                             Map(initialPosition: .automatic) {
                                 ForEach(visibleFriends) { friend in
                                     if let coordinate = friend.coordinate {
-                                        Marker(friend.displayName, systemImage: "person.fill", coordinate: coordinate.cl)
+                                        Marker(friend.publicName, systemImage: "person.fill", coordinate: coordinate.cl)
                                             .tint(Theme.orange)
                                     }
                                 }
@@ -105,7 +103,7 @@ struct FriendsView: View {
             .confirmationDialog("Remove this friend or request?", isPresented: $confirmRemoval,
                                 titleVisibility: .visible) {
                 if let friend = selectedFriend {
-                    Button("Remove \(friend.displayName)", role: .destructive) {
+                    Button("Remove \(friend.publicName)", role: .destructive) {
                         Task { await account.remove(friend, store: store) }
                     }
                 }
@@ -142,12 +140,9 @@ struct FriendsView: View {
 
     private func friendDetails(_ friend: RoamFriend) -> some View {
         HStack(spacing: 12) {
-            ProfileAvatar(name: friend.displayName, size: 38)
+            ProfileAvatar(name: friend.publicName, size: 38)
             VStack(alignment: .leading, spacing: 4) {
-                Text(friend.displayName).font(.headline)
-                if let username = friend.username {
-                    Text("@\(username)").font(.caption).foregroundStyle(.secondary)
-                }
+                Text(friend.publicName).font(.headline)
                 switch friend.status {
                 case .incoming:
                     Text("Wants to add you").font(.caption).foregroundStyle(.secondary)

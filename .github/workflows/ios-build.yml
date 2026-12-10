@@ -4,7 +4,7 @@ on:
   push:
     branches: [MP2-Roam, bk/login]
   pull_request:
-    branches: [main, MP2-Roam]
+    branches: [main, MP2-Roam, 'bk/**']
   workflow_dispatch:
 
 permissions:

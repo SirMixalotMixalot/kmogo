@@ -71,6 +71,8 @@ struct RootView: View {
                 }
             } else if account.isRestoring && !RoamApp.isTesting {
                 ProgressView("Opening Roam…")
+            } else if account.session != nil, let profile = account.profile, profile.username == nil {
+                UsernameEditorView(isRequired: true)
             } else if store.state.profile == nil {
                 OnboardingView()
             } else {

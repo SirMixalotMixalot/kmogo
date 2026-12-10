@@ -94,8 +94,8 @@ struct ShareCardView: View {
             }
             if isSticker {
                 Wordmark(size: 15)
-            } else if let host = record.groupHost {
-                Text("Ran together with \(host)'s crew").font(.system(size: 12, weight: .medium)).opacity(0.75)
+            } else if record.isGroup {
+                Text("Studied together with a crew").font(.system(size: 12, weight: .medium)).opacity(0.75)
             }
         }
         .shadow(color: .black.opacity(isSticker ? 0.6 : 0), radius: 3)
