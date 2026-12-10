@@ -26,6 +26,15 @@ struct RunSummaryView: View {
                     if isNew, let id = record.groupID, let snapshot = crew.snapshot, snapshot.session.id == id {
                         CrewBoard(snapshot: snapshot, userID: crew.userID, now: crew.serverTime(.now))
                     }
+                    if let attendance = currentRecord.crewAttendance {
+                        CrewAttendanceView(attendance: attendance, userID: crew.userID)
+                    } else if record.isGroup {
+                        Text("No saved crew roster for this older session. Your study time and PNG recap are still available.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    if record.isGroup, let error = crew.historyError {
+                        Text(error).font(.caption).foregroundStyle(.secondary)
+                    }
                     if let goal = currentRecord.studyGoal { reflection(goal: goal) }
                     if let city = arrivedCity { arrival(city) }
                     preview
@@ -54,6 +63,7 @@ struct RunSummaryView: View {
                 copied = false
                 await exporter.load(RecapRenderRequest(record: currentRecord, style: style))
             }
+            .task(id: record.id) { await crew.refreshHistory(for: currentRecord, store: store) }
             .onDisappear { exporter.cancel() }
             .fileExporter(isPresented: $saving, document: saveDocument,
                           contentType: .png, defaultFilename: saveFilename) { result in
@@ -70,7 +80,7 @@ struct RunSummaryView: View {
     private var header: some View {
         VStack(spacing: 6) {
             Text(record.completed ? "🏁" : "🛑").font(.system(size: 52))
-            Text(record.completed ? "Run complete!" : "Run ended early")
+            Text(record.completed ? "Run complete!" : (record.isGroup ? "You left the group" : "Run ended early"))
                 .font(.largeTitle.bold())
             Text("\(Fmt.km(record.distanceKm)) virtual km · \(Fmt.duration(record.duration)) logged study time")
                 .font(.headline).foregroundStyle(.secondary)
@@ -187,7 +197,7 @@ struct RunSummaryView: View {
             row("Route", record.routeLabel, "map")
             if let place = record.endPlace { row("Finished near", place, "mappin") }
             row("Left the app", record.distractions == 0 ? "Never 💪" : "\(record.distractions)×", "eye.slash")
-            if let host = record.groupHost { row("Group run", "Hosted by \(host)", "person.3") }
+            if record.isGroup { row("Group run", "Shared timer · your journey", "person.3") }
         }
         .padding()
         .background(.background.secondary, in: RoundedRectangle(cornerRadius: 16))

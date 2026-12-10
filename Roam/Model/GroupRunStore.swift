@@ -19,6 +19,7 @@ final class GroupRunStore {
     private(set) var isBusy = false
     private(set) var errorMessage: String?
     private(set) var serverOffset: TimeInterval = 0
+    private(set) var historyError: String?
     var signInInvite: GroupInvite?
     @ObservationIgnored private var generation = UUID()
     @ObservationIgnored private var requestNumber = 0
@@ -26,12 +27,15 @@ final class GroupRunStore {
     @ObservationIgnored private var pulsing = false
     @ObservationIgnored private let send: (CrewUpdate) async throws -> CrewSnapshot
     @ObservationIgnored private let createSession: (CrewCreate) async throws -> CrewSnapshot
+    @ObservationIgnored private let loadHistory: (String) async throws -> CrewSnapshot
 
     init(client: SupabaseClient = Backend.client,
          send: ((CrewUpdate) async throws -> CrewSnapshot)? = nil,
-         create: ((CrewCreate) async throws -> CrewSnapshot)? = nil) {
+         create: ((CrewCreate) async throws -> CrewSnapshot)? = nil,
+         history: ((String) async throws -> CrewSnapshot)? = nil) {
         self.send = send ?? { try await client.rpc("roam_group_sync", params: $0).execute().value }
         self.createSession = create ?? { try await client.rpc("roam_group_create", params: $0).execute().value }
+        self.loadHistory = history ?? { try await client.rpc("roam_group_history", params: ["p_id": $0]).execute().value }
     }
 
     func useAccount(_ id: UUID?) {
@@ -43,6 +47,7 @@ final class GroupRunStore {
         isBusy = false
         pulsing = false
         serverOffset = 0
+        historyError = nil
     }
 
     func isJoined(_ invite: GroupInvite) -> Bool {
@@ -107,8 +112,9 @@ final class GroupRunStore {
         guard let invite = run.group, invite.isSocial, userID != nil else { return }
         let now = store.clock()
         let status: CrewStatus = run.isPaused ? .paused : (run.backgroundedAt == nil ? .running : .away)
-        await update(invite, action: "pulse", status: status, seconds: run.elapsed(at: now),
+        let saved = await update(invite, action: "pulse", status: status, seconds: run.elapsed(at: now),
                      origin: store.crewOrigin, destination: store.crewDestination)
+        if saved { cacheAttendance(invite, store: store) }
     }
 
     func finish(run: ActiveRun, record: RunRecord?, store: AppStore) async {
@@ -137,6 +143,32 @@ final class GroupRunStore {
             guard generation == version, store.accountID == accountID else { return }
             if acknowledged { store.state.pendingCrewContributions?.removeAll { $0 == final } }
             else { break }
+            cacheAttendance(final.invite, store: store)
+        }
+    }
+
+    private func cacheAttendance(_ invite: GroupInvite, store: AppStore) {
+        guard store.accountID == userID, let snapshot, snapshot.session.matches(invite) else { return }
+        let attendance = CrewAttendance(snapshot)
+        if store.state.activeRun?.group?.id == invite.id { store.saveCrewAttendance(attendance) }
+        else if let record = store.state.runs.first(where: { $0.groupID == invite.id }) {
+            store.saveCrewAttendance(attendance, for: record.id)
+        }
+    }
+
+    func refreshHistory(for record: RunRecord, store: AppStore) async {
+        guard let id = record.groupID, UUID(uuidString: id) != nil,
+              let userID, store.accountID == userID else { return }
+        let version = generation
+        historyError = nil
+        do {
+            let result = try await loadHistory(id)
+            guard generation == version, store.accountID == userID,
+                  result.session.id.lowercased() == id.lowercased() else { return }
+            store.saveCrewAttendance(CrewAttendance(result), for: record.id)
+        } catch {
+            guard generation == version else { return }
+            historyError = "Couldn’t refresh the crew. Saved participants are still available; older crews may no longer be on the server."
         }
     }
 
@@ -184,5 +216,5 @@ final class GroupRunStore {
 
 extension AppStore {
     var crewOrigin: String { state.currentLeg?.from.name ?? state.currentCity?.name ?? "On a journey" }
-    var crewDestination: String { state.currentLeg?.to.name ?? "Exploring nearby" }
+    var crewDestination: String { state.currentLeg?.to.name ?? "Choose a destination" }
 }

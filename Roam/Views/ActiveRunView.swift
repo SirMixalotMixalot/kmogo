@@ -76,11 +76,11 @@ struct ActiveRunView: View {
             UIApplication.shared.isIdleTimerDisabled = false
             lookAroundTask?.cancel()
         }
-        .confirmationDialog("End your run early?", isPresented: $confirmEnd, titleVisibility: .visible) {
-            Button("End run", role: .destructive) { store.finishRun(completed: false) }
-            Button(run.isPaused ? "Keep paused" : "Keep running", role: .cancel) {}
+        .confirmationDialog(run.group == nil ? "End your run early?" : "Leave this group run?", isPresented: $confirmEnd, titleVisibility: .visible) {
+            Button(run.group == nil ? "End run" : "Leave group", role: .destructive) { store.finishRun(completed: false) }
+            Button(run.group == nil ? (run.isPaused ? "Keep paused" : "Keep running") : "Stay in group", role: .cancel) {}
         } message: {
-            Text("You'll keep the distance you've covered, but only earn half the coins.")
+            Text(run.group == nil ? "You'll keep the distance you've covered, but only earn half the coins." : "Only you will leave. Your friends’ timers continue. You keep your logged study time and distance, with the early-finish coin reward.")
         }
         .sheet(isPresented: $showStreetViewer) {
             if let browsingScene { InteractiveStreetView(scene: browsingScene) }
@@ -363,7 +363,8 @@ struct ActiveRunView: View {
                 Button(role: .destructive) {
                     confirmEnd = true
                 } label: {
-                    Text(fraction >= 1 ? "Finishing…" : "End run").frame(maxWidth: .infinity)
+                    Text(fraction >= 1 ? "Finishing…" : (run.group == nil ? "End run" : "Leave group"))
+                        .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
                 if store.cheatsActive, !marketing {
@@ -613,6 +614,8 @@ struct LobbyView: View {
                     .font(.system(size: 56, weight: .heavy, design: .rounded).monospacedDigit())
                 Text("at \(invite.start.formatted(date: .omitted, time: .shortened))").foregroundStyle(.secondary)
             }
+        } else if store.state.currentLeg == nil || store.state.currentLeg?.mode == .greatCircle {
+            Text("Choose a destination to study for the remaining time.").font(.subheadline)
         } else if canStart {
             ProgressView("Starting…")
         } else {
