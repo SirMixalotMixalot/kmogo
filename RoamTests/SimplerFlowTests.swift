@@ -140,14 +140,13 @@ final class SimplerFlowTests: XCTestCase {
         for look in SnapshotLook.allCases {
             func picture(_ name: String, _ view: some View) async throws {
                 try await snapshot(name, look, wait: 1.2) {
-                    TabView { view.tabItem { Label("Tab", systemImage: "circle") } }
-                        .tint(Theme.accent).environment(store).environment(AccountStore()).environment(GroupRunStore())
+                    view.tint(Theme.accent).environment(store).environment(AccountStore()).environment(GroupRunStore())
                 }
             }
-            try await picture("main-study", StudyView())
-            try await picture("main-journey", JourneyView())
-            try await picture("main-friends", FriendsView())
-            try await picture("main-you", YouView())
+            try await picture("main-study", MainTabs(tab: .study))
+            try await picture("main-journey", MainTabs(tab: .journey))
+            try await picture("main-friends", MainTabs(tab: .friends))
+            try await picture("main-you", MainTabs(tab: .you))
             try await picture("main-cities", CitiesView())
             try await picture("main-settings", SettingsView())
             try await picture("main-tickets", ShopView())

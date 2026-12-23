@@ -302,7 +302,7 @@ struct MainTabs: View {
     enum Tab: Int { case study, journey, friends, you }
 
     @Environment(AccountStore.self) private var account
-    @State private var tab = MainTabs.initialTab
+    @State var tab = MainTabs.initialTab
 
     /// DEBUG: `-tab N` opens a specific tab (handy for screenshots).
     private static var initialTab: Tab {
