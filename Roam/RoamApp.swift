@@ -163,13 +163,11 @@ struct RootView: View {
         .onChange(of: account.profile?.username) { _, _ in resumeCrewInviteAfterSignIn() }
         .onChange(of: store.runActivityCompletion) { _, _ in synchronizeRunActivity() }
         .onChange(of: account.isRestoring) { _, restoring in
-            if !restoring { synchronizeRunActivity() }
+            guard !restoring else { return }
+            if !RoamApp.isTesting { store.synchronizeRunServices() }
+            synchronizeRunActivity()
         }
-        .alert("App blocking", isPresented: Binding(
-            get: { blocker.errorMessage != nil },
-            set: { if !$0 { blocker.errorMessage = nil } })) {
-                Button("OK") { blocker.errorMessage = nil }
-            } message: { Text(blocker.errorMessage ?? "") }
+        .modifier(BlockingErrorAlert(active: !showFlow.wrappedValue))
         .onOpenURL { url in
             if let profile = ProfileLink(url: url) {
                 pendingProfile = profile
@@ -200,7 +198,9 @@ struct RootView: View {
             store.appDidBecomeActive()
             if !RoamApp.isTesting {
                 store.appBlocker = .shared
-                store.synchronizeRunServices()
+                blocker.restoreAccess()
+                // A signed-in runner's journey isn't loaded yet. Its run may still be going, so don't unblock apps early.
+                if !account.isRestoring { store.synchronizeRunServices() }
                 synchronizeRunActivity()
             }
         }
@@ -253,6 +253,8 @@ struct RootView: View {
 struct RunFlowView: View {
     @Environment(AppStore.self) private var store
 
+    private var asksForGoal: Bool { store.goalPromptRunID != nil && store.goalPromptRunID == store.state.activeRun?.id }
+
     var body: some View {
         Group {
             if let run = store.state.activeRun {
@@ -270,10 +272,25 @@ struct RunFlowView: View {
         }
         .animation(.default, value: store.state.activeRun == nil)
         .sheet(isPresented: Binding(
-            get: { store.goalPromptRunID != nil && store.goalPromptRunID == store.state.activeRun?.id },
+            get: { asksForGoal },
             set: { if !$0 { store.goalPromptRunID = nil } })) {
                 if let id = store.goalPromptRunID { StudyGoalPrompt(runID: id) }
             }
+            .modifier(BlockingErrorAlert(active: !asksForGoal))
+    }
+}
+
+/// Shown by whichever screen is in front: an alert from behind a run would close the run.
+private struct BlockingErrorAlert: ViewModifier {
+    let active: Bool
+    @State private var blocker = AppBlocker.shared
+
+    func body(content: Content) -> some View {
+        content.alert("App blocking", isPresented: Binding(
+            get: { active && blocker.errorMessage != nil },
+            set: { if !$0 && active { blocker.errorMessage = nil } })) {
+                Button("OK") { blocker.errorMessage = nil }
+            } message: { Text(blocker.errorMessage ?? "") }
     }
 }
 
