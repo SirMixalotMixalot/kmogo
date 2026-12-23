@@ -194,6 +194,20 @@ final class AppStore {
         collect(home)
     }
 
+    /// The one name shown for this person anywhere: their username, or "Guest" without an account.
+    var shownName: String { accountID == nil ? "Guest" : publicName }
+
+    /// Heads a new runner toward the closest city, so the first session is one tap away.
+    /// Without a connection nothing is chosen, and the Study screen asks instead.
+    func chooseFirstDestination() async {
+        guard state.currentLeg == nil, state.runs.isEmpty, let home = state.currentCity else { return }
+        let nearest = Cities.all.filter { $0.id != home.id }
+            .min { Geo.distanceKm(home.coordinate, $0.coordinate) < Geo.distanceKm(home.coordinate, $1.coordinate) }
+        guard let nearest else { return }
+        await setDestination(nearest)
+        if state.currentLeg == nil { routeError = nil }
+    }
+
     /// The start stays changeable until the first run or ride makes it part of the journey.
     var canChangeStartCity: Bool {
         state.profile != nil && state.activeRun == nil && state.runs.isEmpty && state.transits.isEmpty
@@ -455,7 +469,6 @@ final class AppStore {
                         legID: leg.id, startProgressKm: leg.progressKm,
                         studyGoal: StudyGoal.normalized(studyGoal), pomodoro: pomodoro))
         studyGoalDraft = ""
-        if StudyGoal.normalized(studyGoal) == nil { goalPromptRunID = state.activeRun?.id }
     }
 
     /// A free run along `route` (already fit to `km`).
@@ -498,7 +511,6 @@ final class AppStore {
         lobbyInvite = nil
         begin(run)
         studyGoalDraft = ""
-        if run.studyGoal == nil { goalPromptRunID = run.id }
     }
 
     private func begin(_ run: ActiveRun) {

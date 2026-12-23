@@ -27,19 +27,18 @@ struct AppBlockingView: View {
                     Button { configureBlocking() } label: {
                         Label("Change blocked apps", systemImage: "hand.raised.fill")
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.smallAction)
                     .disabled(store.state.activeRun != nil)
                     Text(blocker.selectionSummary).font(.caption).foregroundStyle(.secondary)
                 }
                 Text("Selected apps are blocked during runs and unlock when the timer ends or you end the run.")
                     .font(.caption).foregroundStyle(.secondary)
             } else {
-                Label("App blocking is off", systemImage: "hand.raised.slash").font(.headline)
+                Label("App blocking is off", systemImage: "hand.raised.slash").font(.system(.headline, design: .rounded))
                 Text("Nothing is blocked until you allow Screen Time access and choose apps.")
                     .font(.caption).foregroundStyle(.secondary)
                 Button("Set up app blocking") { configureBlocking() }
-                    .buttonStyle(.borderless)
-                    .frame(minHeight: 44)
+                    .buttonStyle(.smallAction)
                     .disabled(blocker.requesting || store.state.activeRun != nil)
             }
             if AppBlocker.isSimulatorDemo {

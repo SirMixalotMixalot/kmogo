@@ -3,7 +3,7 @@ import PhotosUI
 import SwiftUI
 
 /// The markers a person can run as. Every one keeps the orange disc and white ring,
-/// so "you" never looks like a friend, whose markers are blue.
+/// so "you" never looks like a friend, whose markers are teal.
 enum RunnerIcon: String, CaseIterable, Identifiable {
     case runner, walker, cyclist, hare, tortoise, paw, scholar, book
 
@@ -105,7 +105,7 @@ struct RunnerBadge: View {
     var body: some View {
         content
             .frame(width: size, height: size)
-            .background(Theme.orange, in: Circle())
+            .background(Theme.action, in: Circle())
             // A photo keeps an orange ring inside the white one, so it still reads as you.
             .overlay { if photo != nil { Circle().inset(by: 3).stroke(Theme.orange, lineWidth: 3) } }
             .overlay(Circle().stroke(.white, lineWidth: 3))
@@ -175,16 +175,17 @@ struct RunnerAvatarPicker: View {
                 }
                 .padding(.vertical, 8)
             } header: {
-                Text("Icon")
+                Text("Runner")
             } footer: {
-                Text(hasPhoto ? "Choosing an icon replaces your photo." : "Your marker on maps and during runs. Friends are always shown in blue.")
+                Text(hasPhoto ? "Choosing a runner replaces your photo." : "Your marker on maps and during runs. Friends are always shown in teal.")
             }
         }
         .task(id: picked) { await usePicked() }
         .alert("Couldn’t use that photo", isPresented: $failed) {
             Button("OK", role: .cancel) {}
         } message: { Text("Try another photo.") }
-        .navigationTitle("Your runner")
+        .roamPage()
+        .navigationTitle("Photo and runner")
         .navigationBarTitleDisplayMode(.inline)
     }
 

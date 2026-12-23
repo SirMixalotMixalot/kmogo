@@ -91,31 +91,18 @@ struct StudyTotalsView: View {
     }
 }
 
-/// Today and this week in one quiet line. It stays hidden until there is something to show.
-struct StudyTimeLine: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
+/// Today, this week and this month at the top of Study, even before the first session.
+struct StudyTimeTiles: View {
     let runs: [RunRecord]
     let now: Date
 
     var body: some View {
-        let week = StudyTotals.current(runs, period: .week, now: now)
-        if week > 0 {
-            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-                                                      : AnyLayout(HStackLayout(spacing: 20))
-            layout {
-                total(StudyPeriod.day.current, StudyTotals.current(runs, period: .day, now: now))
-                total(StudyPeriod.week.current, week)
+        StatTiles {
+            ForEach(StudyPeriod.allCases) { period in
+                StatTile(label: period.current, value: StudyTotals.text(StudyTotals.current(runs, period: period, now: now)))
             }
-            .font(.subheadline)
-            .padding(.bottom, 20)
         }
-    }
-
-    private func total(_ name: String, _ seconds: TimeInterval) -> some View {
-        HStack(spacing: 6) {
-            Text(name).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.6)
-            Text(StudyTotals.text(seconds)).bold().monospacedDigit()
-        }
-        .accessibilityElement(children: .combine)
+        .card()
+        .contentShape(.surface)
     }
 }

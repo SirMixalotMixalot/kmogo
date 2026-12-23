@@ -41,7 +41,7 @@ final class LargeTextTests: XCTestCase {
     func testJourneyAndPassportRendering() async throws {
         for look in SnapshotLook.allCases {
             try await snapshot("journey", look, wait: 1) { dress(JourneyView()) }
-            try await snapshot("passport", look, wait: 1) { dress(PassportView()) }
+            try await snapshot("passport", look, wait: 1) { dress(YouView()) }
         }
     }
 

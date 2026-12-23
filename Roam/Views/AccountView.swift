@@ -151,6 +151,7 @@ struct AccountView: View {
                 Text("Something not working? Review a short list of recent problems and send it to the Roam team yourself.")
             }
         }
+        .roamPage()
         .navigationTitle("Account")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await account.refresh(store: store) }
@@ -193,7 +194,7 @@ struct AccountFeedback: View {
 
     var body: some View {
         if let error = account.errorMessage {
-            Section { Text(error).foregroundStyle(.red) }
+            Section { Text(error).foregroundStyle(Theme.danger) }
         }
         if let notice = account.notice {
             Section { Text(notice).foregroundStyle(.secondary) }

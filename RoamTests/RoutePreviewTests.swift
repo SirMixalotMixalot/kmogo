@@ -186,7 +186,7 @@ final class RoutePreviewTests: XCTestCase {
         await store.changeDestination(niagara, preview: preview)
         for look in SnapshotLook.allCases {
             try await snapshot("setup-to-go", look, wait: 1) {
-                RunSetupView().environment(store).environment(AccountStore()).tint(Theme.accent)
+                StudyView().environment(store).environment(AccountStore()).tint(Theme.accent)
             }
         }
         try await snapshot("journey-to-go", wait: 1) {

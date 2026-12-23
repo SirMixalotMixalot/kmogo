@@ -33,7 +33,7 @@ final class SessionRowTests: XCTestCase {
         store.state.runs = [record(0, minutes: 30)]
         func picture() async throws -> Data? {
             try await snapshot("passport") {
-                PassportView().environment(store).environment(AccountStore()).environment(GroupRunStore())
+                YouView().environment(store).environment(AccountStore()).environment(GroupRunStore())
             }.pngData()
         }
         let without = try await picture()

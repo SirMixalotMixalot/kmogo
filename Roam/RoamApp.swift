@@ -287,27 +287,29 @@ private struct BlockingErrorAlert: ViewModifier {
 }
 
 struct MainTabs: View {
+    enum Tab: Int { case study, journey, friends, you }
+
+    @Environment(AccountStore.self) private var account
     @State private var tab = MainTabs.initialTab
 
     /// DEBUG: `-tab N` opens a specific tab (handy for screenshots).
-    private static var initialTab: Int {
+    private static var initialTab: Tab {
         let args = ProcessInfo.processInfo.arguments
-        guard let i = args.firstIndex(of: "-tab"), i + 1 < args.count else { return 0 }
-        return Int(args[i + 1]) ?? 0
+        guard let i = args.firstIndex(of: "-tab"), i + 1 < args.count else { return .study }
+        return Int(args[i + 1]).flatMap(Tab.init) ?? .study
     }
 
     var body: some View {
         TabView(selection: $tab) {
-            RunSetupView()
-                .tabItem { Label("Run", systemImage: "figure.run") }.tag(0)
+            StudyView()
+                .tabItem { Label("Study", systemImage: "figure.run") }.tag(Tab.study)
             JourneyView()
-                .tabItem { Label("Journey", systemImage: "map.fill") }.tag(1)
-            ShopView()
-                .tabItem { Label("Shop", systemImage: "ticket.fill") }.tag(2)
-            PassportView()
-                .tabItem { Label("Passport", systemImage: "person.crop.square.filled.and.at.rectangle") }.tag(3)
-            FriendsView(onOpenJourney: { tab = 1 })
-                .tabItem { Label("Friends", systemImage: "person.2.fill") }.tag(4)
+                .tabItem { Label("Journey", systemImage: "map.fill") }.tag(Tab.journey)
+            FriendsView(onOpenJourney: { tab = .journey })
+                .tabItem { Label("Friends", systemImage: "person.2.fill") }.tag(Tab.friends)
+                .badge(account.friends.filter { $0.status == .incoming }.count)
+            YouView()
+                .tabItem { Label("You", systemImage: "person.crop.circle.fill") }.tag(Tab.you)
         }
     }
 }
@@ -318,11 +320,10 @@ struct CoinBadge: View {
     let coins: Int
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: "circle.hexagongrid.fill").foregroundStyle(.yellow)
-            Text("\(coins)").font(.subheadline.bold().monospacedDigit()).lineLimit(1).fixedSize()
+            Image(systemName: "circle.hexagongrid.fill").foregroundStyle(Theme.coin)
+            Text("\(coins)").font(.subheadline.bold().monospacedDigit()).foregroundStyle(.primary).lineLimit(1).fixedSize()
         }
-        .padding(.horizontal, 10).padding(.vertical, 5)
-        .background(.thinMaterial, in: Capsule())
+        .padding(.horizontal, 4)
         .accessibilityElement()
         .accessibilityLabel("\(coins) \(coins == 1 ? "coin" : "coins")")
     }
@@ -375,7 +376,7 @@ struct StatTile: View {
     }
 
     private var title: some View {
-        Text(label.uppercased()).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+        Text(label).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
     }
 
     private var number: some View {

@@ -47,7 +47,7 @@ final class EncouragementTests: XCTestCase {
                     .tint(Theme.accent).environment(store).environment(GroupRunStore())
             }
             try await snapshot("study-line", look, size: CGSize(width: 393, height: 200)) {
-                StudyTimeLine(runs: store.state.runs, now: now).padding().frame(maxWidth: .infinity, alignment: .leading)
+                StudyTimeTiles(runs: store.state.runs, now: now).padding().frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }

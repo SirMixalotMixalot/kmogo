@@ -37,11 +37,12 @@ struct ForgotPasswordView: View {
                             .disabled(email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || account.isBusy)
                     }
                     if let error = account.errorMessage {
-                        Section { Text(error).foregroundStyle(.red) }
+                        Section { Text(error).foregroundStyle(Theme.danger) }
                     }
                 }
                 if account.isBusy { ProgressView().frame(maxWidth: .infinity) }
             }
+            .roamPage()
             .navigationTitle("Forgot password")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -74,7 +75,7 @@ struct PasswordRecoveryView: View {
                 if account.passwordUpdated {
                     Section {
                         Label("Password updated", systemImage: "checkmark.circle.fill")
-                            .font(.headline).foregroundStyle(.green)
+                            .font(.headline).foregroundStyle(Theme.success)
                         Text("Use your new password the next time you sign in.")
                     }
                     Section {
@@ -118,6 +119,7 @@ struct PasswordRecoveryView: View {
                 }
                 if account.isBusy { ProgressView().frame(maxWidth: .infinity) }
             }
+            .roamPage()
             .navigationTitle("Choose a new password")
             .navigationBarTitleDisplayMode(.inline)
         }

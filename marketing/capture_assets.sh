@@ -74,7 +74,7 @@ shot setup     18 -demo -exportCards
 DOCS="$(xcrun simctl get_app_container "$SIM" $APP_ID data)/Documents"
 cp "$DOCS"/card-*.png "$PUB/cards/" && echo "  share cards exported"
 shot journey   16 -demo -tab 1
-shot shop      16 -demo -tab 2
+shot shop      16 -demo -shop
 shot passport  16 -demo -tab 3
 shot lobby     16 -demo -demoLobby
 

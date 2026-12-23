@@ -26,7 +26,7 @@ final class RunSetupTests: XCTestCase {
 
     private func setup(_ store: AppStore) -> some View {
         TabView {
-            RunSetupView().tabItem { Label("Run", systemImage: "figure.run") }
+            StudyView().tabItem { Label("Run", systemImage: "figure.run") }
             Text("Journey").tabItem { Label("Journey", systemImage: "map.fill") }
         }.tint(Theme.accent).environment(store).environment(AccountStore())
     }

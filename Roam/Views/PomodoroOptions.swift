@@ -19,7 +19,7 @@ struct PomodoroOptions: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Toggle(isOn: $enabled) {
-                Label("Pomodoro breaks", systemImage: "timer").font(.headline)
+                Label("Pomodoro breaks", systemImage: "timer").font(.system(.headline, design: .rounded))
             }
             if enabled {
                 Stepper("Study \(work) min", value: $work, in: Pomodoro.workRange, step: Pomodoro.step)
@@ -29,7 +29,5 @@ struct PomodoroOptions: View {
             }
         }
         .monospacedDigit()
-        .padding(12)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 14))
     }
 }

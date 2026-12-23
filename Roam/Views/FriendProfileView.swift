@@ -7,9 +7,9 @@ struct ProfileAvatar: View {
     var body: some View {
         Text(String(name.trimmingCharacters(in: CharacterSet(charactersIn: "@")).prefix(1)).uppercased())
             .font(.system(size: size * 0.42, weight: .bold, design: .rounded))
-            .foregroundStyle(Theme.orange)
+            .foregroundStyle(Theme.accent)
             .frame(width: size, height: size)
-            .background(Theme.orange.opacity(0.12), in: Circle())
+            .background(Theme.accentSoft, in: Circle())
             .accessibilityHidden(true)
     }
 }
@@ -45,7 +45,7 @@ struct UsernameEditorView: View {
                 } footer: {
                     Text("Use 3–20 letters, numbers, or underscores. Start with a letter or number. People can find you by this username. Changing it also changes your profile link.")
                 }
-                if let failure { Section { Text(failure).foregroundStyle(.red) } }
+                if let failure { Section { Text(failure).foregroundStyle(Theme.danger) } }
                 if account.isBusy { ProgressView().frame(maxWidth: .infinity) }
                 Section {
                     Button(isRequired ? "Continue" : "Save username") { Task { await save() } }
@@ -58,9 +58,10 @@ struct UsernameEditorView: View {
                             .disabled(account.isBusy)
                     }
                 } footer: {
-                    Text("Your public identity is your username. Your private nickname and study goals are never shown to friends.")
+                    Text("This is the one name people see. Your study goals are never shown to friends.")
                 }
             }
+            .roamPage()
             .navigationTitle("Your username")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -124,7 +125,7 @@ struct FriendSearchView: View {
                             }
                             Spacer()
                             if profile.relationship == .accepted {
-                                Image(systemName: "person.crop.circle.badge.checkmark").foregroundStyle(.green)
+                                Image(systemName: "person.crop.circle.badge.checkmark").foregroundStyle(Theme.success)
                                     .accessibilityLabel("Friends")
                             }
                         }
@@ -132,6 +133,7 @@ struct FriendSearchView: View {
                 }
             }
         }
+        .roamPage()
         .navigationTitle("Find friends")
         .navigationDestination(isPresented: $showAccount) { AccountView() }
         .searchable(text: $search, prompt: "Search usernames")
@@ -192,7 +194,7 @@ struct FriendProfileView: View {
                 Section {
                     VStack(spacing: 10) {
                         ProfileAvatar(name: profile.publicName, size: 80)
-                        Text(profile.publicName).font(.title2.bold())
+                        Text(profile.publicName).cardTitle()
                     }
                     .frame(maxWidth: .infinity).padding(.vertical)
                     relationshipActions(profile)
@@ -202,7 +204,7 @@ struct FriendProfileView: View {
                     Section("Shared journey") {
                         if let seconds = profile.studySeconds, let km = profile.virtualKm {
                             LabeledContent("Studied", value: Fmt.duration(Double(seconds)))
-                            LabeledContent("Virtual distance", value: "\(Fmt.km(km, digits: 1)) km")
+                            LabeledContent("Distance", value: "\(Fmt.km(km, digits: 1)) km")
                         } else {
                             Text("Progress isn’t shared yet.").foregroundStyle(.secondary)
                         }
@@ -215,7 +217,7 @@ struct FriendProfileView: View {
                                 Text("No cities collected yet.").foregroundStyle(.secondary)
                             } else {
                                 PassportCityGrid(cityIDs: passport.cityIDs ?? [], showsNames: false)
-                                Text("\(passport.cities.count) cities reached on their virtual journey")
+                                Text("\(passport.cities.count) cities reached")
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                             NavigationLink {
@@ -229,13 +231,14 @@ struct FriendProfileView: View {
                         }
                     }
                 }
-                if let actionFailure { Section { Text(actionFailure).foregroundStyle(.red) } }
+                if let actionFailure { Section { Text(actionFailure).foregroundStyle(Theme.danger) } }
                 if account.isBusy { ProgressView().frame(maxWidth: .infinity) }
             } else {
                 ContentUnavailableView("User not found", systemImage: "person.crop.circle.badge.questionmark",
                     description: Text("This username may have changed. Ask your friend for their latest profile link."))
             }
         }
+        .roamPage()
         .navigationTitle("Profile")
         .navigationDestination(isPresented: $showAccount) { AccountView() }
         .navigationBarTitleDisplayMode(.inline)
@@ -262,13 +265,13 @@ struct FriendProfileView: View {
             Button {
                 Task { await act { await account.requestFriend(username: profile.username, store: store) } }
             } label: { Label("Add friend", systemImage: "person.badge.plus") }
-            .buttonStyle(.primaryAction).listRowSeparator(.hidden)
+            .buttonStyle(.primaryAction).primaryActionRow()
             .disabled(account.isBusy)
         case .incoming:
             Text("Sent you a friend request").foregroundStyle(.secondary)
             if let id = profile.friendshipID {
                 Button("Accept request") { Task { await act { await account.acceptFriendship(id, store: store) } } }
-                    .buttonStyle(.primaryAction).listRowSeparator(.hidden)
+                    .buttonStyle(.primaryAction).primaryActionRow()
                     .disabled(account.isBusy)
                 Button("Decline request", role: .destructive) { confirmRemoval = true }.disabled(account.isBusy)
             }
@@ -276,7 +279,7 @@ struct FriendProfileView: View {
             Label("Request sent", systemImage: "clock").foregroundStyle(.secondary)
             Button("Cancel request", role: .destructive) { confirmRemoval = true }.disabled(account.isBusy)
         case .accepted:
-            Label("Friends", systemImage: "person.crop.circle.badge.checkmark").foregroundStyle(.green)
+            Label("Friends", systemImage: "person.crop.circle.badge.checkmark").foregroundStyle(Theme.success)
             Button("Remove friend", role: .destructive) { confirmRemoval = true }.disabled(account.isBusy)
         }
     }

@@ -55,7 +55,7 @@ Add launch arguments under Scheme → Run → Arguments. `-demo` only works on a
 | `-demoSummary` | Opens the summary of the longest run |
 | `-demoLobby` | Opens a group lobby |
 | `-exportCards` | Writes the longest run's share cards to Documents |
-| `-tab N` | Opens tab N (0 Run, 1 Journey, 2 Shop, 3 Passport, 4 Friends). Does not need `-demo` |
+| `-tab N` | Opens tab N (0 Study, 1 Journey, 2 Friends, 3 You); `-shop` opens the shop. Does not need `-demo` |
 | `-cleanRun`, `-marketing` | Hide the run overlays, or only the cheat controls. Do not need `-demo` |
 
 ### Cheat code

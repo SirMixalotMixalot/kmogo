@@ -24,6 +24,7 @@ struct FriendPassportView: View {
                 }
             }.padding().frame(maxWidth: .infinity)
         }
+        .roamPage()
         .navigationTitle("Passport")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: account.session?.user.id) { await load() }
@@ -60,15 +61,15 @@ struct FriendPassportContent: View {
             HStack(spacing: 12) {
                 ProfileAvatar(name: passport.publicName, size: 60)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("\(passport.publicName)’s passport").font(.title2.bold())
+                    Text("\(passport.publicName)’s passport").cardTitle()
                 }
             }
             HStack {
                 StatTile(label: "Cities collected", value: "\(passport.cities.count)", unit: "/ \(Cities.all.count)")
                 if let seconds = passport.studySeconds { StatTile(label: "Logged study time", value: Fmt.duration(Double(seconds))) }
-                if let km = passport.virtualKm { StatTile(label: "Virtual distance", value: Fmt.km(km, digits: 1), unit: "km") }
+                if let km = passport.virtualKm { StatTile(label: "Distance", value: Fmt.km(km, digits: 1), unit: "km") }
             }
-            Text("Cities reached on their virtual journey").font(.headline)
+            Text("Cities reached").font(.headline)
             PassportAreas(cityIDs: passport.cityIDs ?? [])
             Text("Study-session history and private goals aren’t shared in a friend’s passport.")
                 .font(.caption).foregroundStyle(.secondary)
@@ -90,7 +91,7 @@ struct PassportAreas: View {
                         Text(area.rawValue).font(.subheadline.bold())
                         Spacer()
                         if got == area.cities.count {
-                            Image(systemName: "checkmark.seal.fill").foregroundStyle(.green)
+                            Image(systemName: "checkmark.seal.fill").foregroundStyle(Theme.success)
                         }
                         Text("\(got)/\(area.cities.count)").font(.subheadline.monospacedDigit())
                             .foregroundStyle(.secondary)

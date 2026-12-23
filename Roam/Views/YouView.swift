@@ -1,22 +1,20 @@
 import SwiftUI
 
-struct PassportView: View {
+/// Everything about you: one name, your picture, your history and your settings.
+struct YouView: View {
     @Environment(AppStore.self) private var store
     @Environment(AccountStore.self) private var account
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var selected: RunRecord?
     @State private var showSettings = false
     @State private var showAccount = false
+    @State private var showCities = false
+    @State private var showUsernameEditor = false
 
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    profileHeader
-                    if account.session != nil {
-                        NavigationLink { AccountView() } label: { Label("Account", systemImage: "person.crop.circle") }
-                    }
-                }
+                Section { header }
                 if account.session == nil {
                     Section {
                         Button("Sign in or create an account") { showAccount = true }
@@ -24,59 +22,39 @@ struct PassportView: View {
                     }
                 }
 
-                Section("Study sessions") {
-                    if !store.state.runs.isEmpty {
-                        StatTiles {
-                            ForEach(StudyPeriod.allCases) { period in
-                                StatTile(label: period.current,
-                                         value: StudyTotals.text(StudyTotals.current(store.state.runs, period: period, now: store.clock())))
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .accessibilityElement(children: .combine)
-                            }
-                        }
-                    }
-                    NavigationLink { StudySessionsView() } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Label(Self.historyTitle(count: store.state.runs.count), systemImage: "clock.arrow.circlepath")
-                                .font(.headline)
-                            Text("Study time by day, week and month, and PNG recaps").font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
+                Section {
                     ForEach(store.state.runs.sorted { $0.startDate > $1.startDate }.prefix(3)) { run in
                         Button { selected = run } label: { StudySessionRow(run: run) }.foregroundStyle(.primary)
                     }
-                }
-
-                Section("Cities collected · \(store.state.cities.count)/\(Cities.all.count)") {
-                    PassportAreas(cityIDs: store.state.cities.map(\.city.id)).padding(.vertical, 6)
-                }
-
-                if !store.state.places.isEmpty {
-                    Section("Places passed through") {
-                        ForEach(store.state.places.reversed()) { place in
-                            HStack {
-                                Label(place.name, systemImage: "mappin.circle.fill")
-                                Spacer()
-                                Text(place.date.formatted(date: .abbreviated, time: .omitted))
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
+                    NavigationLink { StudySessionsView() } label: {
+                        Label(Self.historyTitle(count: store.state.runs.count), systemImage: "chart.bar.fill")
                     }
-                }
+                } header: { Text("Study history").sectionTitle() }
 
-            }
-            .navigationTitle("Passport")
-            .navigationDestination(isPresented: $showAccount) { AccountView() }
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showSettings = true } label: { Image(systemName: "gearshape") }
-                        .accessibilityLabel("Settings")
+                if let profile = account.profile, account.session != nil { profileSection(profile) }
+
+                Section {
+                    Button { showCities = true } label: {
+                        LabeledContent { Text("\(store.state.cities.count) of \(Cities.all.count) cities") } label: {
+                            Label("Passport", systemImage: "checkmark.seal.fill")
+                        }
+                    }.foregroundStyle(.primary)
+                    if account.session != nil {
+                        NavigationLink { AccountView() } label: { Label("Account", systemImage: "key.fill") }
+                    }
+                    Button { showSettings = true } label: { Label("Settings", systemImage: "gearshape.fill") }
+                        .foregroundStyle(.primary)
                 }
             }
+            .roamPage()
+            .navigationTitle("You")
+            .navigationDestination(isPresented: $showAccount) { AccountView() }
             .sheet(item: $selected) { run in
                 RunSummaryView(record: store.run(id: run.id) ?? run, isNew: false) { selected = nil }
             }
             .sheet(isPresented: $showSettings) { SettingsView() }
+            .sheet(isPresented: $showCities) { CitiesView() }
+            .sheet(isPresented: $showUsernameEditor) { UsernameEditorView() }
         }
     }
 
@@ -84,28 +62,56 @@ struct PassportView: View {
         count == 0 ? "Your study sessions" : count == 1 ? "View your session" : "View all \(count) sessions"
     }
 
-    private var profileHeader: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                                                      : AnyLayout(HStackLayout(spacing: 12))
-            layout {
-                RunnerDot(size: 48)
-                VStack(alignment: .leading) {
-                    Text(store.state.profile?.name ?? "Runner").font(.title2.bold())
-                    Text("Pace \(Fmt.pace(store.pace)) /km").font(.subheadline).foregroundStyle(.secondary)
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            NavigationLink { RunnerAvatarPicker() } label: {
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                                                          : AnyLayout(HStackLayout(spacing: 14))
+                layout {
+                    RunnerDot(size: 72)
+                        .overlay(alignment: .bottomTrailing) {
+                            Image(systemName: "pencil.circle.fill").font(.title2)
+                                .symbolRenderingMode(.palette).foregroundStyle(.white, Theme.action)
+                                .offset(x: 4, y: 4)
+                        }
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(store.shownName).cardTitle().lineLimit(1).minimumScaleFactor(0.6)
+                        Text("Change photo or runner").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
+                    }
                 }
-                if !typeSize.isAccessibilitySize { Spacer() }
-                CoinBadge(coins: store.state.coins)
             }
             StatTiles {
-                StatTile(label: "Total", value: Fmt.km(store.totalKm, digits: 1), unit: "km")
                 StatTile(label: "Studied", value: Fmt.duration(store.totalStudyTime))
+                StatTile(label: "Travelled", value: Fmt.km(store.totalKm, digits: 1), unit: "km")
                 StatTile(label: "Longest", value: store.longestRun.map { Fmt.duration($0.duration) } ?? "—")
             }
         }
         .padding(.vertical, 6)
     }
 
+    private func profileSection(_ profile: CloudProfile) -> some View {
+        Section {
+            Button { showUsernameEditor = true } label: {
+                LabeledContent { Text(profile.username.map { "@\($0)" } ?? "Choose one") } label: { Label("Username", systemImage: "at") }
+            }.foregroundStyle(.primary)
+            if let username = profile.username, let link = ProfileLink(username: username) {
+                ShareLink(item: link.url) { Label("Share your profile", systemImage: "square.and.arrow.up") }
+                    .foregroundStyle(.primary)
+            }
+            Toggle(isOn: Binding(
+                get: { account.profile?.shareProgress ?? false },
+                set: { enabled in Task { await account.setSharing(enabled, store: store) } })) {
+                    Label("Share progress with friends", systemImage: "person.2.fill")
+                }
+                .disabled(account.isBusy)
+            AccountFeedback()
+        } header: {
+            Text("Profile").sectionTitle()
+        } footer: {
+            Text("Accepted friends see your place on the map, study time, distance and collected cities. Your sessions and goals stay private.")
+        }
+    }
 }
 
 struct SettingsView: View {
@@ -165,7 +171,7 @@ struct SettingsView: View {
             } header: {
                 Text("Cheat code")
             } footer: {
-                if codeRejected { Text("Nice try. That's not it.").foregroundStyle(.red) }
+                if codeRejected { Text("Nice try. That's not it.").foregroundStyle(Theme.danger) }
             }
         }
     }
@@ -185,25 +191,13 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Private nickname (this device only)", text: Binding(
-                        get: { store.state.profile?.name ?? "" },
-                        set: { v in store.updateProfile { $0.name = v } }))
                     PacePicker(pace: Binding(
                         get: { store.pace },
                         set: { v in store.updateProfile { $0.paceSecPerKm = v } }))
                 } header: {
-                    Text("Profile")
+                    Text("Travel speed").sectionTitle()
                 } footer: {
-                    Text("Pace turns study time into distance. At \(Fmt.pace(store.pace)) /km, 30 minutes of study moves you \(Fmt.km(1800 / Double(store.pace), digits: 1)) km. A slower pace makes each trip take more study time.")
-                }
-                Section {
-                    NavigationLink { RunnerAvatarPicker() } label: {
-                        HStack {
-                            Text("Your runner")
-                            Spacer()
-                            RunnerDot(size: 32).accessibilityHidden(true)
-                        }
-                    }
+                    Text("Pace turns study time into distance. At \(Fmt.pace(store.pace)) /km, 30 minutes of study moves you \(Fmt.km(1800 / Double(store.pace), digits: 1)) km. A slower pace makes each trip take more study time. Roam never uses your location.")
                 }
                 if store.canChangeStartCity, let start = store.state.currentCity {
                     Section {
@@ -223,11 +217,11 @@ struct SettingsView: View {
                 } footer: {
                     Text("Strict mode ends a run when Roam sees you’ve left for more than a minute. Locking your phone is usually fine if it asks for a passcode right away, but Roam can’t always tell locking from leaving.")
                 }
-                Section("App blocking") { AppBlockingView() }
+                Section { AppBlockingView() } header: { Text("App blocking").sectionTitle() }
                 Section {
                     Toggle("Animate running avatar", isOn: $avatarMotion)
                 } header: {
-                    Text("Motion")
+                    Text("Motion").sectionTitle()
                 } footer: {
                     Text(reduceMotion ? "iOS Reduce Motion is on, so your avatar stays still. Your timer and journey progress normally." : "Your avatar stays still during runs so it doesn’t distract you. Turn this on if you’d like it to bob and tilt.")
                 }
@@ -241,6 +235,7 @@ struct SettingsView: View {
                     Button("Reset all progress", role: .destructive) { confirmReset = true }
                 }
             }
+            .roamPage()
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
