@@ -464,6 +464,10 @@ final class AppStore {
     /// Reconcile services on start/resume and after restoring a session.
     func synchronizeRunServices() {
         appBlocker?.synchronize(until: blockingEndDate)
+        scheduleRunAlerts()
+    }
+
+    private func scheduleRunAlerts() {
         guard notificationsEnabled else { return }
         Notifier.cancel(Notifier.runIDs)
         guard let run = state.activeRun else { return }
@@ -489,9 +493,14 @@ final class AppStore {
     private func startDueBreak() {
         guard var run = state.activeRun, run.backgroundedAt == nil,
               let start = run.nextBreakDate, clock() >= start else { return }
+        beginBreak(&run, at: start)
+    }
+
+    private func beginBreak(_ run: inout ActiveRun, at start: Date) {
         run.pausedAt = start
         run.breakLength = run.pomodoro?.rest
         run.breaksTaken = (run.breaksTaken ?? 0) + 1
+        run.breakIsScheduled = true
         state.activeRun = run
         synchronizeRunServices()
     }
@@ -502,6 +511,7 @@ final class AppStore {
         let now = clock()
         guard now < run.realEndDate else { tick(); return }
         guard now >= run.startDate else { return }
+        if run.isDueForBreak(at: now) { beginBreak(&run, at: now); return }
         run.pausedAt = now
         run.breakLength = nil
         state.activeRun = run
@@ -526,6 +536,7 @@ final class AppStore {
         run.pausedDuration = run.totalPausedDuration + max(0, now.timeIntervalSince(pausedAt))
         run.pausedAt = nil
         run.breakLength = nil
+        run.breakIsScheduled = nil
         state.activeRun = run
         synchronizeRunServices()
     }
@@ -533,7 +544,7 @@ final class AppStore {
     // MARK: - Finishing runs
 
     /// Ends the active run, crediting distance for the (study) time actually spent.
-    func finishRun(at end: Date? = nil, completed: Bool? = nil) {
+    func finishRun(at end: Date? = nil, completed: Bool? = nil, cheated: Bool = false) {
         guard let run = state.activeRun else { return }
         let realEnd = min(end ?? clock(), run.realEndDate)
         let elapsed = run.elapsed(at: realEnd)
@@ -576,7 +587,8 @@ final class AppStore {
                                path: path, legFrom: from, legTo: to,
                                completed: didComplete, groupHost: run.group?.host, groupID: run.group?.id,
                                 distractions: run.distractions, coins: coins, explore: run.kind == .explore,
-                                studyGoal: run.studyGoal, pomodoro: run.pomodoro, breaksTaken: run.breaksTaken)
+                                studyGoal: run.studyGoal, pomodoro: run.pomodoro, breaksTaken: run.breaksTaken,
+                                cheated: cheated || run.warp > 1 ? true : nil)
 
         runActivityCompletion = RunActivityCompletion(run: run, record: record, endedAt: realEnd)
 
@@ -599,6 +611,8 @@ final class AppStore {
         switch run.kind {
         case .journey:
             advance(by: km)
+            // Known without a lookup, so an arrival still counts as one offline.
+            if let leg, state.currentLeg == nil { state.runs[0].endPlace = leg.to.name }
             pendingWork = Task { _ = await self.nameRun(record.id, start: nil, end: endCoordinate) }
         case .explore:
             let start = run.route.first
@@ -692,6 +706,13 @@ final class AppStore {
 
     // MARK: - Focus / strict mode
 
+    /// Whether strict mode ends the run if the person who left at `leftAt` stays away.
+    /// It doesn't when a break or the finish comes first.
+    func leavingEndsRun(_ run: ActiveRun, leftAt: Date) -> Bool {
+        state.profile?.strictMode == true
+            && leftAt.addingTimeInterval(Self.strictGrace) < run.nextBreakDate ?? run.realEndDate
+    }
+
     func appDidBackground() {
         startDueBreak()
         guard var run = state.activeRun, !run.isPaused, run.backgroundedAt == nil else { return }
@@ -700,9 +721,9 @@ final class AppStore {
         run.backgroundedAt = now
         run.distractions += 1
         state.activeRun = run
-        // Leaving within a minute of a break is allowed: the break starts before strict mode would act.
-        let breakIsNear = run.nextBreakDate.map { $0 <= now.addingTimeInterval(Self.strictGrace) } ?? false
-        if notificationsEnabled, state.profile?.strictMode == true, !breakIsNear {
+        if notificationsEnabled, leavingEndsRun(run, leftAt: now) {
+            // The run ends in a minute, so its later alerts would be wrong. Coming back restores them.
+            Notifier.cancel(Notifier.runIDs)
             Notifier.schedule(id: Notifier.strictID, at: now.addingTimeInterval(5),
                               title: "Your runner stopped! 🛑",
                               body: "Come back to Roam within a minute or your run ends.")
@@ -715,11 +736,13 @@ final class AppStore {
         if let leftAt = run.backgroundedAt {
             run.backgroundedAt = nil
             state.activeRun = run
-            let failAt = leftAt.addingTimeInterval(Self.strictGrace)
-            if state.profile?.strictMode == true, clock() > failAt, failAt < run.nextBreakDate ?? run.realEndDate {
-                // Strict mode: you stopped running when you left the app.
-                finishRun(at: leftAt, completed: false)
-                return
+            if leavingEndsRun(run, leftAt: leftAt) {
+                if clock() > leftAt.addingTimeInterval(Self.strictGrace) {
+                    // Strict mode: you stopped running when you left the app.
+                    finishRun(at: leftAt, completed: false)
+                    return
+                }
+                scheduleRunAlerts()
             }
         }
         tick()
@@ -758,7 +781,7 @@ final class AppStore {
         run.pomodoro = nil // Skips the remaining breaks too.
         run.pausedAt = nil
         state.activeRun = run
-        finishRun(at: run.realEndDate, completed: true)
+        finishRun(at: run.realEndDate, completed: true, cheated: true)
     }
 
     func cheatAddCoins() {
@@ -787,7 +810,7 @@ final class AppStore {
             }
             guard let run = state.activeRun else { break }
             t = run.realEndDate
-            finishRun()
+            finishRun(cheated: true)
             await pendingWork?.value
             t += 86_400
         }

@@ -30,10 +30,13 @@ final class AccountStore {
     @ObservationIgnored private var refreshing = false
     @ObservationIgnored private var importGuestProgress = false
     @ObservationIgnored private var lastSnapshot: ProgressSnapshot?
-    @ObservationIgnored private var refreshingBoard = false
+    @ObservationIgnored private var boardTask: Task<Void, Never>?
+    @ObservationIgnored private var boardNeedsReload = false
     /// Changes when someone joins, leaves or switches account, so an older response is dropped.
     @ObservationIgnored private var boardVersion = 0
-    @ObservationIgnored private var lastReportedSeconds = 0
+    /// The last study time sent, and the minutes the server showed for this person afterwards. Those can
+    /// be higher (another device) or lower (trimmed), so they're compared with the board, not with ours.
+    @ObservationIgnored private var lastReport: (sent: WeeklyStudyReport, shown: Int)?
 
     init(client: SupabaseClient = Backend.client) {
         self.client = client
@@ -279,10 +282,26 @@ final class AccountStore {
     /// Loads the board and reports this device's study time, if this person has joined. Normally this
     /// only calls the server when there is something to report; `reload` also fetches friends' latest.
     func refreshWeeklyBoard(store: AppStore, reload: Bool = false) async {
-        guard !refreshingBoard, let userID = session?.user.id, store.accountID == userID,
-              reload || weeklyBoardProblem != .unavailable else { return }
-        refreshingBoard = true
-        defer { refreshingBoard = false }
+        guard session != nil, reload || weeklyBoardProblem != .unavailable else { return }
+        if reload { boardNeedsReload = true }
+        // One shared task, so a screen closing can't cancel work another caller is waiting for.
+        // It goes round again if a reload was requested or the board was replaced meanwhile.
+        let task = boardTask ?? Task {
+            var version: Int
+            repeat {
+                version = boardVersion
+                let reload = boardNeedsReload
+                boardNeedsReload = false
+                await loadWeeklyBoard(store: store, reload: reload)
+            } while boardNeedsReload || version != boardVersion
+            boardTask = nil
+        }
+        boardTask = task
+        await task.value
+    }
+
+    private func loadWeeklyBoard(store: AppStore, reload: Bool) async {
+        guard let userID = session?.user.id, store.accountID == userID else { return }
         let version = boardVersion
         do {
             var board = weeklyBoard
@@ -291,29 +310,33 @@ final class AccountStore {
             } else {
                 let latest: WeeklyBoard = try await client.rpc("roam_weekly_board").execute().value
                 guard version == boardVersion else { return }
-                if latest.weekStartsAt != board?.weekStartsAt { lastReportedSeconds = 0 }
                 weeklyBoard = latest
                 board = latest
             }
             if let board, board.joined {
-                let seconds = store.studySeconds(from: board.weekStartsAt, to: board.resetsAt)
-                if seconds != lastReportedSeconds {
+                let report = WeeklyStudyReport(userID: userID, weekStartsAt: board.weekStartsAt,
+                    seconds: store.studySeconds(from: board.weekStartsAt, to: board.resetsAt))
+                let shown = board.minutes(for: userID)
+                // Send new study time, or the same again if the server has since lost what it accepted,
+                // for example because this person left and rejoined on another phone.
+                if report.p_seconds > 0, report != lastReport?.sent || shown < lastReport?.shown ?? 0 {
                     do {
-                        let latest: WeeklyBoard = try await client.rpc("roam_report_weekly_study",
-                            params: WeeklyStudyReport(p_week_starts_at: board.weekStartsAt, p_seconds: seconds)).execute().value
+                        let latest: WeeklyBoard = try await client.rpc("roam_report_weekly_study", params: report).execute().value
                         guard version == boardVersion else { return }
                         weeklyBoard = latest
-                        lastReportedSeconds = seconds
+                        lastReport = latest.joined ? (report, latest.minutes(for: userID)) : nil
                     } catch let error as PostgrestError where error.code == "22023" {
                         // Refused as impossible. Sending the same number again won't help.
-                        if version == boardVersion { lastReportedSeconds = seconds }
+                        if version == boardVersion { lastReport = (report, shown) }
                         throw error
                     }
                 }
+            } else {
+                lastReport = nil
             }
             weeklyBoardProblem = nil
         } catch {
-            guard version == boardVersion, !Task.isCancelled else { return }
+            guard version == boardVersion else { return }
             Diagnostics.record(.weeklyBoard, error)
             weeklyBoardProblem = DiagnosticReason(error) == .backendMismatch ? .unavailable : .failed
         }
@@ -326,8 +349,10 @@ final class AccountStore {
             boardVersion += 1
             let board: WeeklyBoard
             do {
-                board = try await client.rpc("roam_set_weekly_board", params: ["p_joined": joined]).execute().value
+                board = try await client.rpc("roam_set_weekly_board",
+                    params: WeeklyBoardChoice(p_user_id: userID, p_joined: joined)).execute().value
             } catch {
+                guard session?.user.id == userID else { throw error }
                 // If only the answer was lost, the next refresh asks the server which way it went.
                 weeklyBoardProblem = .failed
                 guard error is PostgrestError else { throw error }
@@ -344,7 +369,7 @@ final class AccountStore {
         boardVersion += 1
         weeklyBoard = board
         weeklyBoardProblem = nil
-        lastReportedSeconds = 0
+        lastReport = nil
     }
 
     func setSharing(_ enabled: Bool, store: AppStore) async {
@@ -449,6 +474,7 @@ final class AccountStore {
                 "roam_accept_friend", params: ["p_friendship_id": id.uuidString]
             ).execute().value
             guard accepted else { throw AccountError.requestChanged }
+            boardNeedsReload = true
             await refresh(store: store)
         }
     }
@@ -465,6 +491,7 @@ final class AccountStore {
                 "roam_remove_friend", params: ["p_friendship_id": id.uuidString]
             ).execute().value
             guard removed else { throw AccountError.requestChanged }
+            boardNeedsReload = true
             friends.removeAll { $0.id == id }
             await refresh(store: store)
         }

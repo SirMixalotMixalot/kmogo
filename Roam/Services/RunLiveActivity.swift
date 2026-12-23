@@ -71,7 +71,8 @@ final class RunLiveActivityController {
             activities.append(retainedFinish)
         }
         guard let presentation,
-              presentation.state.isPausedSolo || presentation.state.endsAt > Date() else {
+              presentation.state.isPausedSolo || presentation.state.breakStartsAt != nil
+                || presentation.state.endsAt > Date() else {
             for activity in activities {
                 if let completion, completion.runID == activity.attributes.runID,
                    completion.state.outcome == .completed {
