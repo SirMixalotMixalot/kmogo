@@ -1,7 +1,8 @@
 # Study goals and reflection
 
-Solo setup and the group lobby accept an optional goal of up to 200 characters.
-Group members set their own goals; invites do not transmit them. Starting a run
+A solo run offers an optional goal right after it starts. The group lobby accepts
+one before the start, and a member who leaves it blank is offered it after starting.
+Goals can be up to 200 characters. Group members set their own goals; invites do not transmit them. Starting a run
 clears its draft, and account changes/reset clear unsaved drafts.
 
 The active goal persists with the run. Finished and early-ended runs offer Done,
@@ -18,5 +19,5 @@ Recaps explicitly label virtual distance and logged study time.
 
 StudyGoalsTests covers persistence, legacy decoding, optional and long goals,
 independence from timer credit, group invite privacy, and draft/account isolation.
-Device review should include a long goal with large text, solo/explore/group runs,
+Device review should include a long goal with large text, solo/group runs,
 an early-ended run, changing a reflection from history, and all three share styles.

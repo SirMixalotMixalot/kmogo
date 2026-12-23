@@ -38,7 +38,12 @@ shot() { # shot <name> <settle> [args…]
 
 clip() { # clip <name> <settle> <seconds> [args…]
   local name=$1 settle=$2 secs=$3; shift 3
-  fresh "$settle" "$@"
+  # Start a journey run, then relaunch. The run is saved, and the goal sheet
+  # that opens after starting a run does not come back.
+  fresh 18 "${DEMO_RUN[@]}"
+  xcrun simctl terminate "$SIM" $APP_ID
+  xcrun simctl launch "$SIM" $APP_ID "$@" >/dev/null
+  sleep "$settle"
   rm -f "$RAW/$name.mp4"
   xcrun simctl io "$SIM" recordVideo --codec=h264 --force "$RAW/$name.mp4" >"$RAW/$name.log" 2>&1 &
   local pid=$!
@@ -56,18 +61,18 @@ clip() { # clip <name> <settle> <seconds> [args…]
   echo "  clip $name ($(ffprobe -v error -show_entries format=duration -of csv=p=0 "$PUB/clips/$name.mp4")s)"
 }
 
-TORONTO_RUN=(-demo -demoHome toronto -noSamples -warp 12 -marketing -demoExploreTo 43.6286,-79.4155)
+# A 5K from Toronto toward Montréal at 12x, which lasts 150 s.
+DEMO_RUN=(-demo -demoHome toronto -warp 12 -demoRun)
 
 echo "Recording run clips…"
-clip run-ui    14 24 "${TORONTO_RUN[@]}"
-clip run-clean 14 24 "${TORONTO_RUN[@]}" -cleanRun
+clip run-ui    14 24 -marketing
+clip run-clean 14 24 -marketing -cleanRun
 
 echo "Capturing screens…"
 shot onboarding 5
 shot setup     18 -demo -exportCards
 DOCS="$(xcrun simctl get_app_container "$SIM" $APP_ID data)/Documents"
 cp "$DOCS"/card-*.png "$PUB/cards/" && echo "  share cards exported"
-shot explore   16 -demo -demoHome toronto -noSamples -explore -exploreBearing 290
 shot journey   16 -demo -tab 1
 shot shop      16 -demo -tab 2
 shot passport  16 -demo -tab 3
