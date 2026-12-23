@@ -9,16 +9,16 @@ struct WeeklyBoardRow: View {
         Label {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Weekly board").font(.headline)
-                Text(status).font(.caption).foregroundStyle(.secondary)
+                Text(status).font(.subheadline).foregroundStyle(.secondary)
             }
         } icon: {
-            Image(systemName: "list.number")
+            Image(systemName: "trophy.fill").foregroundStyle(Theme.accent)
         }
     }
 
     private var status: String {
-        guard let board else { return "Compare this week’s study time with friends." }
-        guard board.joined else { return "Compare this week’s study time with friends. Off until you join." }
+        guard let board else { return "Compare your week with friends or everyone." }
+        guard board.joined else { return "Compare your week with friends or everyone. Off until you join." }
         guard let entry = board.entries.first(where: { $0.id == account.session?.user.id }), let rank = entry.rank else {
             return "No time on the board yet."
         }
@@ -27,8 +27,15 @@ struct WeeklyBoardRow: View {
 }
 
 struct WeeklyBoardView: View {
+    enum Scope: String { case friends = "Friends", everyone = "Everyone" }
+
     @Environment(AppStore.self) private var store
     @Environment(AccountStore.self) private var account
+    @State private var scope: Scope
+    @State private var confirmJoin = false
+    @State private var reporting: WeeklyBoard.Entry?
+
+    init(scope: Scope = .friends) { _scope = State(initialValue: scope) }
 
     private var hasFriends: Bool { account.friends.contains { $0.status == .accepted } }
 
@@ -39,25 +46,85 @@ struct WeeklyBoardView: View {
             } else if account.weeklyBoardProblem == .unavailable {
                 ContentUnavailableView("Not available yet", systemImage: "list.number",
                     description: Text("The weekly board isn’t ready. Check back later. Your friends and study time aren’t affected."))
-            } else if let board = account.weeklyBoard {
-                if board.joined { standings(board) } else { invitation }
-            } else if account.weeklyBoardProblem == .failed {
-                ContentUnavailableView {
-                    Label("Couldn’t load the board", systemImage: "wifi.exclamationmark")
-                } description: {
-                    Text("Check your connection and try again.")
-                } actions: {
-                    Button("Try again") { Task { await reload() } }
+            } else if account.everyoneProblem == .unavailable {
+                // The server isn't ready for Everyone. The friends board carries on without it.
+                if scope == .everyone {
+                    Section { Text("Everyone isn’t available yet. Here’s your friends board.").foregroundStyle(.secondary) }
                 }
+                friendsBoard
             } else {
-                ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                Section {
+                    Picker("Board", selection: $scope) {
+                        ForEach([Scope.friends, .everyone], id: \.self) { Text($0.rawValue) }
+                    }
+                    .pickerStyle(.segmented)
+                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                }
+                switch scope {
+                case .friends: friendsBoard
+                case .everyone: EveryoneBoardSections(askToJoin: { confirmJoin = true }, askToReport: { reporting = $0 })
+                }
             }
-            AccountFeedback()
+            if !showsEveryone { AccountFeedback() }
         }
+        .roamPage()
         .navigationTitle("Weekly board")
         .navigationBarTitleDisplayMode(.inline)
-        .refreshable { await reload() }
+        .refreshable {
+            await reload()
+            // Also asks again after an earlier "not available yet".
+            if scope == .everyone || account.everyoneProblem == .unavailable { await account.refreshEveryoneBoard(store: store) }
+        }
         .task { await reload() }
+        .task(id: EveryoneLoad(scope: scope, userID: account.session?.user.id)) {
+            if scope == .everyone { await account.refreshEveryoneBoard(store: store) }
+        }
+        .onChange(of: account.session?.user.id) {
+            // A question asked of one person must not be answered by another.
+            confirmJoin = false
+            reporting = nil
+        }
+        .alert("Join Everyone?", isPresented: $confirmJoin) {
+            Button("Cancel", role: .cancel) {}
+            Button("Join Everyone") { Task { await account.setEveryoneBoard(joined: true, store: store) } }
+        } message: {
+            if let username = account.profile?.username {
+                Text(WeeklyBoard.everyoneTerms(username: username, onFriendsBoard: account.weeklyBoard?.joined == true))
+            }
+        }
+        .alert("Hide and report?", isPresented: Binding(
+            get: { reporting != nil }, set: { if !$0 { reporting = nil } }), presenting: reporting) { entry in
+            Button("Cancel", role: .cancel) {}
+            Button("Hide and report", role: .destructive) { Task { await account.hideAndReport(entry, store: store) } }
+        } message: { entry in
+            Text("You and \(entry.publicName) won’t see each other on Everyone, and Roam will get your report. Friendships don’t change. You can’t undo this in the app.")
+        }
+    }
+
+    private struct EveryoneLoad: Equatable {
+        let scope: Scope
+        let userID: UUID?
+    }
+
+    private var showsEveryone: Bool {
+        account.session != nil && account.weeklyBoardProblem != .unavailable
+            && account.everyoneProblem != .unavailable && scope == .everyone
+    }
+
+    @ViewBuilder private var friendsBoard: some View {
+        if let board = account.weeklyBoard {
+            if board.joined { standings(board) } else { invitation }
+        } else if account.weeklyBoardProblem == .failed {
+            ContentUnavailableView {
+                Label("Couldn’t load the board", systemImage: "wifi.exclamationmark")
+            } description: {
+                Text("Check your connection and try again.")
+            } actions: {
+                Button("Try again") { Task { await reload() } }
+            }
+        } else {
+            ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
+        }
     }
 
     private func reload() async { await account.refreshWeeklyBoard(store: store, reload: true) }
@@ -71,8 +138,8 @@ struct WeeklyBoardView: View {
     @ViewBuilder private var invitation: some View {
         Section {
             VStack(alignment: .leading, spacing: 14) {
-                Text("See how your week of studying compares with friends.").font(.title3.bold())
-                Label("Ranked by logged study time only. Virtual distance doesn’t count.", systemImage: "clock")
+                Text("See how your week of studying compares with friends.").cardTitle()
+                Label("Ranked by study time only. Distance doesn’t count.", systemImage: "clock")
                 Label("Starts again every Monday at 00:00 UTC.", systemImage: "arrow.counterclockwise")
                 Label("Only accepted friends who also joined can see you. Leave whenever you like.", systemImage: "person.2")
             }
@@ -97,14 +164,14 @@ struct WeeklyBoardView: View {
                 WeeklyBoardEntryRow(entry: entry, isYou: entry.id == account.session?.user.id)
             }
         } header: {
-            Text(board.period)
+            Text(board.period).sectionTitle()
         } footer: {
             Text(board.resetNote)
         }
         if !hasFriends {
             Section {
                 Text("Add a friend to compare your weeks.").foregroundStyle(.secondary)
-                NavigationLink { FriendSearchView() } label: { Label("Find friends", systemImage: "magnifyingglass") }
+                NavigationLink { FriendSearchView() } label: { RowLabel("Find friends", systemImage: "magnifyingglass") }
             }
         } else if board.entries.count == 1 {
             Section {
@@ -113,7 +180,7 @@ struct WeeklyBoardView: View {
             }
         } else if board.entries.allSatisfy({ $0.rank == nil }) {
             Section {
-                Text("Nobody has logged study time this week yet. The first study run takes the lead.")
+                Text("Nobody has studied yet this week. The first session takes the lead.")
                     .foregroundStyle(.secondary)
             }
         }
@@ -125,14 +192,14 @@ struct WeeklyBoardView: View {
             Button("Leave the weekly board", role: .destructive) { setJoined(false) }
                 .disabled(account.isBusy)
         } footer: {
-            Text("Ranked by logged study time, as reported by each person’s phone. Your time updates when a study run ends. Once you leave, friends stop seeing you the next time their board loads. You can rejoin at any time.")
+            Text("Ranked by study time, as reported by each person’s phone. Your time updates when a session ends. Once you leave, friends stop seeing you the next time their board loads. Leaving also takes you off Everyone. You can rejoin at any time.")
         }
     }
 
     @ViewBuilder private var sharingNote: some View {
         if account.profile?.shareProgress == false {
             Section {
-                Label("Friends can’t see you on the board while “Share progress with accepted friends” is off. You can turn it on in Friends.",
+                Label("Friends can’t see you on the board while “Share progress with friends” is off. You can turn it on under You.",
                       systemImage: "eye.slash")
                     .font(.subheadline)
             }
@@ -152,9 +219,9 @@ struct WeeklyBoardEntryRow: View {
             HStack(spacing: 12) {
                 Text(entry.rank.map(String.init) ?? "–")
                     .font(.headline.monospacedDigit())
-                    .foregroundStyle(entry.rank == 1 ? AnyShapeStyle(Theme.orange) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(entry.rank == 1 ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
                     .frame(minWidth: 24)
-                ProfileAvatar(name: entry.publicName, size: 38)
+                if isYou { RunnerDot(size: 38) } else { ProfileAvatar(name: entry.publicName, size: 38) }
                 Text(entry.publicName).font(.headline).lineLimit(1).truncationMode(.middle)
                 if isYou { Text("You").font(.caption).foregroundStyle(.secondary) }
             }

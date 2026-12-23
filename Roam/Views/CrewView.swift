@@ -8,7 +8,7 @@ struct CrewButton: View {
     var body: some View {
         Button { expanded = true } label: {
             HStack(spacing: 10) {
-                Image(systemName: "person.3.fill").foregroundStyle(Theme.orange)
+                Image(systemName: "person.3.fill").foregroundStyle(Theme.friend)
                 if let snapshot = crew.snapshot, snapshot.session.matches(invite) {
                     Text("\(snapshot.members.count) in your group").font(.subheadline.bold())
                     Spacer(minLength: 4)
@@ -25,17 +25,17 @@ struct CrewButton: View {
                 }
             }
             .foregroundStyle(.primary)
-            .padding(.horizontal, 16).padding(.vertical, 12)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
+            .frame(minHeight: 24)
+            .mapPanel(padding: 12)
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Show everyone's individual progress and virtual destination")
-        .padding(.horizontal, 12)
+        .accessibilityHint("Shows everyone’s progress and destination")
         .sheet(isPresented: $expanded) {
             NavigationStack {
                 ScrollView {
                     CrewContent(invite: invite).padding()
                 }
+                .roamPage()
                 .navigationTitle("Your group")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { expanded = false } } }
@@ -58,7 +58,7 @@ struct CrewContent: View {
                     CrewBoard(snapshot: snapshot, userID: crew.userID, now: now)
                 } else {
                     Label("Your group will appear here after you join.", systemImage: "person.3")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondary).card()
                 }
                 if let error = crew.errorMessage {
                     Label(error, systemImage: "wifi.exclamationmark")
@@ -71,8 +71,8 @@ struct CrewContent: View {
     }
 }
 
-/// One shared visual language for the lobby, live crew sheet and recap. The
-/// progress lanes compare session contributions, never geographic proximity.
+/// One look for the lobby, the live group sheet and the recap. The
+/// progress lanes compare study time, never geographic proximity.
 struct CrewBoard: View {
     let snapshot: CrewSnapshot
     let userID: UUID?
@@ -85,7 +85,7 @@ struct CrewBoard: View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .firstTextBaseline) {
                 Label(waiting ? "At the starting line" : "Moving together", systemImage: "person.3.fill")
-                    .font(.headline)
+                    .sectionTitle()
                 Spacer()
                 Text("\(snapshot.members.count)/12").font(.caption).foregroundStyle(.secondary)
             }
@@ -94,22 +94,19 @@ struct CrewBoard: View {
             } else {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(Fmt.km(snapshot.combinedKm)) km together")
-                        .font(.title2.bold().monospacedDigit()).foregroundStyle(Theme.orange)
-                    Text(ended ? "Session ended · last synced contributions"
-                         : "\(snapshot.studyingCount(at: now)) studying now · contributions add up")
+                        .cardTitle().monospacedDigit()
+                    Text(ended ? "Session ended · latest results received"
+                         : "\(snapshot.studyingCount(at: now)) studying now")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
-            ForEach(Array(snapshot.members.enumerated()), id: \.element.id) { index, member in
-                memberRow(member, index: index)
-            }
+            ForEach(snapshot.members) { memberRow($0) }
             Text(waiting
-                 ? "Different places. One start, one finish. Your own journey keeps moving."
-                 : "Group distance adds everyone's logged contribution. Your journey earns only your own distance. Updates about every 10 seconds while Roam is open.")
+                 ? "Different places. One start, one finish."
+                 : "The total adds everyone’s distance. You move along your own route with your own study time. Updates about every 10 seconds while Roam is open.")
                 .font(.caption).foregroundStyle(.secondary)
         }
-        .padding(16)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 20))
+        .card()
     }
 
     private var startingLine: some View {
@@ -119,8 +116,9 @@ struct CrewBoard: View {
                     ForEach((row * 4)..<min(row * 4 + 4, snapshot.members.count), id: \.self) { index in
                         let member = snapshot.members[index]
                         VStack(spacing: 6) {
-                            CrewAvatar(name: member.displayName, index: index)
-                            Image(systemName: "figure.run").font(.title2).foregroundStyle(Theme.orange)
+                            ProfileAvatar(name: member.displayName, size: 40)
+                            Image(systemName: "figure.run").font(.title2)
+                                .foregroundStyle(member.userID == userID ? Theme.accent : Theme.friend)
                             Text(member.userID == userID ? "You" : member.displayName)
                                 .font(.caption).lineLimit(1)
                         }
@@ -138,13 +136,13 @@ struct CrewBoard: View {
         .accessibilityHidden(true)
     }
 
-    private func memberRow(_ member: CrewMember, index: Int) -> some View {
+    private func memberRow(_ member: CrewMember) -> some View {
         let seconds = member.displaySeconds(at: now, session: snapshot.session)
         let fraction = min(1, max(0, seconds / snapshot.session.duration))
         let stale = member.isStale(at: now)
         let status = stale ? "Last seen over 35s ago" : (ended ? "Session ended" : member.status.label)
         return HStack(alignment: .top, spacing: 10) {
-            CrewAvatar(name: member.displayName, index: index, size: 32)
+            ProfileAvatar(name: member.displayName, size: 32)
             VStack(alignment: .leading, spacing: 5) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(member.displayName + (member.userID == userID ? " (you)" : "")).font(.subheadline.bold())
@@ -154,9 +152,9 @@ struct CrewBoard: View {
                 Text("\(member.origin) → \(member.destination)")
                     .font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 if !waiting {
-                    CrewContributionBar(fraction: fraction, color: member.userID == userID ? Theme.orange : .blue)
-                        .accessibilityLabel("\(member.displayName)'s session contribution")
-                    Text("\(Fmt.km(seconds / Double(snapshot.session.pace))) virtual km · \(Fmt.duration(seconds)) logged")
+                    CrewContributionBar(fraction: fraction, color: member.userID == userID ? Theme.orange : Theme.friend)
+                        .accessibilityLabel("\(member.displayName)’s progress")
+                    Text("\(Fmt.km(seconds / Double(snapshot.session.pace))) km · \(Fmt.duration(seconds)) studied")
                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }
             }
@@ -178,20 +176,5 @@ private struct CrewContributionBar: View {
         }
         .frame(height: 6)
         .accessibilityValue("\(Int(min(1, max(0, fraction)) * 100)) percent")
-    }
-}
-
-private struct CrewAvatar: View {
-    let name: String
-    let index: Int
-    var size: CGFloat = 40
-    private var color: Color { [.orange, .blue, .purple, .teal, .pink, .indigo][index % 6] }
-
-    var body: some View {
-        Text(String(name.prefix(1)).uppercased())
-            .font(.system(size: size * 0.42, weight: .bold, design: .rounded))
-            .frame(width: size, height: size)
-            .foregroundStyle(color).background(color.opacity(0.14), in: Circle())
-            .accessibilityHidden(true)
     }
 }

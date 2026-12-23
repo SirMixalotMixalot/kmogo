@@ -22,7 +22,7 @@ final class LargeTextTests: XCTestCase {
     }
 
     private func dress(_ view: some View) -> some View {
-        view.tint(Theme.orange).environment(store).environment(AccountStore()).environment(GroupRunStore())
+        view.tint(Theme.accent).environment(store).environment(AccountStore()).environment(GroupRunStore())
     }
 
     func testRunScreenRendering() async throws {
@@ -38,10 +38,23 @@ final class LargeTextTests: XCTestCase {
         }
     }
 
+    func testRunScreenWithoutAGoalAndWithCheatsRendering() async throws {
+        now = Date().addingTimeInterval(-620)
+        store.redeem(code: AppStore.cheatCode)
+        store.state.cheats.warp = 1
+        store.startRun(km: 5)
+        now = Date()
+        let run = store.state.activeRun!
+        for look in SnapshotLook.allCases {
+            try await snapshot("run-no-goal", look, wait: 1.5) { dress(ActiveRunView(run: run)) }
+        }
+        try await snapshot("run-no-goal-small", size: CGSize(width: 375, height: 667), wait: 1.5) { dress(ActiveRunView(run: run)) }
+    }
+
     func testJourneyAndPassportRendering() async throws {
         for look in SnapshotLook.allCases {
             try await snapshot("journey", look, wait: 1) { dress(JourneyView()) }
-            try await snapshot("passport", look, wait: 1) { dress(PassportView()) }
+            try await snapshot("passport", look, wait: 1) { dress(YouView()) }
         }
     }
 

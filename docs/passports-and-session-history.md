@@ -2,9 +2,10 @@
 
 ## Where to find it
 
-- **Passport → Study sessions:** recent sessions are near the top, followed by a
-  link to the full searchable history. Filter completed/ended-early sessions and
+- **You → Study history:** the three latest sessions, followed by a link to the
+  full searchable history with study time by day, week and month. Filter completed/ended-early sessions and
   browse by month. Open any saved session to review and export its recap.
+- **Your own passport:** You → Passport, or the cities button on Journey.
 - **Friends → a friend's profile:** all their collected city emojis appear in the
   overview. “View passport” opens the named collection, locked stamps and shared
   study totals. Friends without usernames open their passport directly by ID.

@@ -6,10 +6,14 @@ struct StudyGoalInput: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Study goal (optional)").font(.headline)
+            Text("Study goal").sectionTitle()
             TextField("What will you work on?", text: $text, axis: .vertical)
                 .lineLimit(1...3)
-                .textFieldStyle(.roundedBorder)
+                .padding(14)
+                .background(Theme.card, in: .inset)
+                .overlay { RoundedRectangle.inset.stroke(.quaternary) }
+                .contentShape(.inset)
+                .onTapGesture { focused = true }
                 .focused($focused)
                 .submitLabel(.done)
                 .onSubmit { focused = false }
@@ -49,13 +53,14 @@ struct StudyGoalPrompt: View {
                     .contentShape(Rectangle())
                     .onTapGesture { dismissKeyboard() }
             }
-            .background { Color.clear.contentShape(Rectangle()).onTapGesture { dismissKeyboard() } }
+            .roamPage()
+            .onTapGesture { dismissKeyboard() }
             // A swipe or outside tap must not throw away a goal that's being typed.
             .interactiveDismissDisabled(StudyGoal.normalized(goal) != nil)
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("A little intention")
+            .navigationTitle("Add goal")
             .navigationBarTitleDisplayMode(.inline)
-        }.presentationDetents([store.goalToContinue == nil ? .medium : .fraction(0.7), .large]) // Keeps Skip in view.
+        }.presentationDetents([store.goalToContinue == nil ? .medium : .fraction(0.7), .large]) // Keeps Not now in view.
             .presentationDragIndicator(.visible)
     }
 
@@ -76,22 +81,20 @@ struct StudyGoalPromptContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Label("You’re on your way", systemImage: "figure.run").font(.title2.bold())
-            Text("Want to set a goal for this session?").font(.headline)
             if let lastGoal {
                 Button { onFinish(lastGoal) } label: {
                     Label("Continue: \(lastGoal)", systemImage: "arrow.clockwise").lineLimit(3)
-                        .multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                        .multilineTextAlignment(.leading)
                 }
-                .buttonStyle(.bordered).tint(.primary)
+                .buttonStyle(.secondaryAction)
                 .accessibilityHint("Sets your last goal for this session and closes this sheet")
             }
             StudyGoalInput(text: $goal)
             Button { onFinish(goal) } label: {
                 Text("Save goal")
             }.buttonStyle(.primaryAction).disabled(StudyGoal.normalized(goal) == nil)
-            Button("Skip for now") { onFinish(nil) }.frame(maxWidth: .infinity, minHeight: 44)
-            Text("Your timer is running. This is optional; your study time counts either way.")
+            Button("Not now") { onFinish(nil) }.buttonStyle(.smallAction).frame(maxWidth: .infinity)
+            Text("Your timer keeps running. Your study time counts with or without a goal.")
                 .font(.caption).foregroundStyle(.secondary)
         }
     }

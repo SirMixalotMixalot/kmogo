@@ -121,7 +121,7 @@ struct RunRecord: Codable, Hashable, Identifiable {
     var goalOutcome: StudyGoalOutcome?
     var pomodoro: Pomodoro?
     var breaksTaken: Int?
-    /// Time-warped, instantly finished and sample runs. Missing on real runs and older saves.
+    /// Time-warped, instantly finished and sample sessions. Missing on real runs and older saves.
     var cheated: Bool?
     /// Set when strict mode ended the run, so the summary can say why.
     var endedByStrictMode: Bool?
@@ -312,7 +312,7 @@ struct GroupInvite: Codable, Hashable, Identifiable {
 
     var shareMessage: String {
         let time = start.formatted(date: .omitted, time: .shortened)
-        return "🏃 Join my \(title) study run on Roam! We start at \(time) — \(Fmt.duration(duration)) of focus. Tap to join:"
+        return "🏃 Join my \(title) study session on Roam! We start at \(time) — \(Fmt.duration(duration)) of focus. Tap to join:"
     }
 }
 
@@ -429,7 +429,10 @@ struct Cheats: Codable, Equatable {
 // MARK: - Run presets
 
 enum RunPreset: String, CaseIterable, Identifiable {
-    case oneK, threeK, fiveK, fortyFive, tenK, half, marathon, custom
+    case oneK, threeK, fiveK, twentyFive, fortyFive, sixty, ninety, tenK, half, marathon, custom
+
+    /// What people choose from: study time. The distances stay for saved choices and for naming past runs.
+    static let studyChoices: [RunPreset] = [.twentyFive, .fortyFive, .sixty, .ninety, .custom]
 
     var id: String { rawValue }
 
@@ -438,7 +441,10 @@ enum RunPreset: String, CaseIterable, Identifiable {
         case .oneK: "1K"
         case .threeK: "3K"
         case .fiveK: "5K"
+        case .twentyFive: "25 min"
         case .fortyFive: "45 min"
+        case .sixty: "60 min"
+        case .ninety: "90 min"
         case .tenK: "10K"
         case .half: "Half"
         case .marathon: "Marathon"
@@ -454,20 +460,30 @@ enum RunPreset: String, CaseIterable, Identifiable {
         case .tenK: 10
         case .half: 21.0975
         case .marathon: 42.195
-        case .fortyFive, .custom: nil
+        case .twentyFive, .fortyFive, .sixty, .ninety, .custom: nil
+        }
+    }
+
+    var minutes: Double? {
+        switch self {
+        case .twentyFive: 25
+        case .fortyFive: 45
+        case .sixty: 60
+        case .ninety: 90
+        default: nil
         }
     }
 
     /// Distance at someone's pace. The choices set by time, not distance, depend on it.
     func km(pace: Int, customMinutes: Double) -> Double {
-        km ?? (self == .fortyFive ? 45 : customMinutes) * 60 / Double(pace)
+        km ?? (minutes ?? customMinutes) * 60 / Double(pace)
     }
 
     /// Small text on the choice. When the route is shorter than the choice, it says how long the run will really be.
     func detail(pace: Int, customMinutes: Double, remainingKm: Double?) -> String {
         let full = km(pace: pace, customMinutes: customMinutes)
         let km = min(full, remainingKm ?? full)
-        return self == .fortyFive && km == full ? "\(Fmt.km(km, digits: 1)) km" : Fmt.duration(km * Double(pace))
+        return minutes != nil && km == full ? "\(Fmt.km(km, digits: 1)) km" : Fmt.duration(km * Double(pace))
     }
 
     static func name(forKm km: Double) -> String {

@@ -134,7 +134,7 @@ final class StudyGoalsTests: XCTestCase {
         let id = store.state.activeRun!.id
         for look in SnapshotLook.allCases {
             try await snapshot("goal-continue", look, wait: 1.5) {
-                Color.gray.sheet(isPresented: .constant(true)) { StudyGoalPrompt(runID: id).environment(self.store).tint(Theme.orange).dynamicTypeSize(look.type) }
+                Color.gray.sheet(isPresented: .constant(true)) { StudyGoalPrompt(runID: id).environment(self.store).tint(Theme.accent).dynamicTypeSize(look.type) }
             }
         }
     }

@@ -15,7 +15,7 @@ final class TicketTests: XCTestCase {
     func testDisabledTicketsSayWhy() async {
         let store = app(coins: 260)
         XCTAssertEqual(store.ticketBlock(.bus), .noDestination)
-        XCTAssertEqual(store.ticketBlock(.bus)?.reason, "Choose a destination first")
+        XCTAssertEqual(store.ticketBlock(.bus)?.reason, "Choose a city first")
         await store.setDestination(Cities.city(id: "toronto")!)
         XCTAssertNil(store.ticketBlock(.bus))
         XCTAssertTrue(store.canBuy(.bus))
@@ -135,7 +135,7 @@ final class TicketTests: XCTestCase {
 
     func testShopRenders() async throws {
         let store = app(routeKm: 50, coins: 260)
-        func shop(_ view: ShopView = ShopView()) -> some View { view.environment(store).tint(Theme.orange) }
+        func shop(_ view: ShopView = ShopView()) -> some View { view.environment(store).tint(Theme.accent) }
         try await snapshot("shop-no-destination") { shop() }
         try await snapshot("shop-no-destination", .largest) { shop() }
         await store.setDestination(Cities.city(id: "tobermory")!)

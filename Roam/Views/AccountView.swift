@@ -22,7 +22,7 @@ struct AccountView: View {
     var body: some View {
         Form {
             if let session = account.session {
-                Section("Signed in") {
+                TitledSection("Signed in") {
                     if let profile = account.profile { Text(profile.publicName).font(.headline) }
                     Text(session.user.email ?? "Roam account").foregroundStyle(.secondary)
                 }
@@ -141,7 +141,7 @@ struct AccountView: View {
                 }
             }
             if store.state.activeRun != nil {
-                Section { Text("Finish your current run before changing accounts.").foregroundStyle(.secondary) }
+                Section { Text("Finish your current session before changing accounts.").foregroundStyle(.secondary) }
             }
             AccountFeedback()
             if account.isBusy { ProgressView().frame(maxWidth: .infinity) }
@@ -151,6 +151,7 @@ struct AccountView: View {
                 Text("Something not working? Review a short list of recent problems and send it to the Roam team yourself.")
             }
         }
+        .roamPage()
         .navigationTitle("Account")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await account.refresh(store: store) }
@@ -193,7 +194,7 @@ struct AccountFeedback: View {
 
     var body: some View {
         if let error = account.errorMessage {
-            Section { Text(error).foregroundStyle(.red) }
+            Section { Text(error).foregroundStyle(Theme.danger) }
         }
         if let notice = account.notice {
             Section { Text(notice).foregroundStyle(.secondary) }

@@ -5,37 +5,33 @@ struct JourneyView: View {
     @Environment(AppStore.self) private var store
     @Environment(AccountStore.self) private var account
     @State private var showDestinations = false
+    @State private var showShop = false
+    @State private var showCities = false
     @State private var camera: MapCameraPosition = .automatic
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        NavigationStack {
-            ZStack(alignment: .bottom) {
-                worldMap.ignoresSafeArea(edges: .top)
-                summary
+        worldMap
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(alignment: .trailing, spacing: 12) {
+                    Button(action: findMe) { Label("Show where I am", systemImage: "location.fill") }
+                        .buttonStyle(.mapControl)
+                    summary
+                }
+                .padding(.horizontal, 12).padding(.bottom, 12)
             }
-            .navigationTitle("Journey")
-            .safeAreaInset(edge: .top) {
-                HStack {
-                    Text("Virtual journeys · no GPS tracking").font(.caption).foregroundStyle(.secondary)
-                    Spacer()
-                    Button {
-                        let position = MapCameraPosition.region(MKCoordinateRegion(center: store.currentCoordinate.cl,
-                            latitudinalMeters: 12_000, longitudinalMeters: 12_000))
-                        if reduceMotion { camera = position }
-                        else { withAnimation(.easeInOut(duration: 0.4)) { camera = position } }
-                    } label: {
-                        Label("You", systemImage: "location.fill").font(.subheadline.bold()).frame(minHeight: 44)
-                    }.buttonStyle(.borderedProminent).accessibilityLabel("Find my virtual position")
-                }.padding(.horizontal).background(.regularMaterial)
-                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-            }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(.visible, for: .navigationBar)
             .sheet(isPresented: $showDestinations) { DestinationPicker() }
+            .sheet(isPresented: $showShop) { ShopView() }
+            .sheet(isPresented: $showCities) { CitiesView() }
             .onChange(of: store.state.currentLeg?.id) { _, _ in camera = .automatic }
-        }
+    }
+
+    private func findMe() {
+        let position = MapCameraPosition.region(MKCoordinateRegion(center: store.currentCoordinate.cl,
+            latitudinalMeters: 12_000, longitudinalMeters: 12_000))
+        if reduceMotion { camera = position }
+        else { withAnimation(.easeInOut(duration: 0.4)) { camera = position } }
     }
 
     private var worldMap: some View {
@@ -47,15 +43,15 @@ struct JourneyView: View {
             }
             ForEach(store.state.transits) { ride in
                 MapPolyline(coordinates: ride.path.clCoordinates)
-                    .stroke(.purple.opacity(0.8), style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [6, 6]))
+                    .stroke(Theme.orange.opacity(0.6), style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [6, 6]))
             }
             if let leg = store.state.currentLeg {
                 let track = leg.track
                 MapPolyline(coordinates: leg.path.clCoordinates)
-                    .stroke(.gray, style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [2, 6]))
+                    .stroke(Theme.ahead, style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [2, 6]))
                 MapPolyline(coordinates: leg.slice(fromKm: 0, toKm: leg.progressKm, track: track).clCoordinates)
                     .stroke(Theme.orange, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
-                Marker(leg.to.name, systemImage: "flag.checkered", coordinate: leg.to.coordinate.cl).tint(.gray)
+                Marker(leg.to.name, systemImage: "flag.checkered", coordinate: leg.to.coordinate.cl).tint(Theme.aheadPin)
             }
             ForEach(store.state.cities) { collected in
                 Annotation(collected.city.name, coordinate: collected.city.coordinate.cl) {
@@ -69,8 +65,8 @@ struct JourneyView: View {
             Annotation("You", coordinate: store.currentCoordinate.cl) { RunnerDot(size: 30) }
             ForEach(account.friends) { friend in
                 if let coordinate = friend.coordinate {
-                    Marker("\(friend.publicName) · virtual", systemImage: "person.fill", coordinate: coordinate.cl)
-                        .tint(.blue)
+                    Marker(friend.publicName, systemImage: "person.fill", coordinate: coordinate.cl)
+                        .tint(Theme.friendPin)
                 }
             }
         }
@@ -80,36 +76,70 @@ struct JourneyView: View {
 
     private var summary: some View {
         FitOrScroll { summaryContent }
-            .padding()
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24))
-            .padding()
             // Large text scrolls here instead of hiding the whole map.
-            .frame(maxHeight: typeSize.isAccessibilitySize ? 420 : .infinity, alignment: .bottom)
+            .frame(maxHeight: typeSize.isAccessibilitySize ? 420 : nil)
+            .fixedSize(horizontal: false, vertical: !typeSize.isAccessibilitySize)
+            .mapPanel()
     }
 
     private var summaryContent: some View {
         VStack(alignment: .leading, spacing: 12) {
-            StatTiles {
-                StatTile(label: "Run", value: Fmt.km(store.totalKm, digits: 1), unit: "km")
-                StatTile(label: "Studied", value: Fmt.duration(store.totalStudyTime))
-                StatTile(label: "Cities", value: "\(store.state.cities.count)")
-            }
-            Divider()
             if let leg = store.state.currentLeg {
-                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
-                layout {
-                    Text("Heading to \(leg.to.emoji) \(leg.to.name)").font(.headline)
-                    if !typeSize.isAccessibilitySize { Spacer() }
-                    Button("Change") { showDestinations = true }.font(.subheadline)
+                let title = Text("\(leg.to.emoji) \(leg.to.name)").cardTitle().accessibilityLabel("Heading to \(leg.to.name)")
+                let change = Button("Change city") { showDestinations = true }.buttonStyle(.smallAction)
+                ViewThatFits(in: .horizontal) {
+                    HStack { title; Spacer(); change }
+                    VStack(alignment: .leading, spacing: 8) { title; change }
                 }
                 LegProgressBar(fraction: leg.fraction)
-                Text(store.toGo(leg))
-                    .font(.caption).foregroundStyle(.secondary)
+                Text(store.toGo(leg)).font(.subheadline).foregroundStyle(.secondary)
             } else if let city = store.state.currentCity {
-                Text("Resting in \(city.emoji) \(city.name)").font(.headline)
-                Button("Choose your next stop") { showDestinations = true }.buttonStyle(.primaryAction)
+                Text("Resting in \(city.emoji) \(city.name)").cardTitle()
+                Button("Choose your next city") { showDestinations = true }.buttonStyle(.primaryAction)
             }
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+            layout {
+                Button { showShop = true } label: { Label("Tickets", systemImage: "ticket.fill") }
+                    .accessibilityHint("Spend coins to travel faster")
+                Button { showCities = true } label: {
+                    Label("Passport", systemImage: "checkmark.seal.fill")
+                }
+                .accessibilityHint("The cities you’ve collected")
+            }
+            .buttonStyle(.secondaryAction)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Every city collected so far, and the places passed on the way.
+struct CitiesView: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    PassportAreas(cityIDs: store.state.cities.map(\.city.id)).padding(.vertical, 6)
+                } header: { Text("Cities collected · \(store.state.cities.count) of \(Cities.all.count)").sectionTitle() }
+                if !store.state.places.isEmpty {
+                    Section {
+                        ForEach(store.state.places.reversed()) { place in
+                            HStack {
+                                Label(place.name, systemImage: "mappin.circle.fill")
+                                Spacer()
+                                Text(place.date.formatted(date: .abbreviated, time: .omitted))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    } header: { Text("Places passed through").sectionTitle() }
+                }
+            }
+            .roamPage()
+            .navigationTitle("Passport")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
     }
 }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The arrival banner in a run's summary, with the way to the next city.
+/// The arrival banner in a session's summary, with the way to the next city.
 struct ArrivalCard: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -14,7 +14,7 @@ struct ArrivalCard: View {
             layout {
                 Text(city.emoji).font(.system(size: 40)).accessibilityHidden(true)
                 VStack(alignment: .leading) {
-                    Text(store.arrivalVisit.title(city)).font(.headline)
+                    Text(store.arrivalVisit.title(city)).font(.system(.headline, design: .rounded, weight: .bold))
                     Text(store.arrivalVisit.passportNote).font(.subheadline).foregroundStyle(.secondary)
                 }
                 if !large { Spacer(minLength: 0) }
@@ -28,14 +28,11 @@ struct ArrivalCard: View {
                 }
             } else {
                 Button { showDestinations = true } label: {
-                    Label("Choose next city", systemImage: "flag.checkered").frame(maxWidth: .infinity, minHeight: 32)
-                }.buttonStyle(.bordered)
+                    Label("Choose next city", systemImage: "flag.checkered")
+                }.buttonStyle(.secondaryAction)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding()
-        .background(Theme.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 16))
-        .background(.background, in: RoundedRectangle(cornerRadius: 16))
+        .card()
         .sheet(isPresented: $showDestinations) { DestinationPicker() }
     }
 }

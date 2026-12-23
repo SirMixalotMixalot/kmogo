@@ -1,12 +1,13 @@
 import Foundation
 
-/// This week's friends-only ranking, as the server returns it.
+/// This week's ranking of friends, or of everyone who chose to join, as the server returns it.
 struct WeeklyBoard: Decodable, Equatable, Sendable {
     struct Entry: Decodable, Equatable, Identifiable, Sendable {
         let id: UUID
         let username: String?
         let studyMinutes: Int
-        /// Shared by equal times. Nil until someone has logged a minute this week.
+        /// Shared by equal times. Nil until someone has logged a minute this week. On Everyone, also nil
+        /// for this person's own entry while their time is too high to be shown to others.
         let rank: Int?
 
         var publicName: String { username.map { "@\($0)" } ?? "Roam user" }

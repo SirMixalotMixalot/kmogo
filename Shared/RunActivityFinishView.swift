@@ -13,7 +13,7 @@ struct RunActivityFinishView: View {
             if showsIcon {
                 Image(systemName: outcome.symbol)
                     .font(.system(size: 42, weight: .semibold))
-                    .foregroundStyle(outcome == .completed ? Color.green : .secondary)
+                    .foregroundStyle(outcome == .completed ? Color(red: 0.48, green: 0.83, blue: 0.61) : .secondary)
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 5) {

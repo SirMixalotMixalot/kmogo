@@ -5,10 +5,10 @@ import SwiftUI
 // MARK: - Following the app
 
 extension View {
-    /// Keeps the recorder in step with the run, the account and whether Roam is on screen.
+    /// Keeps the recorder in step with the session, the account and whether Roam is on screen.
     func recordsTimeLapses(of store: AppStore) -> some View { modifier(TimeLapseFollower(store: store)) }
 
-    /// Keeps a recording visible, and easy to stop, on sheets that cover the run.
+    /// Keeps a recording visible, and easy to stop, on sheets that cover the session.
     func timeLapseIndicator() -> some View {
         safeAreaInset(edge: .bottom) { TimeLapseSheetIndicator() }
     }
@@ -34,9 +34,9 @@ private struct TimeLapseFollower: ViewModifier {
     }
 }
 
-// MARK: - Run screen
+// MARK: - Session screen
 
-/// "Record a time-lapse", or the recording itself with its preview and stop button.
+/// A small button in the session's panel, or the recording itself with its preview and stop button.
 struct TimeLapseControl: View {
     var recorder = TimeLapseRecorder.shared
     @State private var explaining = false
@@ -44,31 +44,22 @@ struct TimeLapseControl: View {
 
     var body: some View {
         if TimeLapseSources.isAvailable {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(spacing: 8) {
                 if let notice = recorder.notice {
-                    HStack(alignment: .top) {
+                    HStack {
                         Text(notice).font(.caption).frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.vertical, 12)
+                            .padding(.vertical, 8)
                         Button { recorder.dismissNotice() } label: {
                             Image(systemName: "xmark").font(.caption.bold()).frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
                         }
                         .accessibilityLabel("Dismiss")
                     }
                     .padding(.leading, 12)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+                    .background(Theme.page, in: .inset)
                 }
-                if recorder.isRecording {
-                    // Never push the run's own buttons off a small screen.
-                    ViewThatFits(in: .vertical) {
-                        card(isCompact: false)
-                        card(isCompact: true)
-                    }
-                } else {
-                    startButton
-                }
+                if recorder.isRecording { card } else { startButton }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 12)
             .onAppear { recorder.setOnScreen(true) }
             .onDisappear { recorder.setOnScreen(false) }
             .sheet(isPresented: $explaining) { TimeLapseIntro(recorder: recorder) }
@@ -78,41 +69,43 @@ struct TimeLapseControl: View {
 
     private var startButton: some View {
         Button { explaining = true } label: {
-            Label(recorder.canContinue ? "Continue time-lapse" : "Record a time-lapse", systemImage: "timelapse")
-                .font(.subheadline.bold()).padding(.horizontal, 14).frame(minHeight: 44)
-                .background(.regularMaterial, in: Capsule())
+            Label("Time-lapse", systemImage: "timelapse")
         }
+        .buttonStyle(.smallAction)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // Leaves the room to the timer.
         .disabled(recorder.status == .starting)
+        .accessibilityLabel(recorder.canContinue ? "Continue time-lapse" : "Record a time-lapse")
     }
 
-    private func card(isCompact: Bool) -> some View {
-        HStack(spacing: 12) {
+    private var card: some View {
+        HStack(spacing: 10) {
             if let preview = recorder.preview {
                 TimeLapsePreview(view: preview)
-                    .frame(width: isCompact ? 25 : 54, height: isCompact ? 44 : 96)
-                    .clipShape(RoundedRectangle(cornerRadius: isCompact ? 5 : 10))
+                    .frame(width: 36, height: 64)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
                     .accessibilityLabel("Camera preview")
             }
             VStack(alignment: .leading, spacing: 2) {
                 TimeLapseStatusLabel(status: recorder.status).font(.subheadline.bold())
-                if !isCompact {
-                    Text("1 frame every \(TimeLapseText.seconds(recorder.interval)) s · no sound")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
                 if recorder.isDemo { TimeLapseDemoLabel() }
             }
             Spacer(minLength: 0)
             Button { recorder.flip() } label: {
-                Image(systemName: "arrow.triangle.2.circlepath.camera").font(.body.weight(.semibold)).frame(width: 44, height: 44)
+                Image(systemName: "arrow.triangle.2.circlepath.camera").font(.body.weight(.semibold))
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .accessibilityLabel("Switch camera")
             Button { confirmStop = true } label: {
-                Image(systemName: "stop.circle.fill").font(.title.weight(.semibold)).foregroundStyle(.red).frame(width: 44, height: 44)
+                Image(systemName: "stop.circle.fill").font(.title.weight(.semibold)).foregroundStyle(Theme.danger)
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .accessibilityLabel("Stop time-lapse")
         }
-        .padding(isCompact ? 4 : 8)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
+        .foregroundStyle(.primary)
+        .padding(6)
+        .background(Theme.page, in: .inset)
+        // The recording always shows in full, so its text stops growing before it crowds out the timer.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 }
 
@@ -132,7 +125,7 @@ private struct TimeLapseStatusLabel: View {
                 Text(reason).font(.caption).foregroundStyle(.secondary).lineLimit(2)
             }
         } else {
-            Label { Text("Recording") } icon: { Image(systemName: "record.circle").foregroundStyle(.red) }
+            Label { Text("Recording") } icon: { Image(systemName: "record.circle").foregroundStyle(Theme.danger) }
                 .accessibilityLabel("Recording a time-lapse")
         }
     }
@@ -140,7 +133,7 @@ private struct TimeLapseStatusLabel: View {
 
 private struct TimeLapseDemoLabel: View {
     var body: some View {
-        Text("Demo picture, not a camera").font(.caption2.bold()).foregroundStyle(Theme.orange)
+        Text("Demo picture, not a camera").font(.caption2.bold()).foregroundStyle(.secondary)
     }
 }
 
@@ -175,10 +168,10 @@ private struct TimeLapseSheetIndicator: View {
             HStack {
                 TimeLapseStatusLabel(status: recorder.status).font(.subheadline.bold())
                 Spacer()
-                Button("Stop") { confirmStop = true }.buttonStyle(.bordered).accessibilityLabel("Stop time-lapse")
+                Button("Stop", role: .destructive) { confirmStop = true }.buttonStyle(.smallAction).accessibilityLabel("Stop time-lapse")
             }
             .padding(.horizontal).padding(.vertical, 8)
-            .background(.regularMaterial)
+            .background(Theme.card)
             .timeLapseStopDialog(isPresented: $confirmStop, recorder: recorder)
         }
     }
@@ -191,7 +184,7 @@ private extension View {
             Button("Stop and delete it", role: .destructive) { recorder.stop(deleting: true) }
             Button("Keep recording", role: .cancel) {}
         } message: {
-            Text("Your run carries on either way. A kept video is ready when the run ends.")
+            Text("Your session carries on either way. A kept video is ready when the session ends.")
         }
     }
 }
@@ -204,7 +197,7 @@ struct TimeLapseIntro: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text(recorder.canContinue ? "Continue your time-lapse" : "Record a time-lapse").font(.title2.bold())
+                Text(recorder.canContinue ? "Continue your time-lapse" : "Record a time-lapse").cardTitle()
                 if recorder.isDemo { TimeLapseDemoLabel() }
                 point("camera", "Roam takes a picture every \(TimeLapseText.seconds(recorder.interval)) seconds while you study and joins them into a short video. It starts with the front camera.")
                 point("speaker.slash", "There’s never any sound. The camera is off during breaks and when you leave Roam.")
@@ -215,15 +208,16 @@ struct TimeLapseIntro: View {
                     Task { await recorder.start() }
                 }
                 .buttonStyle(.primaryAction)
-                Button("Not now") { dismiss() }.frame(maxWidth: .infinity, minHeight: 44)
+                Button("Not now") { dismiss() }.buttonStyle(.secondaryAction)
             }
             .padding(24)
         }
-        .presentationDetents([.fraction(0.65), .large])
+        .roamPage()
+        .presentationDetents([.fraction(0.7), .large])
     }
 
     private func point(_ symbol: String, _ text: String) -> some View {
-        Label { Text(text).font(.subheadline) } icon: { Image(systemName: symbol).foregroundStyle(Theme.orange).frame(width: 28) }
+        Label { Text(text).font(.subheadline) } icon: { Image(systemName: symbol).foregroundStyle(Theme.accent).frame(width: 28) }
     }
 }
 
@@ -246,7 +240,7 @@ struct TimeLapseSummary: View {
                     Button("Try again") { recorder.retry(record) }
                     Button("Delete", role: .destructive) { recorder.delete(record) }
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.smallAction)
             }
         case .ready(let url, let date, let isDemo):
             panel { TimeLapseVideo(url: url, deletedOn: date, isDemo: isDemo) { recorder.delete(record) } }
@@ -256,8 +250,8 @@ struct TimeLapseSummary: View {
     private func panel(@ViewBuilder _ content: () -> some View) -> some View {
         VStack(spacing: 12) { content() }
             .multilineTextAlignment(.center)
-            .padding().frame(maxWidth: .infinity)
-            .background(.background.secondary, in: RoundedRectangle(cornerRadius: 16))
+            .frame(maxWidth: .infinity)
+            .card()
     }
 }
 
@@ -271,11 +265,11 @@ private struct TimeLapseVideo: View {
     @State private var confirmDelete = false
 
     var body: some View {
-        Label("Your time-lapse", systemImage: "timelapse").font(.headline)
+        Label("Your time-lapse", systemImage: "timelapse").sectionTitle()
         if isDemo { TimeLapseDemoLabel() }
         TimeLapsePlayer(player: player)
             .frame(width: 360 * 9 / 16, height: 360)
-            .clipShape(RoundedRectangle(cornerRadius: 16))
+            .clipShape(.inset)
             .onAppear {
                 guard player == nil else { return }
                 TimeLapseAudio.mixWithOthers()
@@ -287,7 +281,6 @@ private struct TimeLapseVideo: View {
             HStack(spacing: 12) { actions }
             VStack(spacing: 12) { actions }
         }
-        .controlSize(.large)
         if saving == .denied {
             Text("Roam can’t add to Photos. You can allow it under Roam in the Settings app, or use Share.").font(.caption)
         } else if saving == .failed {
@@ -296,7 +289,7 @@ private struct TimeLapseVideo: View {
         Text("Only on this iPhone and not backed up. Roam deletes it on \(deletedOn.formatted(date: .abbreviated, time: .omitted)).")
             .font(.caption).foregroundStyle(.secondary)
         Button("Delete time-lapse", role: .destructive) { confirmDelete = true }
-            .frame(minHeight: 44)
+            .buttonStyle(.smallAction)
             .confirmationDialog("Delete this time-lapse?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete", role: .destructive) {
                     player = nil
@@ -309,17 +302,17 @@ private struct TimeLapseVideo: View {
 
     @ViewBuilder private var actions: some View {
         ShareLink(item: url, preview: SharePreview("My Roam study time-lapse")) {
-            Label("Share", systemImage: "square.and.arrow.up").fixedSize().frame(maxWidth: .infinity)
+            Label("Share", systemImage: "square.and.arrow.up").fixedSize()
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.secondaryAction)
         Button {
             saving = .working
             Task { saving = await TimeLapsePhotos.save(url) }
         } label: {
             Label(saving == .saved ? "Saved" : "Save to Photos", systemImage: saving == .saved ? "checkmark" : "square.and.arrow.down")
-                .fixedSize().frame(maxWidth: .infinity)
+                .fixedSize()
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.secondaryAction)
         .disabled(saving == .working || saving == .saved)
     }
 }

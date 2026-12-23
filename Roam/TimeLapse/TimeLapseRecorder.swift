@@ -118,7 +118,7 @@ final class TimeLapseRecorder {
         guard current == attempt, status == .starting else { return }
         guard context.run?.id == run.id, context.account == account else { return status = .off }
         guard allowed else {
-            return stopped("Roam can’t use the camera. You can allow it under Roam in the Settings app, ideally after this run. Your timer isn’t affected.")
+            return stopped("Roam can’t use the camera. You can allow it under Roam in the Settings app, ideally after this session. Your timer isn’t affected.")
         }
         if let free = freeSpace(), free < TimeLapseStorage.reserve {
             return stopped("There isn’t enough free space on this iPhone for a time-lapse. Your timer isn’t affected.")

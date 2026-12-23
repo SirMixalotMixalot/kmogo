@@ -1,5 +1,7 @@
 # Lock Screen timer and focus controls
 
+The app calls a run a session.
+
 RoamWidgets is an embedded WidgetKit extension, with the ActivityKit attributes
 compiled into the app and extension from Shared. The app declares
 NSSupportsLiveActivities. The extension bundle identifier is
@@ -25,13 +27,13 @@ into another app isn't noticed. While away,
 its Live Activity displays the return deadline rather than claiming continued
 verified focus. Returning in time restores the normal countdown. At the scheduled
 finish, the system's stale-content transition switches the card to a large green
-checkmark, “Run complete!” and “Nice work. Take a breather.” The countdown and
-progress bar disappear. Group runs say “Group run complete!” even if a participant
+checkmark, “Session complete!” and “Nice work. Take a breather.” The countdown and
+progress bar disappear. Group runs say “Group session complete!” even if a participant
 took breaks; full personal distance is never inferred from that shared deadline.
 The Dynamic Island uses a checkmark and “Done” instead of 00:00 in its compact
 presentation, with the completion message in its expanded view. A paused solo run
 never completes at its old deadline. An earlier Strict Mode return timeout is a
-neutral “Run ended,” not a success badge.
+neutral “Session ended,” not a success badge.
 
 Reopening Roam records completion, provides actual logged time / virtual distance,
 and ends the Live Activity with final content. The requested five-minute retention
@@ -44,7 +46,7 @@ No background completion callback is assumed. Apple controls activity lifetime
 
 Street View has separate expand/shrink and close buttons. Close hides the entire
 card, resets its size, and cancels pending scene work. The binoculars button opens
-it again. The non-navigable inset renders MapKit Look Around snapshots before
+it again. The card appears only when there is Look Around coverage. The non-navigable inset renders MapKit Look Around snapshots before
 displaying them. It retains the previous rendered image until the next one is
 ready, then cross-dissolves between images (or swaps directly with Reduce Motion).
 This avoids exposing the native viewer's black frame during scene replacement.
@@ -55,7 +57,7 @@ MapKit images remain visible, preserving any built-in attribution.
 App blocking defaults to enabled when the preference is absent. Explicit saved
 opt-outs remain respected. Apple Screen Time permission and an opaque app/category
 selection are still required. Until both are done the control says blocking is off
-and opens the permission/picker flow, and the first solo Start offers setup once. Roam cannot silently grant permission or select
+and opens the permission/picker flow, and Start offers setup once, though not before the very first session. Roam cannot silently grant permission or select
 installed apps by their names.
 
 Every blocked stretch has a schedule whose end makes the RoamMonitor extension unblock

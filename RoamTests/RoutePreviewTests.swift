@@ -29,7 +29,7 @@ final class RoutePreviewTests: XCTestCase {
         let leg = try XCTUnwrap(store.state.currentLeg)
         XCTAssertEqual(requests, 1, "Confirming doesn't ask Apple Maps again")
         XCTAssertEqual(leg.totalKm, 131.2)
-        XCTAssertEqual(store.toGo(leg), "131.2 km to go · about 13h 7m of study · On foot")
+        XCTAssertEqual(store.toGo(leg), "131.2 km to go · about 13h 7m of study")
     }
 
     func testPreviewingAnotherCityMidRouteKeepsTheCurrentJourney() async throws {
@@ -65,13 +65,13 @@ final class RoutePreviewTests: XCTestCase {
         let found = await store.previewRoute(to: niagara)
         let preview = try XCTUnwrap(found)
         XCTAssertEqual(preview.message(pace: 360),
-            "The real route is 131.2 km. You’ve already run 31.2 km of it, so that leaves about 10h of study at your pace.")
+            "The real route is 131.2 km. You’ve already travelled 31.2 km of it, so that leaves about 10h of study at your pace.")
         XCTAssertEqual(store.state.bankedKm, 31.2)
         await store.changeDestination(niagara, preview: preview)
         XCTAssertEqual(try XCTUnwrap(store.state.currentLeg).remainingKm, preview.kmToGo, accuracy: 0.001)
 
         let covered = RoutePreview(city: niagara, start: preview.start, route: preview.route, bankedKm: 200)
-        XCTAssertEqual(covered.message(pace: 360), "The real route is 131.2 km. You’ve already run far enough to get there.")
+        XCTAssertEqual(covered.message(pace: 360), "The real route is 131.2 km. You’ve already travelled far enough to get there.")
     }
 
     /// Whatever the preview promises about arriving is what confirming does, from rest and mid-route.
@@ -174,23 +174,23 @@ final class RoutePreviewTests: XCTestCase {
     func testDestinationScreensRender() async throws {
         let store = app()
         for look in SnapshotLook.allCases {
-            try await snapshot("destination-list", look) { DestinationPicker().environment(store).tint(Theme.orange) }
+            try await snapshot("destination-list", look) { DestinationPicker().environment(store).tint(Theme.accent) }
         }
         let found = await store.previewRoute(to: niagara)
         let preview = try XCTUnwrap(found)
         for look in [SnapshotLook.light, .largest] {
             try await snapshot("destination-confirm", look, wait: 1.5) {
-                DestinationPicker(preview: preview).environment(store).tint(Theme.orange)
+                DestinationPicker(preview: preview).environment(store).tint(Theme.accent)
             }
         }
         await store.changeDestination(niagara, preview: preview)
         for look in SnapshotLook.allCases {
             try await snapshot("setup-to-go", look, wait: 1) {
-                RunSetupView().environment(store).environment(AccountStore()).tint(Theme.orange)
+                StudyView().environment(store).environment(AccountStore()).tint(Theme.accent)
             }
         }
         try await snapshot("journey-to-go", wait: 1) {
-            JourneyView().environment(store).environment(AccountStore()).tint(Theme.orange)
+            JourneyView().environment(store).environment(AccountStore()).tint(Theme.accent)
         }
     }
 }

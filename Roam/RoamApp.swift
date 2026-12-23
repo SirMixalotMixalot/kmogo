@@ -19,19 +19,9 @@ struct RoamApp: App {
                 .environment(store)
                 .environment(account)
                 .environment(crew)
-                .tint(Theme.orange)
+                .tint(Theme.accent)
         }
     }
-}
-
-enum Theme {
-    static let orange = Color(red: 1.0, green: 0.42, blue: 0.17)
-    /// Deeper orange for filled buttons, so white text on it meets the 4.5:1 contrast guideline.
-    static let action = Color(uiColor: uiAction)
-    static let uiAction = UIColor(red: 0.80, green: 0.26, blue: 0.03, alpha: 1)
-    static let uiOrange = UIColor(red: 1.0, green: 0.42, blue: 0.17, alpha: 1)
-    static let night = Color(red: 0.05, green: 0.06, blue: 0.09)
-    static let dusk = Color(red: 0.13, green: 0.10, blue: 0.20)
 }
 
 /// Whether a signed-in person must finish account setup before using the app.
@@ -116,7 +106,7 @@ struct RootView: View {
         }
         // Lobby → running → summary all live in one full-screen flow so presentations never collide.
         .fullScreenCover(isPresented: showFlow) {
-            RunFlowView().environment(store).tint(Theme.orange)
+            RunFlowView().environment(store).tint(Theme.accent)
         }
         .sheet(item: profilePresentation) { link in
             NavigationStack {
@@ -172,7 +162,7 @@ struct RootView: View {
         .modifier(BlockingErrorAlert(active: !showFlow.wrappedValue))
         .onOpenURL { url in
             if let profile = ProfileLink(url: url) {
-                pendingProfile = profile
+                open(profile)
                 return
             }
             if AccountRecovery.isCallback(url) {
@@ -182,11 +172,15 @@ struct RootView: View {
             if url.host == "group", GroupInvite(url: url) == nil { Diagnostics.record(.openLink, .invalidLink) }
             guard let invite = GroupInvite(url: url), store.state.activeRun == nil,
                   store.state.profile != nil else { return }
-            store.finishedRunID = nil
-            store.lobbyInvite = invite
+            Task {
+                if !showFlow.wrappedValue { await OpenSheets.close() }
+                guard store.state.activeRun == nil else { return }
+                store.finishedRunID = nil
+                store.lobbyInvite = invite
+            }
         }
         .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
-            if let url = activity.webpageURL, let profile = ProfileLink(url: url) { pendingProfile = profile }
+            if let url = activity.webpageURL, let profile = ProfileLink(url: url) { open(profile) }
         }
         .alert("Couldn’t open reset link", isPresented: Binding(
             get: { account.recoveryLinkError != nil },
@@ -232,6 +226,14 @@ struct RootView: View {
         }
         .onChange(of: store.state.runs.count) { _, _ in
             Task { await account.refresh(store: store) }
+        }
+    }
+
+    /// During a session the profile waits, and nothing closes.
+    private func open(_ profile: ProfileLink) {
+        Task {
+            if !showFlow.wrappedValue { await OpenSheets.close() }
+            pendingProfile = profile
         }
     }
 
@@ -297,27 +299,29 @@ private struct BlockingErrorAlert: ViewModifier {
 }
 
 struct MainTabs: View {
-    @State private var tab = MainTabs.initialTab
+    enum Tab: Int { case study, journey, friends, you }
+
+    @Environment(AccountStore.self) private var account
+    @State var tab = MainTabs.initialTab
 
     /// DEBUG: `-tab N` opens a specific tab (handy for screenshots).
-    private static var initialTab: Int {
+    private static var initialTab: Tab {
         let args = ProcessInfo.processInfo.arguments
-        guard let i = args.firstIndex(of: "-tab"), i + 1 < args.count else { return 0 }
-        return Int(args[i + 1]) ?? 0
+        guard let i = args.firstIndex(of: "-tab"), i + 1 < args.count else { return .study }
+        return Int(args[i + 1]).flatMap(Tab.init) ?? .study
     }
 
     var body: some View {
         TabView(selection: $tab) {
-            RunSetupView()
-                .tabItem { Label("Run", systemImage: "figure.run") }.tag(0)
+            StudyView()
+                .tabItem { Label("Study", systemImage: "figure.run") }.tag(Tab.study)
             JourneyView()
-                .tabItem { Label("Journey", systemImage: "map.fill") }.tag(1)
-            ShopView()
-                .tabItem { Label("Shop", systemImage: "ticket.fill") }.tag(2)
-            PassportView()
-                .tabItem { Label("Passport", systemImage: "person.crop.square.filled.and.at.rectangle") }.tag(3)
-            FriendsView(onOpenJourney: { tab = 1 })
-                .tabItem { Label("Friends", systemImage: "person.2.fill") }.tag(4)
+                .tabItem { Label("Journey", systemImage: "map.fill") }.tag(Tab.journey)
+            FriendsView(onOpenJourney: { tab = .journey })
+                .tabItem { Label("Friends", systemImage: "person.2.fill") }.tag(Tab.friends)
+                .badge(account.friends.filter { $0.status == .incoming }.count)
+            YouView()
+                .tabItem { Label("You", systemImage: "person.crop.circle.fill") }.tag(Tab.you)
         }
     }
 }
@@ -328,11 +332,10 @@ struct CoinBadge: View {
     let coins: Int
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: "circle.hexagongrid.fill").foregroundStyle(.yellow)
-            Text("\(coins)").font(.subheadline.bold().monospacedDigit()).lineLimit(1).fixedSize()
+            Image(systemName: "circle.hexagongrid.fill").foregroundStyle(Theme.coin)
+            Text("\(coins)").font(.subheadline.bold().monospacedDigit()).foregroundStyle(Color.primary).lineLimit(1).fixedSize()
         }
-        .padding(.horizontal, 10).padding(.vertical, 5)
-        .background(.thinMaterial, in: Capsule())
+        .padding(.horizontal, 4)
         .accessibilityElement()
         .accessibilityLabel("\(coins) \(coins == 1 ? "coin" : "coins")")
     }
@@ -385,7 +388,7 @@ struct StatTile: View {
     }
 
     private var title: some View {
-        Text(label.uppercased()).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+        Text(label).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
     }
 
     private var number: some View {

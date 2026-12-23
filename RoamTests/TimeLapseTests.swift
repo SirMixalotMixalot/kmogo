@@ -799,7 +799,7 @@ final class TimeLapseTests: XCTestCase {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(origin: .zero, size: size)
-        window.rootViewController = UIHostingController(rootView: view.environment(store).environment(GroupRunStore()).tint(Theme.orange))
+        window.rootViewController = UIHostingController(rootView: view.environment(store).environment(GroupRunStore()).tint(Theme.accent))
         window.makeKeyAndVisible()
         return window
     }

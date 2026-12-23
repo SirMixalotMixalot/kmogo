@@ -1,5 +1,7 @@
 # Next Roam build and App Store update
 
+> A record of an earlier release (version 1.0.1 era). Screen names and wording have changed since; see [what's new](whats-new.md). Current release steps are in the [README](../README.md#releases).
+
 ## Review and merge
 
 These PRs form a stack; none has been merged automatically:

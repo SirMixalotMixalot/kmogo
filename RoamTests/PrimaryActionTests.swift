@@ -38,7 +38,7 @@ final class PrimaryActionTests: XCTestCase {
         window.rootViewController = UIHostingController(rootView: List {
             Button {} label: { Label("Add friend", systemImage: "person.badge.plus") }
                 .buttonStyle(.primaryAction)
-        }.tint(Theme.orange))
+        }.tint(Theme.accent))
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
         RunLoop.main.run(until: Date() + 0.5)

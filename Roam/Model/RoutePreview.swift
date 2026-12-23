@@ -13,17 +13,17 @@ struct RoutePreview {
 
     func message(pace: Int) -> String {
         let distance = "The real route is \(Fmt.km(route.km, digits: 1)) km."
-        if Leg.arrives(movedKm: creditKm, remainingKm: kmToGo) { return "\(distance) You’ve already run far enough to get there." }
+        if Leg.arrives(movedKm: creditKm, remainingKm: kmToGo) { return "\(distance) You’ve already travelled far enough to get there." }
         let time = "about \(Fmt.duration(kmToGo * Double(pace))) of study at your pace"
         if creditKm < 0.05 { return "The real route is \(Fmt.km(route.km, digits: 1)) km, \(time)." }
-        return "\(distance) You’ve already run \(Fmt.km(creditKm, digits: 1)) km of it, so that leaves \(time)."
+        return "\(distance) You’ve already travelled \(Fmt.km(creditKm, digits: 1)) km of it, so that leaves \(time)."
     }
 }
 
 extension AppStore {
     /// "131.2 km to go · about 13h 7m of study · On foot"
     func toGo(_ leg: Leg) -> String {
-        "\(Fmt.km(leg.remainingKm, digits: 1)) km to go · about \(Fmt.duration(durationFor(km: leg.remainingKm))) of study · \(leg.mode.label)"
+        "\(Fmt.km(leg.remainingKm, digits: 1)) km to go · about \(Fmt.duration(durationFor(km: leg.remainingKm))) of study"
     }
 }
 

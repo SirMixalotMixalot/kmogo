@@ -5,7 +5,6 @@ struct OnboardingView: View {
     @Environment(AccountStore.self) private var account
     @State private var name = ""
     @State private var home: City?
-    @State private var pace = 360
 
     var body: some View {
         NavigationStack {
@@ -14,7 +13,7 @@ struct OnboardingView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         RunnerDot(size: 56)
                         Text("Roam").font(.system(size: 44, weight: .heavy, design: .rounded))
-                        Text("Study to run across the world. Every focus session is a run on a real map — a 30 minute session is a 5K. Keep studying and watch yourself travel from city to city.")
+                        Text("Study, and your runner travels the world. Every minute of focus moves you along a real map, from city to city.")
                             .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 8)
@@ -32,23 +31,16 @@ struct OnboardingView: View {
                         }
                     }
                 } header: {
-                    Text("Starting city")
+                    Text("Starting city").sectionTitle()
                 } footer: {
-                    Text("Your journey begins here. You can change it in Settings until your first run or ride.")
-                }
-
-                Section {
-                    PacePicker(pace: $pace)
-                } header: {
-                    Text("Your pace")
-                } footer: {
-                    Text("At \(Fmt.pace(pace)) /km, a 5K is a \(Fmt.duration(5 * Double(pace))) study session.")
+                    Text("Your journey begins here. You can change it in Settings until your first session or ride.")
                 }
 
                 Section {
                     Button {
                         guard let home else { return }
-                        store.completeOnboarding(name: "Runner", home: home, pace: pace)
+                        store.completeOnboarding(name: "Runner", home: home, pace: 360)
+                        Task { await store.chooseFirstDestination() }
                         Task { await Notifier.requestAuthorization() }
                     } label: {
                         Text("Start roaming")
@@ -60,6 +52,7 @@ struct OnboardingView: View {
                     if home == nil { Text("Choose a starting city to begin.") }
                 }
             }
+            .roamPage()
         }
     }
 }
@@ -99,7 +92,7 @@ struct StartCityPicker: View {
                                 }
                                 Spacer()
                                 if city.id == selected?.id {
-                                    Image(systemName: "checkmark").foregroundStyle(Theme.orange).accessibilityHidden(true)
+                                    Image(systemName: "checkmark").foregroundStyle(Theme.accent).accessibilityHidden(true)
                                 }
                             }
                         }
@@ -111,20 +104,27 @@ struct StartCityPicker: View {
         }
         .overlay { if groups.isEmpty { ContentUnavailableView.search(text: query) } }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search cities")
+        .roamPage()
         .navigationTitle("Starting city")
         .navigationBarTitleDisplayMode(.inline)
     }
 }
 
+/// How far 30 minutes of study goes. Saved as a pace, so plus means a smaller number.
 struct PacePicker: View {
     @Binding var pace: Int
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private static let range = 240...540
+
+    static func speed(_ pace: Int) -> Int { range.lowerBound + range.upperBound - pace }
 
     var body: some View {
-        Stepper(value: $pace, in: 240...540, step: 15) {
-            HStack {
-                Text("Pace")
-                Spacer()
-                Text("\(Fmt.pace(pace)) /km").monospacedDigit().foregroundStyle(.secondary)
+        SafeStepper(value: Binding(get: { Self.speed(pace) }, set: { pace = Self.speed($0) }), bounds: Self.range, step: 15) {
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+            layout {
+                Text("30 minutes")
+                if !typeSize.isAccessibilitySize { Spacer() }
+                Text("\(Fmt.km(1800 / Double(pace), digits: 1)) km").monospacedDigit().foregroundStyle(.secondary)
             }
         }
     }
@@ -171,6 +171,7 @@ struct DestinationPicker: View {
                 }
             }
             .searchable(text: $query, prompt: "Search cities")
+            .roamPage()
             .navigationTitle("Where to?")
             .navigationBarTitleDisplayMode(.inline)
             .alert("Route unavailable", isPresented: Binding(
@@ -213,7 +214,7 @@ struct DestinationPicker: View {
                         Text("Plotting your route…").font(.headline)
                     }
                     .padding(24)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+                    .background(.regularMaterial, in: .surface)
                 }
             }
         }
@@ -250,7 +251,7 @@ struct DestinationRow: View {
                 HStack {
                     Text(city.name).font(.headline).foregroundStyle(.primary)
                     if visited {
-                        Image(systemName: "checkmark.seal.fill").foregroundStyle(.green).font(.caption)
+                        Image(systemName: "checkmark.seal.fill").foregroundStyle(Theme.success).font(.caption)
                             .accessibilityLabel("Already in your passport")
                     }
                 }

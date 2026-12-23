@@ -150,24 +150,24 @@ final class ArrivalTests: XCTestCase {
         run(store, km: 100)
         func summary() throws -> some View {
             RunSummaryView(record: try XCTUnwrap(store.state.runs.first), arrivedCity: store.arrivedCity, isNew: true) {}
-                .environment(store).environment(GroupRunStore()).tint(Theme.orange)
+                .environment(store).environment(GroupRunStore()).tint(Theme.accent)
         }
         try await snapshot("arrival-new", wait: 1) { try! summary() }
         let halfway = app()
         await halfway.setDestination(toronto)
         run(halfway, km: 90)
         try await snapshot("arrival-edge") {
-            ArrivalCard(city: toronto).padding().environment(halfway).tint(Theme.orange)
+            ArrivalCard(city: toronto).padding().environment(halfway).tint(Theme.accent)
         }
         now += 60
         await store.setDestination(Cities.waterloo)
         run(store, km: 100)
         for look in SnapshotLook.allCases { try await snapshot("arrival-return", look, wait: 1) { try! summary() } }
         try await snapshot("arrival-card", .largest) {
-            ArrivalCard(city: Cities.city(id: "sf")!).padding().environment(store).tint(Theme.orange)
+            ArrivalCard(city: Cities.city(id: "sf")!).padding().environment(store).tint(Theme.accent)
         }
         try await snapshot("arrival-shop-alert", wait: 1.5) {
-            ShopView().arrivalAlert(.constant(Cities.waterloo)).environment(store).tint(Theme.orange)
+            ShopView().arrivalAlert(.constant(Cities.waterloo)).environment(store).tint(Theme.accent)
         }
         await store.setDestination(Cities.city(id: "ottawa")!)
         try await snapshot("arrival-next-chosen", wait: 1) { try! summary() }

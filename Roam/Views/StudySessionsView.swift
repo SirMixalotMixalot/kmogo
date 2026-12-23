@@ -15,14 +15,14 @@ struct StudySessionsView: View {
         List {
             if store.state.runs.isEmpty {
                 ContentUnavailableView("Your story starts with a session", systemImage: "clock.arrow.circlepath",
-                    description: Text("Finished and ended-early study runs will appear here. Open any session to export its recap as a PNG."))
+                    description: Text("Finished and ended-early sessions will appear here. Open any session to export its recap as a PNG."))
             } else {
-                Section("Study time") { StudyTotalsView(runs: store.state.runs, now: store.clock()) }
+                Section { StudyTotalsView(runs: store.state.runs, now: store.clock()) } header: { Text("Study time").sectionTitle() }
                 Section {
                     let tiles = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout())
                     tiles {
                         StatTile(label: "Sessions", value: "\(store.state.runs.count)")
-                        StatTile(label: "Logged study time", value: Fmt.duration(store.totalStudyTime))
+                        StatTile(label: "Studied", value: Fmt.duration(store.totalStudyTime))
                     }
                     Picker("Sessions", selection: $filter) {
                         ForEach(SessionHistoryFilter.allCases) { Text($0.rawValue).tag($0) }
@@ -41,6 +41,7 @@ struct StudySessionsView: View {
                 }
             }
         }
+        .roamPage()
         .navigationTitle("Study sessions")
         .searchable(text: $search, prompt: "Search goals, routes or dates")
         .sheet(item: $selected) { run in
@@ -69,13 +70,13 @@ struct StudySessionRow: View {
             RouteShape(points: run.path)
                 .stroke(Theme.orange, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
                 .frame(width: 40, height: 40).padding(6)
-                .background(.background.secondary, in: RoundedRectangle(cornerRadius: 10))
+                .background(.background.secondary, in: .inset)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text("\(Fmt.duration(run.duration)) logged").font(.headline)
+                Text("\(Fmt.duration(run.duration)) studied").font(.headline)
                 goal(lines: 2)
                 Text(run.routeLabel).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                status.font(.caption2).foregroundStyle(.secondary)
+                status.font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 4) {
@@ -100,19 +101,19 @@ struct StudySessionRow: View {
 
     /// One text, so it wraps between words instead of squeezing each part.
     private var status: Text {
-        let group = run.isGroup ? Text("\(Image(systemName: "person.3.fill")) ").accessibilityLabel("Group run") : Text(verbatim: "")
-        return Text("\(run.completed ? "Completed" : "Ended early") \(group)· \(Fmt.km(run.distanceKm)) virtual km")
+        let group = run.isGroup ? Text("\(Image(systemName: "person.3.fill")) ").accessibilityLabel("Group session") : Text(verbatim: "")
+        return Text("\(run.completed ? "Completed" : "Ended early") \(group)· \(Fmt.km(run.distanceKm)) km")
     }
 
     private var stacked: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("\(Fmt.duration(run.duration)) logged").font(.headline)
+            Text("\(Fmt.duration(run.duration)) studied").font(.headline)
             goal(lines: 4)
             Group {
                 Text(run.routeLabel)
                 Text(run.completed ? "Completed" : "Ended early")
-                if run.isGroup { Text("Group run") }
-                Text("\(Fmt.km(run.distanceKm)) virtual km")
+                if run.isGroup { Text("Group session") }
+                Text("\(Fmt.km(run.distanceKm)) km")
                 Text(run.startDate.formatted(date: .abbreviated, time: .omitted))
                 Text(run.startDate.formatted(date: .omitted, time: .shortened))
             }.font(.caption).foregroundStyle(.secondary)
