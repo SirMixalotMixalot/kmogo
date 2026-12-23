@@ -82,6 +82,27 @@ final class SummaryBackgroundTests: XCTestCase {
         }
     }
 
+    /// The map images are larger than what shows of them, and a clipped image still catches touches.
+    func testTheMapNeverBlocksTouches() async throws {
+        let exporter = RecapExportStore(map: { _ in self.sampleMap() })
+        let run = record()
+        await exporter.loadMap(run.path)
+        let store = AppStore(fileURL: nil, notificationsEnabled: false)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView:
+            RunSummaryView(record: run, isNew: false, exporter: exporter) {}
+                .environment(store).environment(GroupRunStore()))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .milliseconds(400))
+        for height in [0.3, 0.5, 0.7, 0.85] {
+            var view = window.hitTest(CGPoint(x: window.bounds.midX, y: window.bounds.height * height), with: nil)
+            while let current = view, !(current is UIScrollView) { view = current.superview }
+            XCTAssertNotNil(view, "The summary can't be scrolled from \(height) of the way down")
+        }
+    }
+
     func testSummaryWithoutAMapKeepsThePlainBackground() throws {
         let image = try screenshot(named: "summary-no-map", map: nil, scheme: .light, type: .large)
         let margin = try XCTUnwrap(image.cropping(to: CGRect(x: 2, y: 200, width: 8, height: 40)))

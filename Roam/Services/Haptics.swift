@@ -30,7 +30,7 @@ struct HapticMoment: Equatable {
     var account: UUID?
     var runID: UUID?
     var isPaused = false
-    var isOnScheduledBreak = false
+    var breakJustStarted = false
     var legID: UUID?
     var rides = 0
     var finishedRunID: UUID?
@@ -45,8 +45,9 @@ struct HapticMoment: Equatable {
         }
         if let run = new.runID {
             if run != old.runID { return .started }
-            // A scheduled break starts by itself, so it needs a cue that's hard to miss.
-            if new.isPaused != old.isPaused { return !new.isPaused ? .resumed : new.isOnScheduledBreak ? .breakStarted : .paused }
+            // A scheduled break starts by itself, so it needs a cue that's hard to miss. Opening Roam
+            // long afterwards doesn't, because the notification already said so.
+            if new.isPaused != old.isPaused { return !new.isPaused ? .resumed : new.breakJustStarted ? .breakStarted : .paused }
             return nil
         }
         if new.rides > old.rides { return .rideTaken }
@@ -58,7 +59,9 @@ struct HapticMoment: Equatable {
 extension AppStore {
     var hapticMoment: HapticMoment {
         HapticMoment(account: accountID, runID: state.activeRun?.id, isPaused: state.activeRun?.isPaused == true,
-                     isOnScheduledBreak: state.activeRun?.isOnScheduledBreak == true,
+                     breakJustStarted: state.activeRun.map {
+                         $0.isOnScheduledBreak && clock().timeIntervalSince($0.pausedAt ?? .distantPast) < 5
+                     } == true,
                      legID: state.currentLeg?.id, rides: state.transits.count, finishedRunID: finishedRunID,
                      finishedCompleted: finishedRunID.flatMap(run(id:))?.completed == true)
     }
