@@ -58,4 +58,13 @@ final class LargeTextTests: XCTestCase {
         XCTAssertEqual(Fmt.spoken(5_700), "1 hour, 35 minutes")
         XCTAssertEqual(Fmt.spoken(600), "10 minutes")
     }
+
+    func testSpokenDurationsMatchTheVisibleOnes() {
+        for (seconds, visible, spoken) in [(0, "0s", "0 seconds"), (49, "49s", "49 seconds"), (59.6, "1 min", "1 minute"),
+                                           (1_790, "29 min", "29 minutes"), (3_599, "59 min", "59 minutes"),
+                                           (3_600, "1h", "1 hour"), (5_390, "1h 29m", "1 hour, 29 minutes")] {
+            XCTAssertEqual(Fmt.duration(seconds), visible)
+            XCTAssertEqual(Fmt.spoken(seconds), spoken)
+        }
+    }
 }

@@ -17,10 +17,11 @@ Normal mode continues counting down when the phone locks. Strict Mode retains
 the existing one-minute-away rule, except when the phone locks. For up to 25
 seconds after Roam leaves the screen, a background task checks whether iOS has made
 protected data unavailable, which happens about ten seconds after a phone with a
-passcode locks. If so, the run continues and nothing counts as leaving. Without a
-passcode, or if iOS ends the background time early, Roam can't tell and the minute
-applies. Someone who leaves Roam, locks the phone within those seconds, then unlocks
-it into another app isn't noticed. While away,
+passcode locks. If so, the run continues and nothing counts as leaving. This is not
+exact in either direction. Without a passcode, with one that isn't required
+immediately, or if iOS ends the background time early, a lock can still count as
+leaving and the minute applies. Once a lock is seen, unlocking the phone straight
+into another app isn't noticed. While away,
 its Live Activity displays the return deadline rather than claiming continued
 verified focus. Returning in time restores the normal countdown. At the scheduled
 finish, the system's stale-content transition switches the card to a large green
@@ -62,7 +63,8 @@ installed apps by their names. Existing scheduled unblocking remains unchanged.
 Phone locking can't be proven in the simulator. On an iPhone with a passcode, start a
 strict run, lock it for two minutes and check that the run continues, the Lock Screen
 card drops its return deadline, no warning arrives and the finish alert still does.
-Then switch apps for two minutes and check that the run ends. Repeat without a passcode.
+Then switch apps for two minutes and check that the run ends. Repeat without a passcode,
+and with Require Passcode set to a delay if the phone allows it.
 
 
 The unit suite checks normal/background and Strict Mode timer deadlines, near-end

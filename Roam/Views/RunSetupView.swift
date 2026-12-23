@@ -6,7 +6,6 @@ struct RunSetupView: View {
     @Environment(AppStore.self) private var store
     @Environment(AccountStore.self) private var account
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage(PomodoroPreferences.enabledKey) private var pomodoroOn = false
     @AppStorage(PomodoroPreferences.workKey) private var pomodoroWork = 25
     @AppStorage(PomodoroPreferences.breakKey) private var pomodoroBreak = 5
@@ -135,15 +134,16 @@ struct RunSetupView: View {
     private var destinationCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let leg, leg.mode != .greatCircle {
-                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
-                                                          : AnyLayout(HStackLayout(alignment: .top))
-                layout {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("HEADING TO").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                        Text("\(leg.to.emoji) \(leg.to.name)").font(.title2.bold())
-                    }
-                    if !typeSize.isAccessibilitySize { Spacer() }
-                    Button("Change city") { showDestinations = true }.buttonStyle(.bordered)
+                let title = VStack(alignment: .leading, spacing: 4) {
+                    Text("HEADING TO").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    Text("\(leg.to.emoji) \(leg.to.name)").font(.title2.bold())
+                }
+                let change = Button { showDestinations = true } label: {
+                    Text("Change city").lineLimit(1).minimumScaleFactor(0.6)
+                }.buttonStyle(.bordered)
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top) { title; Spacer(); change }
+                    VStack(alignment: .leading, spacing: 12) { title; change }
                 }
                 LegProgressBar(fraction: leg.fraction)
                 Text(store.toGo(leg))
@@ -201,11 +201,13 @@ struct RunSetupView: View {
 
     private func start() {
         let blocker = AppBlocker.shared
-        if BlockingPreferences.offersSetup(enabled: blocker.enabled, isSetUp: blocker.isSetUp, alreadyOffered: blockingOffered) {
+        switch BlockingPreferences.startTap(enabled: blocker.enabled, isSetUp: blocker.isSetUp,
+                                            alreadyOffered: blockingOffered, offering: offerBlocking) {
+        case .offerSetup:
             blockingOffered = true
             offerBlocking = true
-        } else {
-            startNow()
+        case .start: startNow()
+        case .ignore: break
         }
     }
 

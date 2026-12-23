@@ -3,6 +3,7 @@ import SwiftUI
 
 /// Study time per day, week or month. Tap or drag across the bars to read one.
 struct StudyTotalsView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let runs: [RunRecord]
     var now: Date
     @State private var period: StudyPeriod = .day
@@ -40,7 +41,10 @@ struct StudyTotalsView: View {
     }
 
     private func chart(_ totals: [StudyTotal], shown: StudyTotal?) -> some View {
-        Chart(totals) { total in
+        // Dates and larger text only leave room under every other bar, counting back from now.
+        let step = period == .week || typeSize > .large ? 2 : 1
+        let labels = totals.indices.filter { (totals.count - 1 - $0) % step == 0 }.map { label(totals[$0]) }
+        return Chart(totals) { total in
             BarMark(x: .value("Period", label(total)), y: .value("Hours", total.seconds / 3600), width: .ratio(0.6))
                 .foregroundStyle(total.start == shown?.start ? Theme.orange : Theme.orange.opacity(0.45))
                 .clipShape(UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4))
@@ -49,7 +53,9 @@ struct StudyTotalsView: View {
         }
         .chartXSelection(value: $picked)
         .chartXAxis {
-            AxisMarks { _ in AxisValueLabel().font(.caption) }
+            AxisMarks { value in
+                if let text = value.as(String.self), labels.contains(text) { AxisValueLabel().font(.caption) }
+            }
         }
         .chartYAxis {
             AxisMarks(values: .automatic(desiredCount: 3)) { value in
@@ -62,6 +68,8 @@ struct StudyTotalsView: View {
         // An empty week still shows a sensible scale.
         .chartYScale(domain: 0...max(1, (totals.map(\.seconds).max() ?? 0) / 3600 * 1.05))
         .frame(height: 160)
+        // The chosen bar is written out above in full-size text.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .accessibilityLabel("Study time, \(period.span)")
     }
 

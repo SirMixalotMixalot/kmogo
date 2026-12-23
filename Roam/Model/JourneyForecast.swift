@@ -2,9 +2,9 @@ import Foundation
 
 /// A friendly guess at what's left of the trip, in the kind of sessions this person usually does.
 enum JourneyForecast {
-    /// The middle length of the last five sessions, to the nearest five minutes. Very short tries don't count.
+    /// The middle length of the last five sessions, to the nearest five minutes. Very short tries and cheat runs don't count.
     static func usualSession(_ runs: [RunRecord]) -> TimeInterval? {
-        let recent = runs.sorted { $0.startDate > $1.startDate }.map(\.duration).filter { $0 >= 5 * 60 }.prefix(5).sorted()
+        let recent = runs.filter { $0.cheated != true }.sorted { $0.startDate > $1.startDate }.map(\.duration).filter { $0 >= 5 * 60 }.prefix(5).sorted()
         guard !recent.isEmpty else { return nil }
         return max(5, (recent[recent.count / 2] / 300).rounded() * 5) * 60
     }

@@ -80,6 +80,8 @@ xcrun simctl openurl booted "roam://group?id=abc123&host=Sam&start=$(($(date +%s
 
 Run setup and Settings include **Block distracting apps**. You grant Screen Time access and pick apps, categories or websites in Apple's picker. Blocking lifts during breaks and when a run ends. The RoamMonitor extension lifts it at the scheduled time even if Roam is suspended.
 
+iOS forgets the access status between launches, so Roam asks for it again when it opens, but only if blocking is on and apps are chosen.
+
 The simulator shows a labelled demo prompt and sample apps, and restricts nothing. Real blocking needs a signed iPhone and Family Controls on `com.roamstudy.Roam` and `com.roamstudy.Roam.Monitor`. See [iPhone signing](docs/iphone-development-signing.md). Distribution also needs [Apple's approval](https://developer.apple.com/documentation/FamilyControls/requesting-the-family-controls-entitlement).
 
 ## Launch videos (Remotion)

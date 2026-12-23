@@ -221,7 +221,7 @@ struct SettingsView: View {
                         get: { store.state.profile?.strictMode ?? false },
                         set: { v in store.updateProfile { $0.strictMode = v } }))
                 } footer: {
-                    Text("If you leave Roam for more than a minute during a run, your runner stops and the run ends. Locking your phone is fine if it has a passcode. Without one, Roam can’t tell a locked phone from an app switch.")
+                    Text("Strict mode ends a run when Roam sees you’ve left for more than a minute. Locking your phone is usually fine if it asks for a passcode right away, but Roam can’t always tell locking from leaving.")
                 }
                 Section("App blocking") { AppBlockingView() }
                 Section {
