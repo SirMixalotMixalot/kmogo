@@ -232,7 +232,8 @@ struct SettingsView: View {
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-            .confirmationDialog("Reset everything?", isPresented: $confirmReset, titleVisibility: .visible) {
+            .alert("Reset everything?", isPresented: $confirmReset) {
+                Button("Cancel", role: .cancel) {}
                 Button("Reset", role: .destructive) {
                     store.resetProgress()
                     dismiss()

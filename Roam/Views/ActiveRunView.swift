@@ -74,7 +74,7 @@ struct ActiveRunView: View {
             UIApplication.shared.isIdleTimerDisabled = false
             lookAroundTask?.cancel()
         }
-        .confirmationDialog(run.group == nil ? "End your run early?" : "Leave this group run?", isPresented: $confirmEnd, titleVisibility: .visible) {
+        .alert(run.group == nil ? "End your run early?" : "Leave this group run?", isPresented: $confirmEnd) {
             Button(run.group == nil ? "End run" : "Leave group", role: .destructive) { store.finishRun(completed: false) }
             Button(run.group == nil ? (run.isPaused ? "Keep paused" : "Keep running") : "Stay in group", role: .cancel) {}
         } message: {

@@ -108,8 +108,8 @@ struct FriendsView: View {
             .refreshable { await refresh() }
             .task { await refresh() }
             .sheet(isPresented: $showUsernameEditor) { UsernameEditorView() }
-            .confirmationDialog("Remove this friend or request?", isPresented: $confirmRemoval,
-                                titleVisibility: .visible) {
+            .alert("Remove this friend or request?", isPresented: $confirmRemoval) {
+                Button("Cancel", role: .cancel) {}
                 if let friend = selectedFriend {
                     Button("Remove \(friend.publicName)", role: .destructive) {
                         Task { await account.remove(friend, store: store) }
