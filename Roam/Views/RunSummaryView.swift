@@ -217,6 +217,9 @@ struct RunSummaryView: View {
             row("Coins earned", "+\(record.coins)", "circle.hexagongrid.fill")
             row("Route", record.routeLabel, "map")
             if let place = record.endPlace { row("Finished near", place, "mappin") }
+            if let pomodoro = record.pomodoro {
+                row("Pomodoro \(pomodoro.label)", "\(record.breaksTaken ?? 0) \(record.breaksTaken == 1 ? "break" : "breaks")", "timer")
+            }
             row("Left the app", record.distractions == 0 ? "Never 💪" : "\(record.distractions)×", "eye.slash")
             if record.isGroup { row("Group run", "Shared timer · your journey", "person.3") }
         }

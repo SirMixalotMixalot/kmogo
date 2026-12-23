@@ -381,6 +381,7 @@ struct ActiveRunView: View {
                     if run.isPaused { store.resumeRun() } else { store.pauseRun() }
                 } label: {
                     Label(run.isPaused ? "Resume" : "Pause", systemImage: run.isPaused ? "play.fill" : "pause.fill")
+                        .lineLimit(1).minimumScaleFactor(0.7)
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
