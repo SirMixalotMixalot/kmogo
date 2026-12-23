@@ -88,7 +88,3 @@ For people who use the app. This covers a large batch of work: what changed, and
 ## Needs switching on
 
 The **Everyone** board needs database migration `202612230002` applied. Until then the app shows the friends board only. See [weekly board](weekly-board.md).
-
-## Known rough edge
-
-If sharing is off, the weekly board tells you to turn it on in Friends. The switch is actually on **You**.

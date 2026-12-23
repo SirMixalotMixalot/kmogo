@@ -199,7 +199,7 @@ struct WeeklyBoardView: View {
     @ViewBuilder private var sharingNote: some View {
         if account.profile?.shareProgress == false {
             Section {
-                Label("Friends can’t see you on the board while “Share progress with accepted friends” is off. You can turn it on in Friends.",
+                Label("Friends can’t see you on the board while “Share progress with friends” is off. You can turn it on under You.",
                       systemImage: "eye.slash")
                     .font(.subheadline)
             }
