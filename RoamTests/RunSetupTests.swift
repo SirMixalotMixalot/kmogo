@@ -54,6 +54,7 @@ final class RunSetupTests: XCTestCase {
         defaults.set(600.0, forKey: RunLengthPreferences.minutesKey)
         for look in SnapshotLook.allCases {
             try await snapshot("setup-short-route", look, size: CGSize(width: 393, height: 1500), wait: 1) { setup(store) }
+            try await snapshot("setup-narrow", look, size: CGSize(width: 320, height: 1500), wait: 1) { setup(store) }
         }
     }
 
