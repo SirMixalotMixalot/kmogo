@@ -477,7 +477,7 @@ struct GroupRunCreateView: View {
                         ForEach(RunPreset.allCases) { Text($0.title).tag($0) }
                     }
                     if preset == .custom {
-                        Stepper("\(Fmt.duration(minutes * 60))", value: $minutes, in: 10...600, step: 10)
+                        SafeStepper(value: $minutes, bounds: 10...600, step: 10) { Text(Fmt.duration(minutes * 60)) }
                     }
                     LabeledContent("Study time", value: Fmt.duration(store.durationFor(km: km)))
                 }

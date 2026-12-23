@@ -22,8 +22,8 @@ struct PomodoroOptions: View {
                 Label("Pomodoro breaks", systemImage: "timer").font(.system(.headline, design: .rounded))
             }
             if enabled {
-                Stepper("Study \(work) min", value: $work, in: Pomodoro.workRange, step: Pomodoro.step)
-                Stepper("Break \(rest) min", value: $rest, in: Pomodoro.breakRange, step: Pomodoro.step)
+                SafeStepper(value: $work, bounds: Pomodoro.workRange, step: Pomodoro.step) { Text("Study \(work) min") }
+                SafeStepper(value: $rest, bounds: Pomodoro.breakRange, step: Pomodoro.step) { Text("Break \(rest) min") }
                 Text(summary).font(.caption).foregroundStyle(.secondary)
                 Text("For solo runs. Group runs share one timer.").font(.caption).foregroundStyle(.secondary)
             }

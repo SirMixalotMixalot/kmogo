@@ -116,7 +116,7 @@ struct PacePicker: View {
     @Binding var pace: Int
 
     var body: some View {
-        Stepper(value: $pace, in: 240...540, step: 15) {
+        SafeStepper(value: $pace, bounds: 240...540, step: 15) {
             HStack {
                 Text("Pace")
                 Spacer()
