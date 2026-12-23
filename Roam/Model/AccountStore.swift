@@ -18,6 +18,8 @@ final class AccountStore {
     var errorMessage: String?
     var notice: String?
     var authenticationAlert: AccountAlert?
+    /// The last sign-in was refused because the email isn't confirmed yet.
+    private(set) var needsEmailConfirmation = false
 
     @ObservationIgnored private let client: SupabaseClient
     @ObservationIgnored private var observing = false
@@ -112,6 +114,18 @@ final class AccountStore {
                 importGuestProgress = false
                 notice = "Check your email to confirm your account, then return here to sign in."
             }
+        }
+    }
+
+    /// A lost or expired confirmation email must not strand the username it reserved.
+    @discardableResult
+    func resendConfirmation(email: String) async -> Bool {
+        await perform {
+            let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !address.isEmpty else { throw AccountError.emailRequired }
+            try await client.auth.resend(email: address, type: .signup)
+            needsEmailConfirmation = true
+            notice = "If this account still needs confirming, we sent a new email. Check your spam folder too."
         }
     }
 
@@ -272,6 +286,9 @@ final class AccountStore {
             } catch let error as PostgrestError where error.code == "23505" {
                 throw AccountError.usernameTaken
             }
+            // The save succeeded; don't depend on a refresh that may be busy or offline.
+            if profile?.userID == session?.user.id { profile?.username = username }
+            store.publicUsername = username
             await refresh(store: store)
         }
     }
@@ -365,6 +382,7 @@ final class AccountStore {
         errorMessage = nil
         notice = nil
         if failureTitle != nil { authenticationAlert = nil }
+        needsEmailConfirmation = false
         defer { isBusy = false }
         do {
             try await action()
@@ -372,6 +390,7 @@ final class AccountStore {
         } catch {
             importGuestProgress = false
             let message = AccountMessages.message(for: error)
+            needsEmailConfirmation = (error as? AuthError)?.errorCode == .emailNotConfirmed
             errorMessage = message
             if let failureTitle { authenticationAlert = AccountAlert(title: failureTitle, message: message) }
             return false

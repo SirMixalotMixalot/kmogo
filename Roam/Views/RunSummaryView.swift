@@ -63,7 +63,10 @@ struct RunSummaryView: View {
                 copied = false
                 await exporter.load(RecapRenderRequest(record: currentRecord, style: style))
             }
-            .task(id: record.id) { await crew.refreshHistory(for: currentRecord, store: store) }
+            .task(id: record.id) {
+                if isNew { await crew.followResults(for: record.id, store: store) }
+                else { await crew.refreshHistory(for: currentRecord, store: store) }
+            }
             .onDisappear { exporter.cancel() }
             .fileExporter(isPresented: $saving, document: saveDocument,
                           contentType: .png, defaultFilename: saveFilename) { result in
@@ -80,7 +83,7 @@ struct RunSummaryView: View {
     private var header: some View {
         VStack(spacing: 6) {
             Text(record.completed ? "🏁" : "🛑").font(.system(size: 52))
-            Text(record.completed ? "Run complete!" : (record.isGroup ? "You left the group" : "Run ended early"))
+            Text(record.completed ? "Run complete!" : (record.isGroup ? "Your group run ended early" : "Run ended early"))
                 .font(.largeTitle.bold())
             Text("\(Fmt.km(record.distanceKm)) virtual km · \(Fmt.duration(record.duration)) logged study time")
                 .font(.headline).foregroundStyle(.secondary)

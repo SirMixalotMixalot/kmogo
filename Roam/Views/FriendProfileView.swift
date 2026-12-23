@@ -21,6 +21,7 @@ struct UsernameEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var username = ""
     @State private var failure: String?
+    @State private var confirmDelete = false
 
     private var normalized: String { RoamUsername.normalized(username) }
     private var canSave: Bool {
@@ -54,6 +55,8 @@ struct UsernameEditorView: View {
                     if isRequired {
                         Button("Sign out") { Task { await account.signOut(store: store) } }
                             .disabled(account.isBusy)
+                        Button("Delete account", role: .destructive) { confirmDelete = true }
+                            .disabled(account.isBusy)
                     }
                 } footer: {
                     Text("Your public identity is your username. Your private nickname and study goals are never shown to friends.")
@@ -67,6 +70,14 @@ struct UsernameEditorView: View {
                 }
             }
             .interactiveDismissDisabled(isRequired || account.isBusy)
+            .alert("Delete your account?", isPresented: $confirmDelete) {
+                Button("Delete account", role: .destructive) {
+                    Task { if !(await account.deleteAccount(store: store)) { failure = account.errorMessage } }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This permanently deletes your Roam account, friends and shared progress. It can’t be undone.")
+            }
             .onAppear { username = account.profile?.username ?? "" }
             .onChange(of: username) { _, _ in failure = nil }
         }

@@ -71,6 +71,12 @@ enum StudyGoal {
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
     }
+
+    /// The text without its final line break when Return was just pressed, otherwise nil.
+    static func submitted(_ text: String) -> String? {
+        guard text.hasSuffix("\n") else { return nil }
+        return String(text.prefix { !$0.isNewline }.prefix(characterLimit))
+    }
 }
 
 enum StudyGoalOutcome: String, Codable, CaseIterable, Identifiable {

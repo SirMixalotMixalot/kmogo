@@ -4,7 +4,7 @@ struct CloudProfile: Decodable, Equatable, Sendable {
     var publicName: String { username.map { "@\($0)" } ?? "Roam user" }
     let userID: UUID
     let displayName: String
-    let username: String?
+    var username: String?
     let inviteCode: UUID
     let shareProgress: Bool
 

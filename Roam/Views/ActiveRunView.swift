@@ -38,8 +38,7 @@ struct ActiveRunView: View {
     @State private var toast: String?
     @State private var lastWholeKm = -1
     @State private var confirmEnd = false
-    @State private var showStreetViewer = false
-    @State private var browsingScene: MKLookAroundScene?
+    @State private var browsing: BrowsingScene?
 
     private var leg: Leg? {
         guard run.kind == .journey, let leg = store.state.currentLeg, leg.id == run.legID else { return nil }
@@ -82,9 +81,7 @@ struct ActiveRunView: View {
         } message: {
             Text(run.group == nil ? "You'll keep the distance you've covered, but only earn half the coins." : "Only you will leave. Your friends’ timers continue. You keep your logged study time and distance, with the early-finish coin reward.")
         }
-        .sheet(isPresented: $showStreetViewer) {
-            if let browsingScene { InteractiveStreetView(scene: browsingScene) }
-        }
+        .sheet(item: $browsing) { InteractiveStreetView(scene: $0.scene) }
     }
 
     private func overlays(now: Date) -> some View {
@@ -274,8 +271,7 @@ struct ActiveRunView: View {
             if let scene {
                 Button {
                     // Hold this scene stable while browsing. Live route updates stay in the inset.
-                    browsingScene = scene
-                    showStreetViewer = true
+                    browsing = BrowsingScene(scene: scene)
                 } label: {
                     Label("Look around", systemImage: "viewfinder")
                         .font(.caption.bold()).padding(.horizontal, 10).frame(minHeight: 44)
@@ -432,6 +428,11 @@ struct GroupRunCreateView: View {
 
     private var km: Double { preset.km ?? minutes * 60 / Double(store.pace) }
 
+    /// Nearest ten minutes that the stepper allows; never a zero-length group run.
+    static func customMinutes(km: Double, pace: Int) -> Double {
+        min(600, max(10, (km * Double(pace) / 60 / 10).rounded() * 10))
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -488,7 +489,7 @@ struct GroupRunCreateView: View {
                     preset = match
                 } else {
                     preset = .custom
-                    minutes = (defaultKm * Double(store.pace) / 60 / 10).rounded() * 10
+                    minutes = Self.customMinutes(km: defaultKm, pace: store.pace)
                 }
             }
         }
@@ -511,6 +512,12 @@ struct LobbyView: View {
         if let session = crew.snapshot?.session, session.matches(invite) { return session.hostName }
         return invite.host
     }
+    /// Old invites carry the host's private nickname; pass on the public name once it's known.
+    private var publicInvite: GroupInvite {
+        var shared = invite
+        shared.host = liveHost
+        return shared
+    }
     private var isHost: Bool {
         if !invite.isSocial { return invite.host == store.publicName }
         return crew.snapshot?.session.matches(invite) == true && crew.snapshot?.session.hostID == store.accountID
@@ -518,7 +525,6 @@ struct LobbyView: View {
     private var canStart: Bool { !invite.isSocial || crew.isJoined(invite) }
 
     var body: some View {
-        @Bindable var store = store
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let now = context.date
             ScrollView {
@@ -562,7 +568,7 @@ struct LobbyView: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
 
-                    ShareLink(item: invite.url, message: Text(invite.shareMessage)) {
+                    ShareLink(item: publicInvite.url, message: Text(publicInvite.shareMessage)) {
                         Label("Invite friends", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)

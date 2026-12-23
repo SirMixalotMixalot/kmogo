@@ -128,6 +128,9 @@ struct CrewAttendance: Codable, Hashable {
     var capturedAt: Date
     var people: [Person]
 
+    /// Somebody's final result may still arrive.
+    var hasUnresolvedResults: Bool { people.contains { ![.finished, .left].contains($0.status) } }
+
     init(sessionID: String, capturedAt: Date, people: [Person]) {
         self.sessionID = sessionID
         self.capturedAt = capturedAt
@@ -150,8 +153,9 @@ struct CrewAttendance: Codable, Hashable {
         var result = newer
         let old = Dictionary(uniqueKeysWithValues: people.map { ($0.id, $0) })
         result.people = newer.people.map { person in
+            // A recorded result is final, except that a finish corrects a mistaken early leave.
             guard let previous = old[person.id], [.finished, .left].contains(previous.status),
-                  ![.finished, .left].contains(person.status) else { return person }
+                  person.status != previous.status, person.status != .finished else { return person }
             return previous
         }
         // Keep known attendees when an account was deleted after the session.

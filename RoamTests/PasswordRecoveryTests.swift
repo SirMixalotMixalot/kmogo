@@ -87,6 +87,29 @@ final class PasswordRecoveryTests: XCTestCase {
         XCTAssertTrue(account.authenticationAlert?.message.hasPrefix("Confirm your email") == true)
     }
 
+    func testLostConfirmationEmailCanBeSentAgainInsteadOfStrandingTheUsername() async throws {
+        RecoveryHTTPStub.state.respond(to: "POST /auth/v1/token", status: 400,
+            json: ["error_code": "email_not_confirmed", "msg": "Email not confirmed"])
+        await account.signIn(email: "runner@example.com", password: "strong-password", importJourney: false, store: store)
+        XCTAssertTrue(account.needsEmailConfirmation)
+        RecoveryHTTPStub.state.respond(to: "POST /auth/v1/resend", status: 200, json: [:])
+        let sent = await account.resendConfirmation(email: " runner@example.com ")
+        XCTAssertTrue(sent)
+        XCTAssertNotNil(account.notice)
+        let request = try XCTUnwrap(RecoveryHTTPStub.state.requests.last)
+        XCTAssertEqual(try body(of: request)["email"] as? String, "runner@example.com")
+        XCTAssertEqual(try body(of: request)["type"] as? String, "signup")
+    }
+
+    func testSavedUsernameAppliesEvenWhenTheFollowingRefreshFails() async throws {
+        try await recover()
+        RecoveryHTTPStub.state.respond(to: "POST /rest/v1/rpc/roam_set_username", status: 200, json: [:])
+        RecoveryHTTPStub.state.respond(to: "GET /rest/v1/roam_profiles", status: 500, json: ["message": "Unavailable"])
+        let saved = await account.setUsername("patrick", store: store)
+        XCTAssertTrue(saved)
+        XCTAssertEqual(store.publicUsername, "patrick")
+    }
+
     func testInvalidSignupProducesItsOwnAlert() async {
         RecoveryHTTPStub.state.respond(to: "POST /rest/v1/rpc/roam_username_available", status: 200, json: true)
         RecoveryHTTPStub.state.respond(to: "POST /auth/v1/signup", status: 422,

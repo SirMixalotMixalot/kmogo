@@ -21,6 +21,7 @@ final class GroupRunStore {
     private(set) var serverOffset: TimeInterval = 0
     private(set) var historyError: String?
     var signInInvite: GroupInvite?
+    private static let historyLifetime: TimeInterval = 7 * 86_400
     @ObservationIgnored private var generation = UUID()
     @ObservationIgnored private var requestNumber = 0
     @ObservationIgnored private var appliedNumber = 0
@@ -137,6 +138,9 @@ final class GroupRunStore {
                 store.state.pendingCrewContributions?.removeAll { $0 == final }
                 continue
             }
+            // The server treats a finish before its own end time as an early leave, and that
+            // can't be undone. When this phone's clock runs fast, wait for the server to catch up.
+            if final.completed, serverTime(store.clock()) < final.invite.end { continue }
             let acknowledged = await update(final.invite, action: "pulse",
                 status: final.completed ? .finished : .left, seconds: final.seconds,
                 origin: final.origin, destination: final.destination)
@@ -157,18 +161,32 @@ final class GroupRunStore {
     }
 
     func refreshHistory(for record: RunRecord, store: AppStore) async {
+        historyError = nil
+        // Timer-only invites never had a server crew, and crews are deleted after seven days.
         guard let id = record.groupID, UUID(uuidString: id) != nil,
+              store.clock().timeIntervalSince(record.endDate) < Self.historyLifetime,
               let userID, store.accountID == userID else { return }
         let version = generation
-        historyError = nil
         do {
             let result = try await loadHistory(id)
             guard generation == version, store.accountID == userID,
                   result.session.id.lowercased() == id.lowercased() else { return }
             store.saveCrewAttendance(CrewAttendance(result), for: record.id)
         } catch {
-            guard generation == version else { return }
+            guard generation == version, !Task.isCancelled else { return }
             historyError = "Couldn’t refresh the crew. Saved participants are still available; older crews may no longer be on the server."
+        }
+    }
+
+    /// Keeps a just-finished recap up to date while crewmates' results arrive.
+    func followResults(for recordID: UUID, store: AppStore) async {
+        for attempt in 0..<12 {
+            if attempt > 0 {
+                do { try await Task.sleep(for: .seconds(10)) } catch { return }
+            }
+            guard let record = store.run(id: recordID) else { return }
+            if attempt > 0, record.crewAttendance?.hasUnresolvedResults != true { return }
+            await refreshHistory(for: record, store: store)
         }
     }
 
