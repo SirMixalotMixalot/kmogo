@@ -379,6 +379,8 @@ struct Profile: Codable, Equatable {
     var strictMode: Bool = false
     /// A `RunnerIcon`. Missing, or unknown to this version, means the default runner.
     var runnerIcon: String?
+    /// A small square JPEG that replaces the icon. It stays on this device.
+    var photo: Data?
 }
 
 struct GameState: Codable {
