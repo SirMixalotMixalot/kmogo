@@ -28,6 +28,9 @@ final class MapKeeperTests: XCTestCase {
     private func check(_ screen: () -> some View) async throws {
         weak var map: MKMapView?
         try await show(screen()) { map = $0 }
+        // MapKit's timer runs 0.1 s after a map appears. Main queue delays run in order, even on a
+        // slow machine, so this always looks before the map is let go.
+        await withCheckedContinuation { done in DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { done.resume() } }
         XCTAssertNotNil(map, "The map went away with its screen, so MapKit's timer can crash the app")
         try await eventually("the map is let go") { map == nil }
     }
