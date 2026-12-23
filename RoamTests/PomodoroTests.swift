@@ -114,6 +114,38 @@ final class PomodoroTests: XCTestCase {
         XCTAssertEqual(store.state.runs.first?.duration, minutes(30))
     }
 
+    func testPausingInTheLastMinuteOfABlockIsItsBreak() throws {
+        store.startRun(km: 10, pomodoro: Pomodoro())
+        now += minutes(25) - 10
+        store.pauseRun()
+        XCTAssertEqual(run.breaksTaken, 1)
+        XCTAssertTrue(run.isOnScheduledBreak)
+        XCTAssertEqual(run.breakEndsAt, now + minutes(5))
+        XCTAssertEqual(store.hapticMoment.isOnScheduledBreak, true)
+        now += minutes(5)
+        store.resumeRun()
+        XCTAssertEqual(run.nextBreakDate, now + minutes(25) + 10, "No second break ten seconds later")
+        now += minutes(25) + 10
+        store.tick()
+        XCTAssertEqual(run.breaksTaken, 2)
+        XCTAssertEqual(run.elapsed(at: now), minutes(50))
+        store.resumeRun()
+        now += minutes(10)
+        store.tick()
+        XCTAssertEqual(try XCTUnwrap(store.state.runs.first).duration, minutes(60), accuracy: 0.001)
+    }
+
+    func testLeavingEndsAStrictRunOnlyWhenNothingElseComesFirst() {
+        store.startRun(km: 10, pomodoro: Pomodoro())
+        XCTAssertFalse(store.leavingEndsRun(run, leftAt: start + minutes(5)), "Strict mode is off")
+        store.updateProfile { $0.strictMode = true }
+        XCTAssertTrue(store.leavingEndsRun(run, leftAt: start + minutes(5)))
+        XCTAssertFalse(store.leavingEndsRun(run, leftAt: start + minutes(24.5)), "The break starts first")
+        var last = run
+        last.pomodoro = nil
+        XCTAssertFalse(store.leavingEndsRun(last, leftAt: start + minutes(59.5)), "The run finishes first")
+    }
+
     func testLiveActivityShowsTheBlockAndNeverCelebratesABreak() {
         store.startRun(km: 10, pomodoro: Pomodoro())
         var state = activity()

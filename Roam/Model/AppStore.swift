@@ -489,6 +489,10 @@ final class AppStore {
     private func startDueBreak() {
         guard var run = state.activeRun, run.backgroundedAt == nil,
               let start = run.nextBreakDate, clock() >= start else { return }
+        beginBreak(&run, at: start)
+    }
+
+    private func beginBreak(_ run: inout ActiveRun, at start: Date) {
         run.pausedAt = start
         run.breakLength = run.pomodoro?.rest
         run.breaksTaken = (run.breaksTaken ?? 0) + 1
@@ -502,6 +506,7 @@ final class AppStore {
         let now = clock()
         guard now < run.realEndDate else { tick(); return }
         guard now >= run.startDate else { return }
+        if run.isDueForBreak(at: now) { beginBreak(&run, at: now); return }
         run.pausedAt = now
         run.breakLength = nil
         state.activeRun = run
@@ -599,6 +604,8 @@ final class AppStore {
         switch run.kind {
         case .journey:
             advance(by: km)
+            // Known without a lookup, so an arrival still counts as one offline.
+            if let leg, state.currentLeg == nil { state.runs[0].endPlace = leg.to.name }
             pendingWork = Task { _ = await self.nameRun(record.id, start: nil, end: endCoordinate) }
         case .explore:
             let start = run.route.first
@@ -692,6 +699,13 @@ final class AppStore {
 
     // MARK: - Focus / strict mode
 
+    /// Whether strict mode ends the run if the person who left at `leftAt` stays away.
+    /// It doesn't when a break or the finish comes first.
+    func leavingEndsRun(_ run: ActiveRun, leftAt: Date) -> Bool {
+        state.profile?.strictMode == true
+            && leftAt.addingTimeInterval(Self.strictGrace) < run.nextBreakDate ?? run.realEndDate
+    }
+
     func appDidBackground() {
         startDueBreak()
         guard var run = state.activeRun, !run.isPaused, run.backgroundedAt == nil else { return }
@@ -700,9 +714,9 @@ final class AppStore {
         run.backgroundedAt = now
         run.distractions += 1
         state.activeRun = run
-        // Leaving within a minute of a break is allowed: the break starts before strict mode would act.
-        let breakIsNear = run.nextBreakDate.map { $0 <= now.addingTimeInterval(Self.strictGrace) } ?? false
-        if notificationsEnabled, state.profile?.strictMode == true, !breakIsNear {
+        if notificationsEnabled, leavingEndsRun(run, leftAt: now) {
+            // The run ends in a minute, so its later alerts would be wrong. Coming back restores them.
+            Notifier.cancel(Notifier.runIDs)
             Notifier.schedule(id: Notifier.strictID, at: now.addingTimeInterval(5),
                               title: "Your runner stopped! 🛑",
                               body: "Come back to Roam within a minute or your run ends.")
@@ -715,11 +729,13 @@ final class AppStore {
         if let leftAt = run.backgroundedAt {
             run.backgroundedAt = nil
             state.activeRun = run
-            let failAt = leftAt.addingTimeInterval(Self.strictGrace)
-            if state.profile?.strictMode == true, clock() > failAt, failAt < run.nextBreakDate ?? run.realEndDate {
-                // Strict mode: you stopped running when you left the app.
-                finishRun(at: leftAt, completed: false)
-                return
+            if leavingEndsRun(run, leftAt: leftAt) {
+                if clock() > leftAt.addingTimeInterval(Self.strictGrace) {
+                    // Strict mode: you stopped running when you left the app.
+                    finishRun(at: leftAt, completed: false)
+                    return
+                }
+                synchronizeRunServices()
             }
         }
         tick()

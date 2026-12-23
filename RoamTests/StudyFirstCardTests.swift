@@ -87,4 +87,27 @@ final class StudyFirstCardTests: XCTestCase {
         XCTAssertTrue(CityStamp.text(for: record(endPlace: nil)) == ("ON THE WAY TO", "Toronto"))
         XCTAssertTrue(CityStamp.text(for: record(endPlace: nil, explore: true)) == ("EXPLORING", "Waterloo"))
     }
+
+    func testArrivingOfflineIsStampedAsArrived() async {
+        var now = Date(timeIntervalSince1970: 1_800_000_000)
+        let store = AppStore(fileURL: nil, routeProvider: { a, b in RouteResult(path: [a, b], km: 10, mode: .foot) },
+                             placeNamer: { _ in nil }, notificationsEnabled: false)
+        store.clock = { now }
+        store.completeOnboarding(name: "Runner", home: Cities.waterloo, pace: 360)
+        await store.setDestination(Cities.city(id: "toronto")!)
+        for km in [4.0, 6] {
+            store.startRun(km: km)
+            now += km * 360
+            store.tick()
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertTrue(CityStamp.text(for: store.state.runs[1]) == ("ON THE WAY TO", "Toronto"))
+        XCTAssertTrue(CityStamp.text(for: store.state.runs[0]) == ("VIRTUALLY NEAR", "Toronto"))
+        XCTAssertEqual(CityStamp.city(for: store.state.runs[0])?.id, "toronto")
+    }
+
+    func testAnotherTownWithTheSameNameDoesNotGetTheCityStamp() {
+        // This session ends near Guelph, hundreds of kilometres from Vancouver.
+        XCTAssertNil(CityStamp.city(for: record(endPlace: "Vancouver")))
+    }
 }
