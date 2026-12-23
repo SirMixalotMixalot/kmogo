@@ -242,7 +242,11 @@ struct TimeLapseSummary: View {
         case .failed:
             panel {
                 Text("Couldn’t finish your time-lapse. The recording is still on this iPhone.").font(.subheadline)
-                Button("Try again") { recorder.retry(record) }.buttonStyle(.bordered)
+                HStack(spacing: 12) {
+                    Button("Try again") { recorder.retry(record) }
+                    Button("Delete", role: .destructive) { recorder.delete(record) }
+                }
+                .buttonStyle(.bordered)
             }
         case .ready(let url, let date, let isDemo):
             panel { TimeLapseVideo(url: url, deletedOn: date, isDemo: isDemo) { recorder.delete(record) } }
@@ -269,15 +273,20 @@ private struct TimeLapseVideo: View {
     var body: some View {
         Label("Your time-lapse", systemImage: "timelapse").font(.headline)
         if isDemo { TimeLapseDemoLabel() }
-        VideoPlayer(player: player)
+        TimeLapsePlayer(player: player)
             .frame(width: 360 * 9 / 16, height: 360)
             .clipShape(RoundedRectangle(cornerRadius: 16))
-            .task(id: url) {
+            .onAppear {
+                TimeLapseAudio.begin()
                 let player = AVPlayer(url: url)
                 player.isMuted = true
                 self.player = player
             }
-            .onDisappear { player?.pause() }
+            .onDisappear {
+                player?.pause()
+                player = nil
+                TimeLapseAudio.end()
+            }
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 12) { actions }
             VStack(spacing: 12) { actions }
@@ -316,6 +325,43 @@ private struct TimeLapseVideo: View {
         }
         .buttonStyle(.bordered)
         .disabled(saving == .working || saving == .saved)
+    }
+}
+
+/// The system player, kept away from the Lock Screen's music controls. `VideoPlayer` has no setting for that.
+private struct TimeLapsePlayer: UIViewControllerRepresentable {
+    let player: AVPlayer?
+
+    func makeUIViewController(context: Context) -> AVPlayerViewController {
+        let controller = AVPlayerViewController()
+        controller.updatesNowPlayingInfoCenter = false
+        return controller
+    }
+
+    func updateUIViewController(_ controller: AVPlayerViewController, context: Context) {
+        if controller.player !== player { controller.player = player }
+    }
+}
+
+/// Lets music keep playing while a silent video is on screen, then puts Roam's audio setting back.
+@MainActor
+enum TimeLapseAudio {
+    private static var viewers = 0
+    private static var previous: (category: AVAudioSession.Category, mode: AVAudioSession.Mode, options: AVAudioSession.CategoryOptions)?
+
+    static func begin() {
+        viewers += 1
+        guard viewers == 1 else { return }
+        let session = AVAudioSession.sharedInstance()
+        previous = (session.category, session.mode, session.categoryOptions)
+        try? session.setCategory(.ambient, mode: .default)
+    }
+
+    static func end() {
+        viewers -= 1
+        guard viewers == 0, let last = previous else { return }
+        previous = nil
+        try? AVAudioSession.sharedInstance().setCategory(last.category, mode: last.mode, options: last.options)
     }
 }
 

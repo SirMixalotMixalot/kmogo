@@ -55,6 +55,10 @@ final class TimeLapseRecorder {
     @ObservationIgnored private(set) var closing: Task<Void, Never>?
     @ObservationIgnored private var attempt = 0
 
+    private static let frameWait: TimeInterval = 3
+    /// The run screen is already closing, so this is as long as the camera may stay on after it.
+    private static let lastFrameWait: TimeInterval = 0.5
+
     @ObservationIgnored private let library: TimeLapseLibrary
     @ObservationIgnored private let makeSource: @MainActor () -> any TimeLapseSource
     @ObservationIgnored private let authorize: () async -> Bool
@@ -159,7 +163,10 @@ final class TimeLapseRecorder {
 
     private func end(finalTime: TimeInterval?, deleting: Bool = false) {
         guard let recording else { return }
-        let canTakeLast = status == .recording && isActive
+        // Finish on the session's full logged time, so the video and the summary agree.
+        let lastBadge = status == .recording && isActive && !deleting
+            ? finalTime.flatMap { TimeLapseBadge.image(studied: $0) } : nil
+        if lastBadge == nil { recording.source.setRunning(false) }
         self.recording = nil
         status = .off
         let step = loop, library = library, id = recording.clip.runID
@@ -167,12 +174,11 @@ final class TimeLapseRecorder {
         loop = nil
         preparing.insert(id)
         closing = Task {
-            await step?.value
-            // Finish on the session's full logged time, so the video and the summary agree.
-            if canTakeLast, let finalTime, !deleting, let frame = await recording.source.frame() {
-                try? await recording.writer.append(frame, badge: TimeLapseBadge.image(studied: finalTime))
-            }
+            // The camera goes off before anything else is waited for.
+            let frame = lastBadge == nil ? nil : await recording.source.frame(within: Self.lastFrameWait)
             recording.source.setRunning(false)
+            await step?.value
+            if let frame { try? await recording.writer.append(frame, badge: lastBadge) }
             await recording.writer.end()
             if deleting { library.remove(recording.clip, account: recording.account) }
             preparing.remove(id)
@@ -267,13 +273,13 @@ final class TimeLapseRecorder {
 
     /// Takes a frame if enough study time has passed. Study time stands still on breaks, so they add nothing.
     func step() async {
-        // A silent camera is asked again; anything else that pauses a recording says when it's over.
-        guard let recording, isActive, let run = context.run, run.backgroundedAt == nil,
-              status == .recording || (interruption == .unavailable && isCameraWanted) else { return }
+        guard let recording, isActive, isCameraWanted, let run = context.run, run.backgroundedAt == nil else { return }
         let now = clock()
         let studied = run.elapsed(at: now)
-        guard now >= run.startDate, studied >= recording.due, run.nextBreakDate.map({ now < $0 }) ?? true else { return }
-        let frame = await recording.source.frame()
+        let isDue = studied >= recording.due
+        // iOS doesn't always say when an interruption is over, so an interrupted camera is asked every time.
+        guard now >= run.startDate, isDue || interruption != nil, run.nextBreakDate.map({ now < $0 }) ?? true else { return }
+        let frame = await recording.source.frame(within: Self.frameWait)
         // It may have been stopped, paused or finished while the camera was answering.
         guard self.recording?.writer === recording.writer else { return }
         guard let frame else {
@@ -282,9 +288,9 @@ final class TimeLapseRecorder {
             if recording.misses >= 2 { interrupted(.unavailable) }
             return
         }
-        if interruption == .unavailable { interrupted(nil) }
-        guard status == .recording, isActive else { return }
+        if interruption != nil { interrupted(nil) }
         self.recording?.misses = 0
+        guard isDue, status == .recording, isActive else { return }
         do {
             try await recording.writer.append(frame, badge: TimeLapseBadge.image(studied: studied))
         } catch {
@@ -335,9 +341,12 @@ final class TimeLapseRecorder {
                     if context.account == account { tooShort = clip.runStart }
                 }
             } catch {
-                // The parts are still there, so it can be tried again now or at the next launch.
-                Diagnostics.record(.timeLapse, .storage)
-                failed.insert(clip.runID)
+                // The parts are still there, so it can be tried again now or at the next launch. If they
+                // moved to an account with an imported journey, `tidy` carries on from the new place.
+                if FileManager.default.fileExists(atPath: folder.path) {
+                    Diagnostics.record(.timeLapse, .storage)
+                    failed.insert(clip.runID)
+                }
             }
             preparing.remove(clip.runID)
             // Reloads the clips, and removes this one if its run was reset meanwhile.

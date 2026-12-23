@@ -88,6 +88,15 @@ struct TimeLapseLibrary: Sendable {
         try? FileManager.default.removeItem(at: folder(for: account))
     }
 
+    /// Videos follow a journey into the account that imports it. Any that can't move stay where they are.
+    func move(from old: UUID?, to new: UUID) {
+        let target = folder(for: new)
+        try? FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+        for clip in Self.contents(of: folder(for: old)) {
+            try? FileManager.default.moveItem(at: clip, to: target.appendingPathComponent(clip.lastPathComponent, isDirectory: true))
+        }
+    }
+
     /// Deletes what has expired for anyone, and this account's clips whose run no longer exists.
     func tidy(account: UUID?, runStarts: [Date], keeping busy: Set<UUID> = [], now: Date) {
         for accountFolder in Self.contents(of: root) {

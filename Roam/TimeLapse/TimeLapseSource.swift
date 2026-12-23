@@ -22,7 +22,41 @@ protocol TimeLapseSource: AnyObject {
     var onInterruption: ((TimeLapseInterruption?) -> Void)? { get set }
     func setRunning(_ running: Bool)
     func flip()
-    func frame() async -> TimeLapseFrame?
+    /// The next frame, or nil if none arrives in time.
+    func frame(within seconds: TimeInterval) async -> TimeLapseFrame?
+}
+
+/// How far a camera's picture must be turned to be upright on a phone standing in portrait. Some
+/// front cameras are mounted a quarter turn from the usual, so this comes from the device.
+enum TimeLapseAngle {
+    static let usual: CGFloat = 90
+
+    /// Before iOS 27 the system only gives angles for how the phone is held right now. Turning the phone
+    /// moves the two cameras' angles in opposite directions, so together they cancel that out. The back
+    /// camera needs the usual angle on every iPhone.
+    static func portrait(front: CGFloat, back: CGFloat) -> CGFloat {
+        (front + back - usual + 720).truncatingRemainder(dividingBy: 360)
+    }
+
+    /// Clockwise turn for a frame that still arrives wider than tall: undo a wrong quarter turn, or make a missing one.
+    static func correction(for frame: TimeLapseFrame) -> CGFloat {
+        guard CVPixelBufferGetWidth(frame.buffer) > CVPixelBufferGetHeight(frame.buffer) else { return 0 }
+        return frame.angle.truncatingRemainder(dividingBy: 180) == 0 ? usual : -frame.angle
+    }
+}
+
+/// Waits a little longer before each try, then gives up until the camera works or is switched on again.
+struct TimeLapseRetry {
+    static let delays: [TimeInterval] = [1, 2, 4]
+    private var tries = 0
+
+    mutating func next() -> TimeInterval? {
+        guard tries < Self.delays.count else { return nil }
+        defer { tries += 1 }
+        return Self.delays[tries]
+    }
+
+    mutating func reset() { tries = 0 }
 }
 
 enum TimeLapseSources {
@@ -54,6 +88,9 @@ final class TimeLapseCamera: TimeLapseSource {
     private let queue = DispatchQueue(label: "com.roamstudy.Roam.time-lapse")
     private var position = AVCaptureDevice.Position.front
     private var isRunning = false
+    private var retry = TimeLapseRetry()
+    private var restarting: Task<Void, Never>?
+    private var rotations: [AVCaptureDevice.Position: AVCaptureDevice.RotationCoordinator] = [:]
     private var observers: [NSObjectProtocol] = []
 
     nonisolated static func device(_ position: AVCaptureDevice.Position) -> AVCaptureDevice? {
@@ -73,6 +110,9 @@ final class TimeLapseCamera: TimeLapseSource {
         }
         if Self.device(.front) == nil { position = .back }
         session.automaticallyConfiguresApplicationAudioSession = false
+        for position in [AVCaptureDevice.Position.front, .back] {
+            rotations[position] = Self.device(position).map { .init(device: $0, previewLayer: nil) }
+        }
         configure()
         observe()
     }
@@ -86,9 +126,49 @@ final class TimeLapseCamera: TimeLapseSource {
     func setRunning(_ running: Bool) {
         guard running != isRunning else { return }
         isRunning = running
-        if running { grabber.waitForExposure() } else { grabber.cancel() }
+        retry.reset()
+        restarting?.cancel()
+        if running {
+            grabber.waitForExposure()
+            setAngle()
+        } else {
+            grabber.cancel()
+        }
         let session = session
         queue.async { running ? session.startRunning() : session.stopRunning() }
+        guard running else { return }
+        Task { [weak self] in
+            // Before iOS 27 the angles come from motion, which may not have been read yet.
+            try? await Task.sleep(for: .seconds(1))
+            if let self, isRunning { setAngle() }
+        }
+    }
+
+    private var angle: CGFloat {
+        guard let rotation = rotations[position] else { return TimeLapseAngle.usual }
+        #if compiler(>=6.4)
+        if #available(iOS 27, *) { return rotation.videoRotationAngleRelative(toDeviceOrientation: .portrait) }
+        #endif
+        guard position == .front, let back = rotations[.back] else { return TimeLapseAngle.usual }
+        return TimeLapseAngle.portrait(front: rotation.videoRotationAngleForHorizonLevelCapture,
+                                       back: back.videoRotationAngleForHorizonLevelCapture)
+    }
+
+    private func setAngle() {
+        let angle = angle, output = output, grabber = grabber
+        queue.async { [weak self] in
+            if let connection = output.connection(with: .video), connection.isVideoRotationAngleSupported(angle) {
+                if connection.videoRotationAngle != angle { connection.videoRotationAngle = angle }
+                grabber.setAngle(angle)
+            }
+            Task { @MainActor in self?.turnPreview(to: angle) }
+        }
+    }
+
+    private func turnPreview(to angle: CGFloat) {
+        guard let connection = (preview.layer as? AVCaptureVideoPreviewLayer)?.connection,
+              connection.isVideoRotationAngleSupported(angle) else { return }
+        connection.videoRotationAngle = angle
     }
 
     func flip() {
@@ -99,7 +179,11 @@ final class TimeLapseCamera: TimeLapseSource {
         configure()
     }
 
-    func frame() async -> TimeLapseFrame? { await grabber.next() }
+    func frame(within seconds: TimeInterval) async -> TimeLapseFrame? {
+        let frame = await grabber.next(within: seconds)
+        if frame != nil { retry.reset() }
+        return frame
+    }
 
     private func configure() {
         let position = position, session = session, output = output, grabber = grabber, queue = queue
@@ -117,8 +201,7 @@ final class TimeLapseCamera: TimeLapseSource {
                 session.addOutput(output)
             }
             if let connection = output.connection(with: .video) {
-                // Upright for a phone standing in portrait, and never mirrored, so notes stay readable.
-                if connection.isVideoRotationAngleSupported(90) { connection.videoRotationAngle = 90 }
+                // Never mirrored, so notes stay readable.
                 if connection.isVideoMirroringSupported {
                     connection.automaticallyAdjustsVideoMirroring = false
                     connection.isVideoMirrored = false
@@ -135,6 +218,7 @@ final class TimeLapseCamera: TimeLapseSource {
                 device.unlockForConfiguration()
             }
         }
+        setAngle()
     }
 
     private func observe() {
@@ -171,9 +255,18 @@ final class TimeLapseCamera: TimeLapseSource {
 
     private func restart() {
         guard isRunning else { return }
-        grabber.waitForExposure()
-        let session = session
-        queue.async { if !session.isRunning { session.startRunning() } }
+        restarting?.cancel()
+        guard let delay = retry.next() else {
+            onInterruption?(.unavailable)
+            return
+        }
+        restarting = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled, let self, isRunning else { return }
+            grabber.waitForExposure()
+            let session = session
+            queue.async { if !session.isRunning { session.startRunning() } }
+        }
     }
 }
 
@@ -183,12 +276,14 @@ private final class TimeLapseGrabber: NSObject, AVCaptureVideoDataOutputSampleBu
     private var waiting: CheckedContinuation<TimeLapseFrame?, Never>?
     private var request = 0
     private var skipping = 0
+    private var angle = TimeLapseAngle.usual
 
     /// The first frames after starting are dark while the exposure settles.
     func waitForExposure() { lock.withLock { skipping = 8 } }
 
-    /// The next frame, or nil if none arrives within three seconds.
-    func next() async -> TimeLapseFrame? {
+    func setAngle(_ angle: CGFloat) { lock.withLock { self.angle = angle } }
+
+    func next(within seconds: TimeInterval) async -> TimeLapseFrame? {
         await withCheckedContinuation { continuation in
             let id = lock.withLock {
                 waiting?.resume(returning: nil)
@@ -196,7 +291,7 @@ private final class TimeLapseGrabber: NSObject, AVCaptureVideoDataOutputSampleBu
                 request += 1
                 return request
             }
-            DispatchQueue.global().asyncAfter(deadline: .now() + 3) { [self] in
+            DispatchQueue.global().asyncAfter(deadline: .now() + seconds) { [self] in
                 resume(nil) { self.request == id }
             }
         }
@@ -215,7 +310,7 @@ private final class TimeLapseGrabber: NSObject, AVCaptureVideoDataOutputSampleBu
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sample: CMSampleBuffer, from connection: AVCaptureConnection) {
         guard let buffer = CMSampleBufferGetImageBuffer(sample) else { return }
-        resume(TimeLapseFrame(buffer: buffer)) {
+        resume(TimeLapseFrame(buffer: buffer, angle: lock.withLock { angle })) {
             if skipping > 0 { skipping -= 1; return false }
             return true
         }
@@ -238,10 +333,10 @@ final class TimeLapseDemoSource: TimeLapseSource {
         showPreview()
     }
 
-    func frame() async -> TimeLapseFrame? {
+    func frame(within seconds: TimeInterval) async -> TimeLapseFrame? {
         count += 1
         showPreview()
-        return Self.buffer(size: CGSize(width: 1080, height: 1920)) { draw(in: $0) }.map(TimeLapseFrame.init)
+        return Self.buffer(size: CGSize(width: 1080, height: 1920)) { draw(in: $0) }.map { TimeLapseFrame(buffer: $0) }
     }
 
     private func showPreview() {

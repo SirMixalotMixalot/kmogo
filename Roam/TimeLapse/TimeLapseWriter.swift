@@ -2,9 +2,13 @@ import AVFoundation
 import CoreImage
 
 /// One picture on its way to the file. Nothing keeps it after that.
-struct TimeLapseFrame: @unchecked Sendable { let buffer: CVPixelBuffer }
+struct TimeLapseFrame: @unchecked Sendable {
+    let buffer: CVPixelBuffer
+    /// How far the camera already turned it, clockwise.
+    var angle = TimeLapseAngle.usual
+}
 
-enum TimeLapseError: Error { case lowStorage, notWritten }
+enum TimeLapseError: Error { case lowStorage, notWritten, unreadablePart }
 
 /// Writes frames straight into silent 9:16 H.264 movies, one per uninterrupted stretch.
 ///
@@ -128,6 +132,9 @@ actor TimeLapseWriter {
     private func draw(_ frame: TimeLapseFrame, badge: CGImage?, on output: CVPixelBuffer) {
         let bounds = CGRect(origin: .zero, size: Self.size)
         var image = CIImage(cvPixelBuffer: frame.buffer)
+        let turn = TimeLapseAngle.correction(for: frame)
+        // Core Image turns anticlockwise.
+        if turn != 0 { image = image.transformed(by: CGAffineTransform(rotationAngle: -turn * .pi / 180)) }
         let scale = max(bounds.width / image.extent.width, bounds.height / image.extent.height)
         image = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
         image = image.transformed(by: CGAffineTransform(translationX: bounds.midX - image.extent.midX,
@@ -144,21 +151,28 @@ actor TimeLapseWriter {
 
     enum Outcome { case ready, tooShort }
 
-    /// Joins the parts into one MP4, then deletes them. Safe to repeat if it's cut off.
+    /// Joins the parts into one MP4. Safe to repeat if it's cut off or fails: a part is deleted only
+    /// once every part is in the video.
     static func finish(_ folder: URL) async throws -> Outcome {
+        // It may have moved to an account while waiting its turn.
+        guard FileManager.default.fileExists(atPath: folder.path) else { throw TimeLapseError.unreadablePart }
         let video = TimeLapseLibrary.video(in: folder), parts = TimeLapseLibrary.parts(in: folder)
         let movie = AVMutableComposition()
         guard let output = movie.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else {
             throw TimeLapseError.notWritten
         }
-        var end = CMTime.zero
+        var end = CMTime.zero, isComplete = true
         for url in parts {
-            // A part cut off before its first fragment has nothing to read.
             let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
-            guard let track = try? await asset.loadTracks(withMediaType: .video).first,
-                  let range = try? await track.load(.timeRange), range.duration > .zero else { continue }
-            try output.insertTimeRange(range, of: track, at: end)
-            end = end + range.duration
+            if let track = try? await asset.loadTracks(withMediaType: .video).first,
+               let range = try? await track.load(.timeRange) {
+                try output.insertTimeRange(range, of: track, at: end)
+                end = end + range.duration
+            } else if try wasCutOffAtTheStart(url) {
+                isComplete = false
+            } else {
+                throw TimeLapseError.unreadablePart
+            }
         }
         guard end.seconds >= TimeLapsePlan.shortest else { return .tooShort }
         guard let export = AVAssetExportSession(asset: movie, presetName: AVAssetExportPresetPassthrough) else {
@@ -172,7 +186,27 @@ actor TimeLapseWriter {
         await export.export()
         guard export.status == .completed else { throw export.error ?? TimeLapseError.notWritten }
         try FileManager.default.moveItem(at: draft, to: video)
-        for url in parts { try? FileManager.default.removeItem(at: url) }
+        if isComplete { for url in parts { try? FileManager.default.removeItem(at: url) } }
         return .ready
+    }
+
+    /// Whether a crash came before the part's first fragment. Such a movie never got its index, so no later
+    /// try could read it. Anything else that won't open might, and must not be mistaken for this.
+    private static func wasCutOffAtTheStart(_ url: URL) throws -> Bool {
+        let file = try FileHandle(forReadingFrom: url)
+        defer { try? file.close() }
+        let length = try file.seekToEnd()
+        var offset: UInt64 = 0
+        while offset < length {
+            try file.seek(toOffset: offset)
+            guard let header = try file.read(upToCount: 16), header.count >= 8 else { return true }
+            func number(_ bytes: Range<Int>) -> UInt64 { header[bytes].reduce(0) { $0 << 8 | UInt64($1) } }
+            let type = String(decoding: header[4..<8], as: UTF8.self)
+            guard ["ftyp", "wide", "free", "skip", "mdat"].contains(type) else { return false }
+            let size = number(0..<4) == 1 && header.count == 16 ? number(8..<16) : number(0..<4)
+            guard size >= 8, size <= length else { return true } // Still being written when it stopped.
+            offset += size
+        }
+        return true
     }
 }

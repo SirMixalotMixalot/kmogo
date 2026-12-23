@@ -15,10 +15,10 @@ final class TimeLapseTests: XCTestCase {
         var demo: TimeLapseDemoSource?
         func setRunning(_ running: Bool) { isRunning = running }
         func flip() {}
-        func frame() async -> TimeLapseFrame? {
-            asked += 1
+        func frame(within seconds: TimeInterval) async -> TimeLapseFrame? {
             guard !isSilent else { return nil }
-            if let demo { return await demo.frame() }
+            asked += 1
+            if let demo { return await demo.frame(within: seconds) }
             return TimeLapseTests.frame(asked)
         }
     }
@@ -27,7 +27,7 @@ final class TimeLapseTests: XCTestCase {
         TimeLapseDemoSource.buffer(size: size) { size in
             UIColor(hue: Double(number % 40) / 40, saturation: 0.7, brightness: 0.8, alpha: 1).setFill()
             UIRectFill(CGRect(origin: .zero, size: size))
-        }.map(TimeLapseFrame.init)
+        }.map { TimeLapseFrame(buffer: $0) }
     }
 
     private let start = Date(timeIntervalSince1970: 1_800_000_000)
@@ -172,13 +172,14 @@ final class TimeLapseTests: XCTestCase {
         for part in TimeLapseLibrary.parts(in: parts) {
             try FileManager.default.copyItem(at: part, to: crashed.appendingPathComponent(part.lastPathComponent))
         }
-        try Data("not a movie".utf8).write(to: crashed.appendingPathComponent("00009.mov"))
+        try Data().write(to: crashed.appendingPathComponent("00009.mov"))
         let outcome = try await TimeLapseWriter.finish(crashed)
         XCTAssertEqual(outcome, .ready)
         let video = TimeLapseLibrary.video(in: crashed)
         let seconds = try await length(video)
         XCTAssertGreaterThan(seconds, 1.9, "The closed part and most of the open one survive")
         XCTAssertLessThanOrEqual(seconds, 2.55)
+        XCTAssertEqual(TimeLapseLibrary.parts(in: crashed).count, 3, "Nothing is deleted unless all of it was used")
         let generator = AVAssetImageGenerator(asset: AVURLAsset(url: video))
         generator.requestedTimeToleranceBefore = .zero
         generator.requestedTimeToleranceAfter = .zero
@@ -280,10 +281,13 @@ final class TimeLapseTests: XCTestCase {
         XCTAssertNotNil(recorder.notice)
         await study(seconds: 300)
         source.onInterruption?(.inUse)
+        source.isSilent = true
         XCTAssertEqual(recorder.status, .paused(TimeLapseInterruption.inUse.message))
         let before = source.asked
         await study(seconds: 60)
         XCTAssertEqual(source.asked, before)
+        XCTAssertEqual(recorder.status, .paused(TimeLapseInterruption.inUse.message), "Still says why")
+        source.isSilent = false
         source.onInterruption?(nil)
         await study(seconds: 60)
         XCTAssertGreaterThan(source.asked, before)
@@ -304,6 +308,181 @@ final class TimeLapseTests: XCTestCase {
         source.isSilent = false
         await study(seconds: 2)
         XCTAssertEqual(recorder.status, .recording)
+    }
+
+    func testRecordingRecoversWhenNobodySaysTheInterruptionEnded() async throws {
+        for reason in [TimeLapseInterruption.inUse, .tooHot, .unavailable] {
+            store.startRun(km: 10)
+            follow()
+            await recorder.start()
+            await study(seconds: 60)
+            source.onInterruption?(reason)
+            source.isSilent = true
+            await study(seconds: 30)
+            XCTAssertEqual(recorder.status, .paused(reason.message))
+            // Roam itself stops and starts the camera, and no "ended" event ever comes.
+            store.pauseRun()
+            follow()
+            XCTAssertFalse(source.isRunning)
+            store.resumeRun()
+            follow()
+            source.isSilent = false
+            let before = source.asked
+            await study(seconds: 1)
+            XCTAssertEqual(recorder.status, .recording)
+            await study(seconds: 60)
+            XCTAssertGreaterThanOrEqual(source.asked, before + 10)
+            store.finishRun(completed: false)
+            _ = try await finishedVideo()
+        }
+    }
+
+    func testTheCameraIsOffAtOnceUnlessALastPictureIsNeeded() async {
+        store.startRun(km: 10)
+        follow()
+        await recorder.start()
+        await study(seconds: 60)
+        XCTAssertTrue(source.isRunning)
+        recorder.stop()
+        XCTAssertFalse(source.isRunning, "Before anything is saved")
+        await recorder.start()
+        XCTAssertTrue(source.isRunning)
+        recorder.stop(deleting: true)
+        XCTAssertFalse(source.isRunning)
+        await recorder.start()
+        source.onInterruption?(.inUse)
+        store.finishRun(completed: false)
+        follow()
+        XCTAssertFalse(source.isRunning, "An interrupted camera has no last picture to give")
+        await settle()
+        store.startRun(km: 10)
+        follow()
+        await recorder.start()
+        store.finishRun(completed: false)
+        follow()
+        await settle()
+        XCTAssertFalse(source.isRunning)
+    }
+
+    func testACameraThatKeepsFailingIsNotRetriedForever() {
+        var retry = TimeLapseRetry()
+        XCTAssertEqual([retry.next(), retry.next(), retry.next(), retry.next(), retry.next()], [1, 2, 4, nil, nil])
+        retry.reset()
+        XCTAssertEqual(retry.next(), 1)
+    }
+
+    // MARK: Which way is up
+
+    func testTheFrontCameraAngleDoesNotDependOnHowThePhoneIsHeld() {
+        // Portrait, both landscapes, upside down: what the two cameras report on most iPhones.
+        for (front, back) in [(90, 90), (180, 0), (0, 180), (270, 270)] as [(CGFloat, CGFloat)] {
+            XCTAssertEqual(TimeLapseAngle.portrait(front: front, back: back), 90)
+            // The same with a front camera mounted a quarter turn away, either way round.
+            XCTAssertEqual(TimeLapseAngle.portrait(front: (front + 270).truncatingRemainder(dividingBy: 360), back: back), 0)
+            XCTAssertEqual(TimeLapseAngle.portrait(front: (front + 90).truncatingRemainder(dividingBy: 360), back: back), 180)
+        }
+    }
+
+    /// Draws an upright scene, red at the top and blue at the bottom, then turns it as a camera would.
+    private func turned(_ degrees: CGFloat, angle: CGFloat) throws -> TimeLapseFrame {
+        let isSideways = Int(abs(degrees)) % 180 == 90
+        let size = isSideways ? CGSize(width: 480, height: 270) : CGSize(width: 270, height: 480)
+        let buffer = TimeLapseDemoSource.buffer(size: size) { size in
+            let context = UIGraphicsGetCurrentContext()!
+            context.translateBy(x: size.width / 2, y: size.height / 2)
+            context.rotate(by: degrees * .pi / 180) // Clockwise, because y points down here.
+            UIColor.red.setFill()
+            context.fill(CGRect(x: -135, y: -240, width: 270, height: 240))
+            UIColor.blue.setFill()
+            context.fill(CGRect(x: -135, y: 0, width: 270, height: 240))
+        }
+        return TimeLapseFrame(buffer: try XCTUnwrap(buffer), angle: angle)
+    }
+
+    func testASidewaysFrameIsTurnedUprightInsteadOfCropped() async throws {
+        // Already upright; turned a quarter too far, either way; and not turned when it should have been.
+        for (number, frame) in try [turned(0, angle: 90), turned(90, angle: 90), turned(270, angle: 270), turned(270, angle: 0)].enumerated() {
+            let folder = folder.appendingPathComponent("turn-\(number)", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let writer = TimeLapseWriter(folder: folder)
+            for _ in 0..<3 { try await writer.append(frame, badge: nil) }
+            await writer.end()
+            let part = try XCTUnwrap(TimeLapseLibrary.parts(in: folder).first)
+            let image = try await AVAssetImageGenerator(asset: AVURLAsset(url: part)).image(at: .zero).image
+            var pixels = [UInt8](repeating: 0, count: 2 * 4)
+            let context = CGContext(data: &pixels, width: 1, height: 2, bitsPerComponent: 8, bytesPerRow: 4,
+                                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            context?.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 2))
+            XCTAssertGreaterThan(pixels[0], 200, "Case \(number): red at the top")
+            XCTAssertLessThan(pixels[2], 60)
+            XCTAssertLessThan(pixels[4], 60)
+            XCTAssertGreaterThan(pixels[6], 200, "Case \(number): blue at the bottom")
+        }
+    }
+
+    // MARK: Parts that won't open
+
+    func testAPartThatWontOpenIsKeptForAnotherTry() async throws {
+        store.startRun(km: 10)
+        follow()
+        await recorder.start()
+        await study(seconds: 300)
+        recorder.stop()
+        await settle()
+        let clip = try XCTUnwrap(recorder.clips.first)
+        let parts = library.folder(for: clip, account: account)
+        let good = try XCTUnwrap(TimeLapseLibrary.parts(in: parts).first)
+        let damaged = parts.appendingPathComponent("00002.mov"), healthy = try Data(contentsOf: good)
+        try Data(healthy.reversed()).write(to: damaged)
+        store.finishRun(completed: false)
+        follow()
+        await settle()
+        let record = try XCTUnwrap(store.state.runs.first)
+        XCTAssertEqual(recorder.result(for: record), .failed)
+        XCTAssertEqual(try Data(contentsOf: good), healthy)
+        XCTAssertEqual(TimeLapseLibrary.parts(in: parts).count, 2)
+        XCTAssertNil(library.video(for: clip, account: account))
+        // It opens the next time.
+        try healthy.write(to: damaged)
+        recorder.retry(record)
+        let seconds = try await length(finishedVideo())
+        XCTAssertGreaterThan(seconds, 4)
+        XCTAssertEqual(TimeLapseLibrary.parts(in: parts), [], "Everything is in the video now")
+    }
+
+    func testACrashAtAnyMomentNeverBlocksTheRestOfTheVideo() async throws {
+        let live = folder.appendingPathComponent("live", isDirectory: true)
+        try FileManager.default.createDirectory(at: live, withIntermediateDirectories: true)
+        let writer = TimeLapseWriter(folder: live)
+        for number in 0..<30 { try await writer.append(XCTUnwrap(Self.frame(number)), badge: nil) }
+        await writer.close()
+        for number in 0..<36 {
+            try await writer.append(XCTUnwrap(Self.frame(number)), badge: nil)
+            guard number % 5 == 0 else { continue }
+            try await Task.sleep(for: .milliseconds(100))
+            let copy = folder.appendingPathComponent("crash-\(number)", isDirectory: true)
+            try FileManager.default.copyItem(at: live, to: copy)
+            let outcome = try await TimeLapseWriter.finish(copy)
+            XCTAssertEqual(outcome, .ready, "Crashed after \(number + 1) frames")
+            let seconds = try await length(TimeLapseLibrary.video(in: copy))
+            XCTAssertGreaterThanOrEqual(seconds, 0.99)
+        }
+        await writer.end()
+    }
+
+    // MARK: Music
+
+    func testWatchingAVideoLetsMusicPlayAndPutsTheSettingBack() {
+        let session = AVAudioSession.sharedInstance()
+        let before = session.category
+        TimeLapseAudio.begin()
+        XCTAssertEqual(session.category, .ambient, "Mixes with other apps")
+        TimeLapseAudio.begin()
+        TimeLapseAudio.end()
+        XCTAssertEqual(session.category, .ambient, "Another summary is still open")
+        TimeLapseAudio.end()
+        XCTAssertEqual(session.category, before)
+        XCTAssertNotEqual(before, .ambient)
     }
 
     func testNothingIsTakenUnlessTheIndicatorIsOnScreen() async {
@@ -502,6 +681,24 @@ final class TimeLapseTests: XCTestCase {
         local.removeAccountCache(for: account)
         XCTAssertEqual(library.clips(for: account), [])
         XCTAssertEqual(library.clips(for: nil), [guest])
+    }
+
+    func testImportingAGuestJourneyBringsItsVideos() async throws {
+        let journey = folder.appendingPathComponent("roam-state-v2.json")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let local = AppStore(fileURL: journey, notificationsEnabled: false)
+        let clip = try addClip(daysAgo: 1, account: nil)
+        try local.useAccount(account, importGuestProgress: true)
+        XCTAssertEqual(library.clips(for: account), [clip])
+        XCTAssertNotNil(library.video(for: clip, account: account))
+        XCTAssertEqual(library.clips(for: nil), [], "Deleting it later leaves no second copy")
+        // Without an import, and for an account that already has a journey, a guest's videos stay put.
+        try local.useAccount(nil)
+        let another = try addClip(daysAgo: 1, account: nil)
+        try local.useAccount(account, importGuestProgress: true)
+        try local.useAccount(nil)
+        try local.useAccount(UUID())
+        XCTAssertEqual(library.clips(for: nil), [another])
     }
 
     func testVideosAreLeftOutOfBackups() throws {
