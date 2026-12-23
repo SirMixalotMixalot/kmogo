@@ -4,9 +4,10 @@ Sign-in and signup failures display a native alert with an actionable message.
 Incorrect credentials, unconfirmed email, weak passwords, and rate limits have
 separate messages. A failed attempt retains the password for retry.
 
-Signed-in users choose a unique username in Friends > Choose a username. Handles
+Users choose a unique username when creating an account. Existing accounts without
+one choose it after signing in. Handles
 are normalized to lowercase and use 3–20 letters, numbers, or underscores, starting
-with a letter or number. Display names remain separate. Existing users do not
+with a letter or number. The username is the only public name. Existing users do not
 receive generated handles and are discoverable after choosing one.
 
 Friends > Find friends searches username prefixes with at least two characters.
@@ -16,7 +17,7 @@ person enables sharing. Search and profile APIs never return emails or invite co
 The previous friend-code APIs remain available to older app builds.
 
 The run setup map shows accepted friends' shared virtual positions as blue markers
-before a run starts, in both journey and explore modes. Hide friends / Show friends
+before a run starts. Hide friends / Show friends
 controls visibility. The camera initially fits your position and planned route;
 friends elsewhere remain available by panning or zooming. Markers reuse the cached
 friend list and its existing foreground refresh, without adding server requests.
@@ -57,8 +58,6 @@ second account; send and accept a request; toggle sharing; share a profile URL;
 open it both signed in and signed out; and verify browser fallback, invalid names,
 and existing recovery/group links.
 
-On the run setup map, check friend markers and the visibility button in journey
-and explore modes. Confirm pending requests and friends with sharing disabled
-have no marker, distant friends do not widen the initial route camera, and normal
-map taps still choose an explore destination. These map interactions need a signed
+On the run setup map, check friend markers and the visibility button. Confirm pending requests and friends with sharing disabled
+have no marker, and distant friends do not widen the initial route camera. These map interactions need a signed
 device or simulator UI check; the CI build only verifies compilation.

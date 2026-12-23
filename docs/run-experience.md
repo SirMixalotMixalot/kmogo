@@ -54,9 +54,8 @@ installed apps by their names. Existing scheduled unblocking remains unchanged.
 ## Validation
 
 The unit suite checks normal/background and Strict Mode timer deadlines, near-end
-grace clamping, warp deadlines, Explore labeling, and missing/saved blocking
-preferences. CI builds the app and both extensions; the manual workflow also runs
-unit tests. A simulator build does not verify Apple signing or real app shields.
+grace clamping, warp deadlines, older Explore run labeling, and missing/saved blocking
+preferences. CI builds the app and both extensions and runs the unit tests. A simulator build does not verify Apple signing or real app shields.
 Frame-store tests cover holding the current street while rendering, failed loads,
 out-of-order results, and closing during a render. Actual transition appearance
 still needs the device check below.
@@ -77,15 +76,6 @@ Device checks with an updated signed build:
   streets. Check that updates keep a stable viewer and old requests do not flash.
 - On a fresh install, grant Screen Time access, choose apps, and verify blocking
   begins with a run and releases at its end. Repeat with an explicit opt-out.
-
-## Why Explore can feel like backwards progress
-
-Explore is a free-roam detour, useful without a city destination or when choosing a
-different direction. It preserves study distance and coins, but moves the runner
-to the detour's endpoint and recalculates the remaining city route from there.
-That route can be longer. Current map taps also switch setup into Explore mode.
-Toward remains the clearest primary flow for steady progress toward a destination;
-moving Explore behind an explicit optional detour choice would avoid surprises.
 
 ## Completion references and proof
 

@@ -1,74 +1,90 @@
 # Roam
 
-**Study to run across the world.** Roam is a focus timer where every study session is a run on a real map. At your pace (default 6:00 /km), a 30-minute session is a 5K. Your runner moves along real Apple Maps routes as you study, so Waterloo → Toronto takes about a week of solid work and Toronto → Vancouver takes a whole term.
-
-Inspired by FocusFlight, Forest, and YPT, with Strava-style share cards built for Instagram stories.
+Roam is an iOS study timer where each study session is a virtual run on a real map. At the default pace (6:00 /km), 30 minutes of study is a 5K. Your runner moves along Apple Maps routes toward a city you pick. It is built with SwiftUI, with Supabase for accounts.
 
 ## Features
 
 | | |
 |---|---|
-| **Runs = study sessions** | One-tap distance chips (1K, 3K, 5K, 10K, half, marathon) or a custom session of up to 10 hours. The session length is distance × pace. |
-| **Journey runs** | Choose a destination city. Roam fetches a real walking route from Apple Maps, or a driving route if walking fails, or a great-circle line as a last resort. Each journey run moves you along it, and extra km past a city carry over. You can change your destination mid-route. |
-| **Explore runs** | Tap anywhere on the zoomable setup map, or roll a random direction 🎲. Roam finds a real walking route and fits it to exactly your distance, trimming it or making it an out-and-back. Your runner stays where the run ends, finishing near a city collects it, and your journey re-routes from the new spot. |
-| **Live run view** | A 3D satellite follow-cam tracks your animated runner and turns with the road. A live **Look Around street-view** card updates as you move, the header shows the street you're on ("Now on King St W"), and you get toasts and haptics at every km split. You can switch to an overview or the standard map. The screen stays awake during a run, and you get a notification when you finish. |
-| **Focus tracking** | Roam counts every time you leave the app. **Strict mode** ends your run if you're away for more than 60 s, and you're only credited up to the moment you left. |
-| **Coins & shop** | You earn 10 coins per km, with a +20% bonus for finishing a run (half coins if you bail). Spend them on 🚌 bus (15 km), 🚆 train (60 km), or ✈️ plane (straight to your destination) tickets. |
-| **Group runs** | Create a run that starts in X minutes and share the `roam://` link. Everyone who opens it starts and finishes at the same moment. Late joiners run the remaining part. No server needed, because the link holds the whole session. |
-| **Share cards** | 1080×1920 PNGs for IG stories in three styles: **Route** (your trail shape on a gradient), **Map** (a dark map snapshot with your route), and **Sticker** (transparent, Strava-style, to paste over your own photo). Use Share or Copy. |
-| **Passport** | Collect cities. Towns you pass through are reverse-geocoded and added automatically. Includes your run history and lifetime stats. |
-| **Accounts & friends** | Email accounts, friend codes, requests, and opt-in sharing of virtual positions and study progress through Supabase. Friends appear on the Friends and Journey maps. |
-| **Weekly board** | An optional ranking of this week's logged study time with accepted friends who also joined. See [docs/weekly-board.md](docs/weekly-board.md). |
+| **Study runs** | Pick 1K, 3K, 5K, 10K, half, marathon, or a custom session of 10 minutes to 10 hours. Session length is distance × pace. A solo session stops at your destination. You can set a private goal. |
+| **Journey** | Routes are walking directions from Apple Maps, or driving directions if walking fails. If neither works, you are asked to check your connection or choose another city. You can change destination mid-route. |
+| **Live run** | 3D follow camera, Look Around street view, street name and a message at each kilometre. A Live Activity shows the timer on the Lock Screen. See [run experience](docs/run-experience.md). |
+| **Focus** | Roam counts each time you leave the app. Strict mode (off by default) ends a run after more than 60 s away. |
+| **Coins and shop** | 10 coins per km, 20% more for finishing, half if you end early. Spend them on bus (15 km), train (60 km) or plane (to your destination) tickets. |
+| **Group runs** | Up to 12 signed-in people share a start and finish through a `roam://` link. Each follows their own route. See [group runs](docs/social-group-runs.md). |
+| **Passport and history** | Collect the cities your route passes. Search past sessions and export them again. See [passports and history](docs/passports-and-session-history.md). |
+| **Friends** | Find people by username. Sharing your virtual position and progress is opt-in. See [friend discovery](docs/friend-discovery.md). |
 
-## Cheat code 🕹️
+## What's new
 
-Go to Passport → ⚙️ Settings → **Cheat code**, enter `ROAMFAST`, and tap Redeem. This unlocks:
-
-- **Time warp** (10× / 60× / 300×) for new solo runs. At 60×, a 5K takes 30 s and an 8-hour ultra takes 8 minutes. The run is still recorded as the full study time.
-- A purple **Finish** button during runs that completes them instantly.
-- **+1,000 coins**, **Teleport to destination**, and **Add a week of sample runs**, which includes an 8-hour ultra for share-card testing.
-
-These cheats ship in every build right now. Remove them or gate them before a public release.
+- **Start city.** You choose it during onboarding. It can be changed in Settings until your first run or ride.
+- **Haptics.** Taps for start, pause, resume, each kilometre, finish, the start and end of a scheduled break, new destination and tickets. There is a switch in Settings.
+- **Runner icons and photo.** Settings → Your runner offers eight icons or a photo. Roam does not upload the photo.
+- **Five-minute breaks.** Pause starts a five-minute break, and **+5 min** extends it. No study time is logged until you tap Resume. See [pause and resume](docs/pause-resume.md).
+- **Pomodoro.** Optional automatic breaks for solo runs, 25/5 by default. Study blocks are 10 to 90 minutes and breaks 5 to 30. Tap Resume after each break. Pausing in the last minute of a block starts its break.
+- **Weekly board.** An opt-in ranking of this week's study time among friends who joined. See [weekly board](docs/weekly-board.md).
+- **Diagnostics.** Failures and crash notes are kept on the device. Account → Share diagnostics shows them. See [diagnostics](docs/diagnostics.md).
+- **Share cards.** 1080×1920 PNGs that lead with study time, then virtual distance and a city stamp. Styles are Route, Map and Sticker (transparent). Share, copy or save to Files.
+- **Run summary.** A map of the session's route sits behind it when the map can be loaded.
 
 ## Running it
 
-Requires Xcode with Swift 6.1 or later (CI uses Xcode 27). The deployment target is iOS 17.
+Use Xcode 26 or later (CI uses Xcode 27). The app targets iOS 17.
 
 ```sh
-open Roam.xcodeproj        # then ⌘R on any iPhone simulator
-# or
+open Roam.xcodeproj        # then ⌘R on an iPhone simulator
+# or, using the name of a simulator you have
 xcodebuild -project Roam.xcodeproj -scheme Roam -destination 'platform=iOS Simulator,name=iPhone 15 Pro' test
 ```
 
-Routing uses MapKit, so you don't need an API key. The simulator needs network access to fetch routes.
+Routing uses MapKit, so there is no API key. Fetching routes needs a network connection.
 
-**Demo data (Debug builds only).** Add these launch arguments under Scheme → Run → Arguments:
+CI builds the app and runs the unit tests for pull requests into `main`, `MP2-Roam` and `bk/**`, pushes to `MP2-Roam` and `bk/login`, and manual runs. A separate workflow tests the SQL for pull requests into `main` and `bk/**`.
 
-- `-demo`: on a fresh install, seeds a profile, a real Waterloo → Montréal route, and four past runs, including an 8-hour "finals season" ultra
-- `-demoRun`: also starts a 5K immediately
-- `-demoSummary`: opens the share card for the 8-hour run
-- `-tab N`: opens tab N (0 Run, 1 Journey, 2 Shop, 3 Passport, 4 Friends)
+### Demo data (Debug builds)
 
-## Accounts and friends
+Add launch arguments under Scheme → Run → Arguments. `-demo` only works on a fresh install, and every flag above `-tab N` in this table needs it.
 
-Open Passport → Account or Friends → Account to create an email account. Confirm the email, then sign in. A profile is created on the first authenticated connection. New accounts start with progress sharing off.
+| Argument | Effect |
+|---|---|
+| `-demo` | Makes a profile in Waterloo, a route to Montréal and four past runs, including an 8-hour one |
+| `-demoHome <cityID>` | Starts somewhere else, such as `toronto` |
+| `-noSamples` | Skips the route and past runs |
+| `-warp <n>` | Speeds up new solo runs n times |
+| `-demoRun` | Starts a 5K (needs the route, so not with `-noSamples`) |
+| `-demoSummary` | Opens the summary of the longest run |
+| `-demoLobby` | Opens a group lobby |
+| `-exportCards` | Writes the longest run's share cards to Documents |
+| `-tab N` | Opens tab N (0 Run, 1 Journey, 2 Shop, 3 Passport, 4 Friends). Does not need `-demo` |
+| `-cleanRun`, `-marketing` | Hide the run overlays, or only the cheat controls. Do not need `-demo` |
 
-Backend.swift contains the `roam-dev` project URL and publishable client key. Supabase manages session persistence in Keychain and token refresh. Row Level Security and authenticated database functions enforce access to profiles, friendships, and progress.
+### Cheat code
 
-To test with two people, exchange codes in Friends, send and accept a request, then enable sharing. The Friends and Journey maps show the shared virtual position. The app refreshes while foregrounded every 15 seconds, and publishes study totals and the active virtual run position. Pull down on Friends to refresh manually.
+In Xcode and TestFlight builds, go to Passport → gear → Cheat code and enter `ROAMFAST`. It unlocks time warp (10×, 60×, 300×), a Finish button during runs, extra coins, teleport and sample runs. App Store builds do not offer it.
 
-Each account has a separate journey file on the device. At sign-in, the optional guest import copies the guest journey only when that account has no existing local journey. Whole-journey transfer between devices and iPhone/macOS sync remain future work. Shared progress is the latest snapshot published by a signed-in device.
+## Accounts and backend
 
-Supabase's default email sender delivers confirmation emails to organization team members only. For other testers, configure a custom SMTP provider under Authentication → Emails. See [Supabase SMTP setup](https://supabase.com/docs/guides/auth/auth-smtp). Confirming the email in a browser is sufficient, then return to the app to sign in.
+Create an account from Passport or Friends, confirm the email, then sign in. Each account needs a unique username. Progress sharing starts off. Each account has its own journey file on the device, and whole journeys do not sync between devices.
 
-Pushes and pull requests run the simulator build check. A manual run of **Roam iOS Build** also runs the unit tests, including account cache isolation and virtual progress snapshots.
+`Backend.swift` holds the `roam-dev` project URL and publishable key. SQL migrations are in `supabase/migrations/` and their tests in `supabase/tests/`. Supabase's default email sender only delivers to members of the Supabase organization. For other testers, set up [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp).
 
-Group-run links can be tested in the simulator with:
-`xcrun simctl openurl booted "roam://group?id=abc123&host=Sam&start=$(($(date +%s)+60))&km=5&pace=360"`
+More: [usernames](docs/public-usernames.md), [password recovery and AutoFill](docs/account-recovery-and-autofill.md), [account deletion](docs/account-deletion.md), [crew history](docs/crew-history.md).
+
+A timer-only group link for simulator testing:
+
+```sh
+xcrun simctl openurl booted "roam://group?id=abc123&host=Sam&start=$(($(date +%s)+60))&km=5&pace=360"
+```
+
+## App blocking
+
+Run setup and Settings include **Block distracting apps**. You grant Screen Time access and pick apps, categories or websites in Apple's picker. Blocking lifts during breaks and when a run ends. The RoamMonitor extension lifts it at the scheduled time even if Roam is suspended.
+
+The simulator shows a labelled demo prompt and sample apps, and restricts nothing. Real blocking needs a signed iPhone and Family Controls on `com.roamstudy.Roam` and `com.roamstudy.Roam.Monitor`. See [iPhone signing](docs/iphone-development-signing.md). Distribution also needs [Apple's approval](https://developer.apple.com/documentation/FamilyControls/requesting-the-family-controls-entitlement).
 
 ## Launch videos (Remotion)
 
-`marketing/launch-video/` is a [Remotion](https://www.remotion.dev) project with two 1080×1920, 30 fps launch videos. Both use the same real app footage. Every cut and animation sits on the song's bar/beat grid.
+`marketing/launch-video/` is a [Remotion](https://www.remotion.dev) project with two 1080×1920, 30 fps launch videos. Both use the same app footage, cut to the song's beat.
 
 | Composition | Song | Cut | Look |
 |---|---|---|---|
@@ -91,40 +107,28 @@ npm run render            # → out/roam-launch.mp4 and out/roam-launch-molly-ta
 
 Each video is a "cut" in `src/cuts.tsx`: the song, the bar it starts on, its length, a look, and a scene list laid out in bars. Adding a version for another song means analyzing it, picking the bars, and writing a new cut. The songs and captured footage are gitignored.
 
+**Before rendering new footage:** the videos still have an Explore scene (`ExploreScene` in `src/scenes.tsx`) that uses `screens/explore.png`. Explore runs were removed and the script no longer captures that screen, so replace that scene in the `features` list in `src/cuts.tsx` first.
+
 Using commercial songs in public posts needs a license. Instagram and TikTok can also mute uploads that contain them. The alternative is to render without audio (`npx remotion render <id> out/silent.mp4 --muted`) and add the track from the platform's own music library: start HEADLOCK at 0:59.1 or MOLLY TALK at 0:22.4 and the cuts line up.
 
 ## Code map
 
 ```
 Roam/
-  RoamApp.swift            App entry, root navigation, full-screen run flow, shared components
-  Model/
-    Models.swift           City, Leg, RunRecord, ActiveRun, GroupInvite, Transit, GameState, formatting
-    AppStore.swift         All game rules (distance credit, coins, arrivals, strict mode, shop) + JSON persistence
-    Geo.swift              Haversine, great circles, polyline thinning, Track (position at km / slicing)
-    Cities.swift           Destination catalogue
-  Services/Services.swift  MapKit routing, reverse geocoding, notifications, map snapshots
-  Views/                   Onboarding, RunSetup, ActiveRun (+ group lobby), RunSummary, ShareCard, Journey, Shop, Passport
-RoamTests/                 Unit tests for geo math, invite links, and game rules
+  RoamApp.swift   App entry, root navigation, run flow, shared components
+  Model/          Game rules (AppStore), saved types, cities, accounts, group runs
+  Services/       Routing, notifications, app blocking, haptics, diagnostics, Live Activity
+  Views/          Screens and share cards
+RoamMonitor/      Lifts app blocking at the scheduled time
+RoamWidgets/      Live Activity
+Shared/           Code used by the app and the widget
+RoamTests/        Unit tests
+supabase/         Migrations and SQL tests
 ```
 
-The state is a single `Codable` `GameState`. It's saved as JSON in Application Support after every change, and an in-progress run survives an app relaunch.
+The journey is one `Codable` `GameState`, saved as JSON in Application Support after each change. A run in progress survives a relaunch.
 
-## Next steps
+## Not built yet
 
-- **Live Activity / Dynamic Island** for the run timer (needs a widget extension target).
-- **Universal links** (`https://roam.app/g/...`) so invites are tappable inside Instagram DMs and other apps that block custom schemes.
-- **Backend for group runs** (CloudKit or Firebase) to show who's in the lobby and a live leaderboard.
-- **Direct "Share to Instagram Stories"** through the `instagram-stories://` pasteboard API. This needs a Meta app ID.
-- **Trails** (an AllTrails-style catalogue), more cities, and cosmetics for the runner.
-
-
-## App blocking
-
-Run setup and Settings include **Block distracting apps**. Grant individual Screen Time access, then choose apps, categories, or websites with Apple’s private picker. Selections persist on this device. Blocking applies to solo and group runs, and clears on completion, early exit, or reset. The RoamMonitor Device Activity extension clears restrictions at the scheduled finish even when Roam is suspended. If scheduling fails, Roam leaves apps available and shows an error.
-
-Enable Family Controls for both `com.roamstudy.Roam` and `com.roamstudy.Roam.Monitor` in your developer account and regenerate provisioning profiles. Both targets use `Config/Roam.entitlements`. Distribution requires Apple’s Family Controls approval for both identifiers: https://developer.apple.com/documentation/FamilyControls/requesting-the-family-controls-entitlement
-
-Validate on a signed physical iPhone: grant/deny access, choose apps and categories, complete a short and long run with Roam backgrounded, end a run early, relaunch during a run, and reset progress. Confirm shields disappear after each finish. Also check group runs and time-warp runs. Strict mode still ends runs after an absence of over 60 seconds when you return to Roam.
-
-**Simulator UI demo.** In the simulator, app blocking uses a clearly labeled demo permission prompt and a sample-app picker instead of calling Screen Time authorization. Enable the toggle, choose “Allow demo access,” select sample apps, and start a run to see the “Demo blocking active” badge. Ending the run clears that state. Demo access and sample selections reset when the app process restarts. No real apps are restricted; physical-device builds continue using Apple’s authorization and picker.
+- Universal links for group invites (profile links already use them).
+- Direct sharing to Instagram Stories.
