@@ -107,7 +107,7 @@ struct SettingsView: View {
     @Environment(AppStore.self) private var store
     @Environment(AccountStore.self) private var account: AccountStore?
     @Environment(\.dismiss) private var dismiss
-    @State private var confirmReset = false
+    @State var confirmReset = false
     @State private var code = ""
     @State private var codeRejected = false
     @State private var addingRuns = false

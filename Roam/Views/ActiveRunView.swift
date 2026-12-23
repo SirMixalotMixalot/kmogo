@@ -7,8 +7,9 @@ struct ActiveRunView: View {
     let run: ActiveRun
     private let track: Track
 
-    init(run: ActiveRun) {
+    init(run: ActiveRun, confirmEnd: Bool = false) {
         self.run = run
+        _confirmEnd = State(initialValue: confirmEnd)
         let track = Track(run.route)
         self.track = track
         // Start already locked onto the runner, so the map never reports a far-out "automatic" zoom.
@@ -37,7 +38,7 @@ struct ActiveRunView: View {
     @State private var streetName: String?
     @State private var toast: String?
     @State private var lastWholeKm = -1
-    @State private var confirmEnd = false
+    @State private var confirmEnd: Bool
     @State private var browsing: BrowsingScene?
 
     private var leg: Leg? {
