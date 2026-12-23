@@ -161,7 +161,7 @@ struct RunSetupView: View {
             if preset == .custom {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
-                        Text("Study for \(Fmt.duration(customMinutes * 60))").font(.subheadline.bold())
+                        Text("Study for \(Fmt.duration(store.durationFor(km: km)))").font(.subheadline.bold())
                         Spacer()
                         Text("\(Fmt.km(km, digits: 1)) km").monospacedDigit().foregroundStyle(.secondary)
                     }
@@ -176,12 +176,11 @@ struct RunSetupView: View {
     }
 
     private func chip(_ p: RunPreset) -> some View {
-        let km = p.km(pace: store.pace, customMinutes: customMinutes)
-        let time = Fmt.duration(store.durationFor(km: km))
+        let detail = p.detail(pace: store.pace, customMinutes: customMinutes, remainingKm: p == preset ? leg?.remainingKm : nil)
         return Button { preset = p } label: {
-            DistanceChip(title: p.title, subtitle: p == .fortyFive ? "\(Fmt.km(km, digits: 1)) km" : time, selected: p == preset)
+            DistanceChip(title: p.title, subtitle: detail, selected: p == preset)
         }.buttonStyle(.plain)
-            .accessibilityLabel(p == .fortyFive ? "45 minutes of study, \(Fmt.km(km, digits: 1)) kilometres" : "\(p.title), \(time) of study")
+            .accessibilityLabel("\(p.title), \(detail)")
             .accessibilityValue(p == preset ? "Selected" : "")
     }
 

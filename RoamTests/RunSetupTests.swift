@@ -38,6 +38,25 @@ final class RunSetupTests: XCTestCase {
         XCTAssertEqual(RunPreset.custom.km(pace: 360, customMinutes: 90), 15)
     }
 
+    func testAShortRouteShowsTheLengthYouWillReallyGet() async throws {
+        func detail(_ preset: RunPreset, _ remaining: Double?) -> String {
+            preset.detail(pace: 360, customMinutes: 600, remainingKm: remaining)
+        }
+        XCTAssertEqual(detail(.custom, 67.2), "6h 43m")
+        XCTAssertEqual(detail(.custom, 200), "10h")
+        XCTAssertEqual(detail(.tenK, 5.75), "34 min")
+        XCTAssertEqual(detail(.tenK, nil), "1h")
+        XCTAssertEqual(detail(.fortyFive, 100), "7.5 km")
+        XCTAssertEqual(detail(.fortyFive, 5), "30 min")
+
+        let store = await store(routeKm: 67.2)
+        defaults.set(RunPreset.custom.rawValue, forKey: RunLengthPreferences.presetKey)
+        defaults.set(600.0, forKey: RunLengthPreferences.minutesKey)
+        for look in SnapshotLook.allCases {
+            try await snapshot("setup-short-route", look, size: CGSize(width: 393, height: 1500), wait: 1) { setup(store) }
+        }
+    }
+
     /// Start sits above the tab bar without scrolling, and the last length is still chosen.
     func testSetupRendering() async throws {
         let store = await store()

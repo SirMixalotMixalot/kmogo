@@ -455,6 +455,13 @@ enum RunPreset: String, CaseIterable, Identifiable {
         km ?? (self == .fortyFive ? 45 : customMinutes) * 60 / Double(pace)
     }
 
+    /// Small text on the choice. When the route is shorter than the choice, it says how long the run will really be.
+    func detail(pace: Int, customMinutes: Double, remainingKm: Double?) -> String {
+        let full = km(pace: pace, customMinutes: customMinutes)
+        let km = min(full, remainingKm ?? full)
+        return self == .fortyFive && km == full ? "\(Fmt.km(km, digits: 1)) km" : Fmt.duration(km * Double(pace))
+    }
+
     static func name(forKm km: Double) -> String {
         for p in allCases where p.km != nil && abs(p.km! - km) < 0.01 {
             return p == .half ? "half marathon" : (p == .marathon ? "marathon" : p.title)
