@@ -107,6 +107,7 @@ struct StudyTimeLine: View {
                 total(StudyPeriod.week.current, week)
             }
             .font(.subheadline)
+            .padding(.bottom, 20)
         }
     }
 

@@ -33,8 +33,13 @@ struct RunSetupView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    TimelineView(.everyMinute) { _ in StudyTimeLine(runs: store.state.runs, now: store.clock()) }
-                    mapCard
+                    // No spacing here: with nothing studied this week, the line would leave a gap.
+                    VStack(alignment: .leading, spacing: 0) {
+                        TimelineView(.everyMinute) { _ in
+                            StudyTimeLine(runs: store.state.runs, now: store.clock())
+                        }
+                        mapCard
+                    }
                     destinationCard
                     if let leg, leg.mode != .greatCircle {
                         Text("Keep moving toward \(leg.to.name). Your next run starts exactly where you left off.")
