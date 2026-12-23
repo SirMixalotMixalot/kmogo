@@ -38,8 +38,11 @@ struct FriendsView: View {
                                     }
                                 }
                             }
-                            Button(profile.username == nil ? "Choose a username" : "Edit username") {
-                                showUsernameEditor = true
+                            if profile.username == nil {
+                                Button("Choose a username") { showUsernameEditor = true }
+                                    .buttonStyle(.primaryAction).listRowSeparator(.hidden)
+                            } else {
+                                Button("Edit username") { showUsernameEditor = true }
                             }
                             if let username = profile.username, let link = ProfileLink(username: username) {
                                 ShareLink("Share your profile", item: link.url)

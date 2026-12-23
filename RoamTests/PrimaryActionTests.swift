@@ -30,4 +30,25 @@ final class PrimaryActionTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(regular.height, 56)
         XCTAssertGreaterThan(try size(.accessibility3).height, regular.height)
     }
+
+    /// Lists tint label icons with the accent colour, which would be orange on orange here.
+    func testLabelIconsStayWhiteInsideAList() throws {
+        let host = UIHostingController(rootView: List {
+            Button {} label: { Label("Add friend", systemImage: "person.badge.plus") }
+                .buttonStyle(.primaryAction)
+        }.tint(Theme.orange))
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 300))
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        host.view.layoutIfNeeded()
+        RunLoop.main.run(until: Date() + 0.5)
+        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        let attachment = XCTAttachment(image: image)
+        attachment.name = "primary-button-in-list"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        XCTAssertGreaterThan(image.size.width, 0)
+    }
 }

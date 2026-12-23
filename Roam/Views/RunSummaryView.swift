@@ -165,13 +165,13 @@ struct RunSummaryView: View {
     private var shareButtons: some View {
         VStack(spacing: 12) {
             if let result = exporter.result {
+                ShareLink(item: ShareablePNG(data: result.data),
+                          preview: SharePreview("My Roam study run (PNG)", image: Image(uiImage: result.image))) {
+                    Label("Share PNG", systemImage: "square.and.arrow.up")
+                }
+                .buttonStyle(.primaryAction)
+                .accessibilityHint("Shares your study-run recap as a PNG image.")
                 HStack(spacing: 12) {
-                    ShareLink(item: ShareablePNG(data: result.data),
-                              preview: SharePreview("My Roam study run (PNG)", image: Image(uiImage: result.image))) {
-                        Label("Share PNG", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .accessibilityHint("Shares your study-run recap as a PNG image.")
                     Button {
                         UIPasteboard.general.setData(result.data, forPasteboardType: UTType.png.identifier)
                         copied = true
@@ -181,14 +181,15 @@ struct RunSummaryView: View {
                     }
                     .buttonStyle(.bordered)
                     .accessibilityHint("Copies the PNG image to the clipboard.")
+                    Button {
+                        saveDocument = RecapPNGDocument(data: result.data)
+                        saveFilename = result.filename
+                        saving = true
+                    } label: {
+                        Label("Save to Files", systemImage: "square.and.arrow.down").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
                 }
-                Button {
-                    saveDocument = RecapPNGDocument(data: result.data)
-                    saveFilename = result.filename
-                    saving = true
-                } label: {
-                    Label("Save PNG to Files", systemImage: "square.and.arrow.down").frame(maxWidth: .infinity)
-                }.buttonStyle(.bordered)
             }
         }
         .controlSize(.large)

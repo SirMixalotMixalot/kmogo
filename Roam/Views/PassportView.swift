@@ -5,15 +5,21 @@ struct PassportView: View {
     @Environment(AccountStore.self) private var account
     @State private var selected: RunRecord?
     @State private var showSettings = false
+    @State private var showAccount = false
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
                     profileHeader
-                    NavigationLink { AccountView() } label: {
-                        Label(account.session == nil ? "Sign in or create an account" : "Account",
-                              systemImage: "person.crop.circle")
+                    if account.session != nil {
+                        NavigationLink { AccountView() } label: { Label("Account", systemImage: "person.crop.circle") }
+                    }
+                }
+                if account.session == nil {
+                    Section {
+                        Button("Sign in or create an account") { showAccount = true }
+                            .buttonStyle(.primaryAction).primaryActionRow()
                     }
                 }
 
@@ -60,6 +66,7 @@ struct PassportView: View {
 
             }
             .navigationTitle("Passport")
+            .navigationDestination(isPresented: $showAccount) { AccountView() }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showSettings = true } label: { Image(systemName: "gearshape") }

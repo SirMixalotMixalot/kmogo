@@ -11,6 +11,7 @@ struct PrimaryActionStyle: ButtonStyle {
             .font(.system(.title3, design: .rounded, weight: .heavy))
             .multilineTextAlignment(.center)
             .foregroundStyle(isEnabled ? Color.white : Color.secondary)
+            .listItemTint(isEnabled ? .white : .secondary) // Lists would otherwise tint label icons.
             .padding(.horizontal, 16).padding(.vertical, 12)
             .frame(maxWidth: .infinity, minHeight: 56)
             .background(isEnabled ? AnyShapeStyle(Theme.action) : AnyShapeStyle(.quaternary),

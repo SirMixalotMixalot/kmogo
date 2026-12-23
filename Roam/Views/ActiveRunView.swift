@@ -554,8 +554,14 @@ struct LobbyView: View {
                             Text("Choose where your runner is heading").font(.headline)
                             Text("The crew shares a timer. Everyone keeps their own city journey.")
                                 .font(.subheadline).foregroundStyle(.secondary)
-                            Button("Choose my destination") { showDestination = true }
-                                .buttonStyle(.primaryAction)
+                            // Joining comes first; this becomes the main action once that's done.
+                            if canStart {
+                                Button("Choose my destination") { showDestination = true }.buttonStyle(.primaryAction)
+                            } else {
+                                Button { showDestination = true } label: {
+                                    Text("Choose my destination").frame(maxWidth: .infinity)
+                                }.buttonStyle(.bordered).controlSize(.large)
+                            }
                         }
                     }
                     if invite.isSocial {

@@ -17,8 +17,8 @@ struct ForgotPasswordView: View {
                     Section {
                         Label("Check your email", systemImage: "envelope.badge").font(.headline)
                         Text(account.notice ?? "If an account exists for this email, we sent a reset link.")
-                        Button("Done") { dismiss() }
                     }
+                    Section { Button("Done") { dismiss() }.buttonStyle(.primaryAction).primaryActionRow() }
                 } else {
                     Section {
                         TextField("Account email", text: $email)
