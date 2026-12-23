@@ -311,14 +311,8 @@ struct ActiveRunView: View {
     @ViewBuilder private func breakStatus(now: Date) -> some View {
         let left = run.breakEndsAt.map { $0.timeIntervalSince(now) } ?? 0
         HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                let name = run.isOnScheduledBreak ? "Break \(run.breaksTaken ?? 1) of \(run.plannedBreaks)" : "Break"
-                Label(left > 0 ? "\(name): \(Fmt.clock(left.rounded(.up))) left" : "Break’s over",
-                      systemImage: left > 0 ? "cup.and.saucer.fill" : "bell.fill")
-                    .font(.subheadline.bold()).monospacedDigit()
-                Text(left > 0 ? "Your selected apps are available." : "Tap Resume when you’re ready to study.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
+            Text(left > 0 ? "Your selected apps are available." : "No study time is logged until you resume.")
+                .font(.caption).foregroundStyle(.secondary)
             Spacer(minLength: 0)
             if run.canExtendBreak {
                 Button("+5 min") { store.extendBreak() }
@@ -335,20 +329,7 @@ struct ActiveRunView: View {
     private func panel(now: Date) -> some View {
         let fraction = run.fraction(at: now)
         return VStack(spacing: 12) {
-            VStack(spacing: 0) {
-                Text(Fmt.clock(run.remaining(at: now)))
-                    .font(.system(size: 60, weight: .heavy, design: .rounded).monospacedDigit())
-                    .contentTransition(.numericText(countsDown: true))
-                HStack(spacing: 6) {
-                    Text(run.isPaused
-                         ? (run.group == nil ? "paused · no study time is being logged" : "until the group finishes · paused")
-                         : (run.group == nil ? "of study time left" : "until the group finishes"))
-                    if run.warp > 1, !marketing {
-                        Text("⏩ \(Int(run.warp))× warp").font(.caption.bold()).foregroundStyle(Theme.orange)
-                    }
-                }
-                .font(.subheadline).foregroundStyle(.secondary)
-            }
+            RunTimer(run: run, now: now, showsWarp: !marketing)
             LegProgressBar(fraction: fraction)
             if let goal = run.studyGoal {
                 Label(goal, systemImage: "target")
