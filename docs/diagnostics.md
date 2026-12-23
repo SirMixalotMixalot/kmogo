@@ -53,8 +53,9 @@ share it. **Clear** empties the list.
 3. Select a crash for its symbolicated stack, or **Open in Project** to jump to the
    line. Match the build number with a tester's report.
 
-Organizer covers TestFlight and App Store builds, only from people who share
-analytics with developers, and can take a day or more. Upload symbols with each
+Organizer covers TestFlight and App Store builds. TestFlight crashes always arrive;
+App Store crashes come only from people who share analytics with developers. Reports
+can take a day or more. Upload symbols with each
 archive or the stacks will be unreadable.
 
 ## Logs in Console
