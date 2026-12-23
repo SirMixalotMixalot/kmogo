@@ -277,15 +277,11 @@ private struct TimeLapseVideo: View {
             .frame(width: 360 * 9 / 16, height: 360)
             .clipShape(RoundedRectangle(cornerRadius: 16))
             .onAppear {
-                TimeLapseAudio.begin()
+                guard player == nil else { return }
+                TimeLapseAudio.mixWithOthers()
                 let player = AVPlayer(url: url)
                 player.isMuted = true
                 self.player = player
-            }
-            .onDisappear {
-                player?.pause()
-                player = nil
-                TimeLapseAudio.end()
             }
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 12) { actions }
@@ -341,27 +337,19 @@ private struct TimeLapsePlayer: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: AVPlayerViewController, context: Context) {
         if controller.player !== player { controller.player = player }
     }
+
+    // Not `onDisappear`: opening the video full screen may trigger that, which would blank it.
+    static func dismantleUIViewController(_ controller: AVPlayerViewController, coordinator: ()) {
+        controller.player?.pause()
+        controller.player = nil
+    }
 }
 
-/// Lets music keep playing while a silent video is on screen, then puts Roam's audio setting back.
-@MainActor
+/// Lets music keep playing while a silent video is on screen. Roam plays no other sound, so this is left on:
+/// switching back could itself interrupt the music.
 enum TimeLapseAudio {
-    private static var viewers = 0
-    private static var previous: (category: AVAudioSession.Category, mode: AVAudioSession.Mode, options: AVAudioSession.CategoryOptions)?
-
-    static func begin() {
-        viewers += 1
-        guard viewers == 1 else { return }
-        let session = AVAudioSession.sharedInstance()
-        previous = (session.category, session.mode, session.categoryOptions)
-        try? session.setCategory(.ambient, mode: .default)
-    }
-
-    static func end() {
-        viewers -= 1
-        guard viewers == 0, let last = previous else { return }
-        previous = nil
-        try? AVAudioSession.sharedInstance().setCategory(last.category, mode: last.mode, options: last.options)
+    static func mixWithOthers() {
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default)
     }
 }
 

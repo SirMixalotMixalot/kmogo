@@ -377,10 +377,12 @@ final class TimeLapseTests: XCTestCase {
         // Portrait, both landscapes, upside down: what the two cameras report on most iPhones.
         for (front, back) in [(90, 90), (180, 0), (0, 180), (270, 270)] as [(CGFloat, CGFloat)] {
             XCTAssertEqual(TimeLapseAngle.portrait(front: front, back: back), 90)
-            // The same with a front camera mounted a quarter turn away, either way round.
+            // The same with a front camera mounted in portrait.
             XCTAssertEqual(TimeLapseAngle.portrait(front: (front + 270).truncatingRemainder(dividingBy: 360), back: back), 0)
-            XCTAssertEqual(TimeLapseAngle.portrait(front: (front + 90).truncatingRemainder(dividingBy: 360), back: back), 180)
         }
+        // Read before the phone knows how it is held: fall back to the usual angle, never upside down.
+        XCTAssertEqual(TimeLapseAngle.portrait(front: 0, back: 0), 90)
+        XCTAssertEqual(TimeLapseAngle.portrait(front: 180, back: 90), 90)
     }
 
     /// Draws an upright scene, red at the top and blue at the bottom, then turns it as a camera would.
@@ -472,17 +474,9 @@ final class TimeLapseTests: XCTestCase {
 
     // MARK: Music
 
-    func testWatchingAVideoLetsMusicPlayAndPutsTheSettingBack() {
-        let session = AVAudioSession.sharedInstance()
-        let before = session.category
-        TimeLapseAudio.begin()
-        XCTAssertEqual(session.category, .ambient, "Mixes with other apps")
-        TimeLapseAudio.begin()
-        TimeLapseAudio.end()
-        XCTAssertEqual(session.category, .ambient, "Another summary is still open")
-        TimeLapseAudio.end()
-        XCTAssertEqual(session.category, before)
-        XCTAssertNotEqual(before, .ambient)
+    func testWatchingAVideoLetsMusicPlay() {
+        TimeLapseAudio.mixWithOthers()
+        XCTAssertEqual(AVAudioSession.sharedInstance().category, .ambient, "Mixes with other apps")
     }
 
     func testNothingIsTakenUnlessTheIndicatorIsOnScreen() async {

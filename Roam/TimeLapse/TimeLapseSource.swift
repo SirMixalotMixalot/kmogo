@@ -33,9 +33,11 @@ enum TimeLapseAngle {
 
     /// Before iOS 27 the system only gives angles for how the phone is held right now. Turning the phone
     /// moves the two cameras' angles in opposite directions, so together they cancel that out. The back
-    /// camera needs the usual angle on every iPhone.
+    /// camera needs the usual angle on every iPhone. Any other answer means the phone's position hasn't been
+    /// read yet, and using it would record upside down.
     static func portrait(front: CGFloat, back: CGFloat) -> CGFloat {
-        (front + back - usual + 720).truncatingRemainder(dividingBy: 360)
+        let angle = (front + back - usual + 720).truncatingRemainder(dividingBy: 360)
+        return angle == 0 ? 0 : usual
     }
 
     /// Clockwise turn for a frame that still arrives wider than tall: undo a wrong quarter turn, or make a missing one.
