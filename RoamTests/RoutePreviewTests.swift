@@ -74,6 +74,29 @@ final class RoutePreviewTests: XCTestCase {
         XCTAssertEqual(covered.message(pace: 360), "The real route is 131.2 km. You’ve already run far enough to get there.")
     }
 
+    /// Whatever the preview promises about arriving is what confirming does, from rest and mid-route.
+    func testThePreviewAndTheJourneyAgreeOnArriving() async throws {
+        for (banked, arrives) in [(131.2, true), (131.17, true), (131.1, false), (0, false)] {
+            for midRoute in [false, true] {
+                let store = app()
+                if midRoute {
+                    await store.setDestination(hamilton)
+                    store.state.currentLeg?.progressKm = 10
+                }
+                store.state.bankedKm = banked
+                let found = await store.previewRoute(to: niagara)
+                let preview = try XCTUnwrap(found)
+                XCTAssertEqual(preview.message(pace: 360).contains("far enough"), arrives, "\(banked) km")
+                await store.changeDestination(niagara, preview: preview)
+                XCTAssertEqual(store.state.currentLeg == nil, arrives, "\(banked) km, mid-route \(midRoute)")
+                XCTAssertEqual(store.state.currentCity?.id == "niagara", arrives)
+            }
+        }
+        // A route shorter than the tolerance still needs some distance run.
+        let short = RoutePreview(city: niagara, start: niagara.coordinate, route: RouteResult(path: [], km: 0.04, mode: .foot), bankedKm: 0)
+        XCTAssertFalse(short.message(pace: 360).contains("far enough"))
+    }
+
     func testAMissingRoadLeavesTheJourneyAloneAndSaysWhy() async {
         let store = app()
         store.routeProvider = { _, _ in .unavailable }

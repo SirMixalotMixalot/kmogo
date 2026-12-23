@@ -277,7 +277,7 @@ final class AppStore {
         leg.progressKm = used
         state.bankedKm -= used
         let stamps = used > 0 ? collectCities(along: leg.slice(fromKm: 0, toKm: used), at: clock()) : []
-        if leg.isComplete {
+        if leg.isComplete || Leg.arrives(movedKm: used, remainingKm: leg.remainingKm) {
             arrive(leg, stamps: stamps)
         } else {
             state.currentLeg = leg
@@ -313,8 +313,11 @@ final class AppStore {
         replacement.progressKm = used
         state.bankedKm -= used
         let stamps = used > 0 ? collectCities(along: replacement.slice(fromKm: 0, toKm: used), at: clock()) : []
-        if replacement.isComplete { arrive(replacement, stamps: stamps) }
-        else { state.currentLeg = replacement }
+        if replacement.isComplete || Leg.arrives(movedKm: used, remainingKm: replacement.remainingKm) {
+            arrive(replacement, stamps: stamps)
+        } else {
+            state.currentLeg = replacement
+        }
     }
 
     private func makeSpot(at c: Coordinate, name: String? = nil) async -> City {
@@ -395,8 +398,7 @@ final class AppStore {
         let stamps = stamps + collectCities(along: leg.slice(fromKm: leg.progressKm, toKm: leg.progressKm + moved), at: clock())
         leg.progressKm += moved
         state.bankedKm += km - moved
-        // Don't leave a few metres that would need their own few-second run.
-        if leg.isComplete || (moved > 0 && leg.remainingKm < Self.arrivalToleranceKm) {
+        if leg.isComplete || Leg.arrives(movedKm: moved, remainingKm: leg.remainingKm) {
             arrive(leg, stamps: stamps)
         } else {
             state.currentLeg = leg
