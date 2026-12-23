@@ -32,9 +32,9 @@ enum IdentityGate: Equatable {
     case open, account, username
 
     static func resolve(hasSession: Bool, profileLoaded: Bool, username: String?, cachedUsername: String?,
-                        hasJourney: Bool, hasActiveRun: Bool) -> IdentityGate {
-        // Never hide a running timer behind account setup.
-        guard hasSession, !hasActiveRun else { return .open }
+                        hasJourney: Bool, hasOpenRun: Bool) -> IdentityGate {
+        // Never hide a running timer, or the recap it just produced, behind account setup.
+        guard hasSession, !hasOpenRun else { return .open }
         // Ask for a username only once the server confirms there isn't one. An existing
         // runner who updates while offline keeps their journey and is asked later.
         if profileLoaded { return username == nil ? .username : .open }
@@ -54,7 +54,8 @@ struct RootView: View {
     private var identityGate: IdentityGate {
         .resolve(hasSession: account.session != nil, profileLoaded: account.profile != nil,
                  username: account.profile?.username, cachedUsername: store.publicUsername,
-                 hasJourney: store.state.profile != nil, hasActiveRun: store.state.activeRun != nil)
+                 hasJourney: store.state.profile != nil,
+                 hasOpenRun: store.state.activeRun != nil || store.finishedRunID != nil)
     }
 
     private var showFlow: Binding<Bool> {

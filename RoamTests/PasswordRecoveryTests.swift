@@ -101,6 +101,18 @@ final class PasswordRecoveryTests: XCTestCase {
         XCTAssertEqual(try body(of: request)["type"] as? String, "signup")
     }
 
+    func testAFailedResendKeepsTheResendButton() async {
+        RecoveryHTTPStub.state.respond(to: "POST /auth/v1/token", status: 400,
+            json: ["error_code": "email_not_confirmed", "msg": "Email not confirmed"])
+        await account.signIn(email: "runner@example.com", password: "strong-password", importJourney: false, store: store)
+        RecoveryHTTPStub.state.respond(to: "POST /auth/v1/resend", status: 429,
+            json: ["error_code": "over_email_send_rate_limit", "msg": "Wait before requesting another email."])
+        let sent = await account.resendConfirmation(email: "runner@example.com")
+        XCTAssertFalse(sent)
+        XCTAssertNotNil(account.errorMessage)
+        XCTAssertTrue(account.needsEmailConfirmation)
+    }
+
     func testSavedUsernameAppliesEvenWhenTheFollowingRefreshFails() async throws {
         try await recover()
         RecoveryHTTPStub.state.respond(to: "POST /rest/v1/rpc/roam_set_username", status: 200, json: [:])

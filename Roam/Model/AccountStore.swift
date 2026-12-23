@@ -120,13 +120,17 @@ final class AccountStore {
     /// A lost or expired confirmation email must not strand the username it reserved.
     @discardableResult
     func resendConfirmation(email: String) async -> Bool {
-        await perform {
+        let wasNeeded = needsEmailConfirmation
+        let sent = await perform {
             let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !address.isEmpty else { throw AccountError.emailRequired }
             try await client.auth.resend(email: address, type: .signup)
             needsEmailConfirmation = true
             notice = "If this account still needs confirming, we sent a new email. Check your spam folder too."
         }
+        // Keep offering the button after a rate limit or a dropped connection.
+        if !sent, wasNeeded { needsEmailConfirmation = true }
+        return sent
     }
 
     func signOut(store: AppStore) async {

@@ -141,12 +141,122 @@ final class StackReviewTests: XCTestCase {
     func testUpdatingWhileOfflineDoesNotLockAnExistingRunnerOut() {
         func gate(loaded: Bool, name: String? = nil, cached: String? = nil, journey: Bool, run: Bool = false) -> IdentityGate {
             .resolve(hasSession: true, profileLoaded: loaded, username: name, cachedUsername: cached,
-                     hasJourney: journey, hasActiveRun: run)
+                     hasJourney: journey, hasOpenRun: run)
         }
         XCTAssertEqual(gate(loaded: false, journey: true), .open)
         XCTAssertEqual(gate(loaded: true, journey: true, run: true), .open)
         XCTAssertEqual(gate(loaded: true, journey: true), .username)
         XCTAssertEqual(gate(loaded: false, journey: false), .account)
         XCTAssertEqual(gate(loaded: true, name: "alice", journey: false), .open)
+    }
+}
+
+/// Problems found in a second review, of the fixes themselves.
+@MainActor
+final class StackReviewFollowUpTests: XCTestCase {
+    private let alice = UUID()
+
+    private func makeStore(clock: @escaping () -> Date) async throws -> AppStore {
+        let store = AppStore(fileURL: nil, routeProvider: { a, b in
+            RouteResult(path: [a, b], km: 100, mode: .foot)
+        }, placeNamer: { _ in nil }, notificationsEnabled: false)
+        try store.useAccount(alice)
+        store.clock = clock
+        store.completeOnboarding(name: "Private name", home: Cities.waterloo, pace: 360)
+        await store.setDestination(Cities.city(id: "toronto")!)
+        return store
+    }
+
+    private func invite(endingAt end: Date) -> GroupInvite {
+        GroupInvite(id: UUID().uuidString.lowercased(), host: "@alice", start: end - 1800, km: 5,
+                    paceSecPerKm: 360, token: String(repeating: "a", count: 32))
+    }
+
+    private func snapshot(_ invite: GroupInvite, status: CrewStatus, serverNow: Date) -> CrewSnapshot {
+        CrewSnapshot(session: CrewSession(id: invite.id, hostID: alice, hostName: "@alice",
+            startsAt: invite.start, km: invite.km, pace: invite.paceSecPerKm), members: [
+                CrewMember(userID: alice, displayName: "@alice", status: status, studySeconds: 1795,
+                           origin: "Waterloo", destination: "Toronto", updatedAt: serverNow)
+            ], serverNow: serverNow)
+    }
+
+    func testReturnKeepsEveryLineOfAPastedGoal() {
+        XCTAssertEqual(StudyGoal.submitted("Q1\nQ2\n"), "Q1\nQ2")
+        XCTAssertEqual(StudyGoal.submitted("Q1\n\n"), "Q1")
+    }
+
+    func testAHeldFinishIsSentAsSoonAsTheServerTimerEnds() async throws {
+        let invite = invite(endingAt: Date())
+        var finished = false
+        var sent: [CrewStatus] = []
+        let store = try await makeStore { finished ? Date() : invite.end - 1700 }
+        let crew = GroupRunStore(send: { update in
+            sent.append(update.p_status)
+            return self.snapshot(invite, status: update.p_status, serverNow: Date() - 1)
+        })
+        await crew.join(invite, userID: alice, origin: "Waterloo", destination: "Toronto")
+        await store.startGroupRun(invite)
+        let run = try XCTUnwrap(store.state.activeRun)
+        // Invites start on a whole second, so the end can be up to half a second away.
+        try await Task.sleep(for: .seconds(max(0, invite.end.timeIntervalSinceNow) + 0.05))
+        finished = true
+        store.tick()
+        XCTAssertEqual(store.state.pendingCrewContributions?.count, 1)
+        XCTAssertFalse(sent.contains(.finished))
+        await crew.finish(run: run, record: store.state.runs.first, store: store)
+        XCTAssertEqual(sent.last, .finished, "The finish waited for the next poll")
+        XCTAssertEqual(store.state.pendingCrewContributions?.count, 0)
+    }
+
+    func testAFastClockAfterARelaunchAsksTheServerForTheTimeFirst() async throws {
+        let invite = invite(endingAt: Date() - 1)
+        var phoneNow = invite.start
+        let store = try await makeStore { phoneNow }
+        await store.startGroupRun(invite)
+        phoneNow = invite.end + 0.5
+        store.tick()
+        XCTAssertEqual(store.state.pendingCrewContributions?.count, 1)
+
+        var sent: [CrewStatus] = []
+        let relaunched = GroupRunStore(send: { update in
+            sent.append(update.p_status)
+            return self.snapshot(invite, status: update.p_status, serverNow: Date() - 30) // the phone is 30 seconds fast
+        })
+        relaunched.useAccount(alice)
+        phoneNow = Date()
+        await relaunched.poll(store: store)
+        XCTAssertFalse(sent.contains(.finished), "Trusted a phone clock the server hadn't confirmed")
+        XCTAssertEqual(store.state.pendingCrewContributions?.count, 1)
+    }
+
+    func testARecapWithoutAnyServerRosterKeepsRefreshing() async throws {
+        let invite = invite(endingAt: Date())
+        var phoneNow = invite.start
+        let store = try await makeStore { phoneNow }
+        await store.startGroupRun(invite)
+        phoneNow = invite.end
+        store.tick()
+        XCTAssertEqual(store.state.runs.first?.crewAttendance?.hasUnresolvedResults, true)
+    }
+
+    func testARetryDoesNotHideTheErrorUntilItSucceeds() async throws {
+        let invite = invite(endingAt: Date())
+        var phoneNow = invite.start
+        let store = try await makeStore { phoneNow }
+        await store.startGroupRun(invite)
+        phoneNow = invite.end
+        store.tick()
+        let record = try XCTUnwrap(store.state.runs.first)
+        var errorDuringRetry: String?
+        var crew: GroupRunStore!
+        crew = GroupRunStore(history: { _ in
+            errorDuringRetry = crew.historyError
+            throw URLError(.notConnectedToInternet)
+        })
+        crew.useAccount(alice)
+        await crew.refreshHistory(for: record, store: store)
+        XCTAssertNil(errorDuringRetry)
+        await crew.refreshHistory(for: record, store: store)
+        XCTAssertNotNil(errorDuringRetry)
     }
 }

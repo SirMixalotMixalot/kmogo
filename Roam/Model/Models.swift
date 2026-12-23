@@ -72,10 +72,12 @@ enum StudyGoal {
         return trimmed.isEmpty ? nil : trimmed
     }
 
-    /// The text without its final line break when Return was just pressed, otherwise nil.
+    /// The text without its trailing line breaks when Return was just pressed, otherwise nil.
     static func submitted(_ text: String) -> String? {
-        guard text.hasSuffix("\n") else { return nil }
-        return String(text.prefix { !$0.isNewline }.prefix(characterLimit))
+        guard text.last?.isNewline == true else { return nil }
+        var kept = Substring(text)
+        while kept.last?.isNewline == true { kept.removeLast() }
+        return String(kept.prefix(characterLimit))
     }
 }
 

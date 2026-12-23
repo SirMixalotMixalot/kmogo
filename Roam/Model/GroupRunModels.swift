@@ -129,7 +129,10 @@ struct CrewAttendance: Codable, Hashable {
     var people: [Person]
 
     /// Somebody's final result may still arrive.
-    var hasUnresolvedResults: Bool { people.contains { ![.finished, .left].contains($0.status) } }
+    var hasUnresolvedResults: Bool {
+        // No server roster has been saved yet, so crewmates may be missing altogether.
+        capturedAt == .distantPast || people.contains { ![.finished, .left].contains($0.status) }
+    }
 
     init(sessionID: String, capturedAt: Date, people: [Person]) {
         self.sessionID = sessionID
