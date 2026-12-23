@@ -417,10 +417,10 @@ struct ActiveRunView: View {
     }
 }
 
-/// The runner, bobbing along in stride. Cadence speeds up with time warp.
+/// The runner. Still unless bouncing is turned on in Settings; then it bobs in stride, faster with time warp.
 struct RunnerSprite: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AppStorage(MotionPreferences.avatarMotionKey) private var motionEnabled = true
+    @AppStorage(MotionPreferences.avatarMotionKey) private var motionEnabled = MotionPreferences.avatarMotionDefault
     var size: CGFloat = 46
     var warp: Double = 1
     var paused = false
