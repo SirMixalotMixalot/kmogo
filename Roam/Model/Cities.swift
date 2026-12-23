@@ -12,6 +12,35 @@ extension City {
     }
 }
 
+/// How passport badges are grouped. Every current city is in North America, so continents
+/// would make a single group; add areas here as cities on other continents arrive.
+enum CityArea: String, CaseIterable, Identifiable {
+    case ontario = "Ontario"
+    case easternCanada = "Québec & Atlantic Canada"
+    case westernCanada = "Western Canada"
+    case easternUS = "Eastern US"
+    case westernUS = "Western US"
+    case elsewhere = "Elsewhere"
+
+    var id: String { rawValue }
+    var cities: [City] { Cities.all.filter { $0.area == self } }
+    /// Areas that have at least one city, in display order.
+    static var populated: [CityArea] { allCases.filter { !$0.cities.isEmpty } }
+}
+
+extension City {
+    var area: CityArea {
+        switch region {
+        case "Ontario": .ontario
+        case "Québec", "Nova Scotia": .easternCanada
+        case "Manitoba", "Alberta", "British Columbia": .westernCanada
+        case "New York", "Michigan", "Illinois", "Massachusetts", "Pennsylvania", "District of Columbia": .easternUS
+        case "Washington", "California": .westernUS
+        default: .elsewhere
+        }
+    }
+}
+
 enum Cities {
     private static func c(_ id: String, _ name: String, _ region: String, _ emoji: String, _ lat: Double, _ lon: Double) -> City {
         City(id: id, name: name, region: region, emoji: emoji, coordinate: Coordinate(lat: lat, lon: lon))

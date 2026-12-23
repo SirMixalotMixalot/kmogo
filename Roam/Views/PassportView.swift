@@ -37,18 +37,7 @@ struct PassportView: View {
                 }
 
                 Section("Cities collected · \(store.state.cities.count)/\(Cities.all.count)") {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 14) {
-                        ForEach(Cities.all) { city in
-                            let got = store.state.cities.contains { $0.city.id == city.id }
-                            VStack(spacing: 4) {
-                                Text(got ? city.emoji : "🔒").font(.title)
-                                    .grayscale(got ? 0 : 1).opacity(got ? 1 : 0.35)
-                                Text(city.name).font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
-                                    .foregroundStyle(got ? .primary : .secondary)
-                            }
-                        }
-                    }
-                    .padding(.vertical, 6)
+                    PassportAreas(cityIDs: store.state.cities.map(\.city.id)).padding(.vertical, 6)
                 }
 
                 if !store.state.places.isEmpty {

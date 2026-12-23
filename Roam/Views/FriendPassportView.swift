@@ -66,18 +66,48 @@ struct FriendPassportContent: View {
                 if let km = passport.virtualKm { StatTile(label: "Virtual distance", value: Fmt.km(km, digits: 1), unit: "km") }
             }
             Text("Cities reached on their virtual journey").font(.headline)
-            PassportCityGrid(cityIDs: passport.cityIDs ?? [], showsLocked: true)
+            PassportAreas(cityIDs: passport.cityIDs ?? [])
             Text("Study-session history and private goals aren’t shared in a friend’s passport.")
                 .font(.caption).foregroundStyle(.secondary)
         }
     }
 }
 
+/// Every city badge, grouped by area with a count of how many are collected.
+struct PassportAreas: View {
+    let cityIDs: [String]
+
+    var body: some View {
+        let collected = Set(cityIDs)
+        VStack(alignment: .leading, spacing: 22) {
+            ForEach(CityArea.populated) { area in
+                let got = area.cities.filter { collected.contains($0.id) }.count
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text(area.rawValue).font(.subheadline.bold())
+                        Spacer()
+                        if got == area.cities.count {
+                            Image(systemName: "checkmark.seal.fill").foregroundStyle(.green)
+                        }
+                        Text("\(got)/\(area.cities.count)").font(.subheadline.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(area.rawValue), \(got) of \(area.cities.count) collected")
+                    .accessibilityAddTraits(.isHeader)
+                    PassportCityGrid(cityIDs: cityIDs, locked: area.cities)
+                }
+            }
+        }
+    }
+}
+
 struct PassportCityGrid: View {
     let cityIDs: [String]
-    var showsLocked = false
+    /// Show all of these, with a lock on the ones not collected. Otherwise show only collected cities.
+    var locked: [City]?
     var showsNames = true
-    private var cities: [City] { showsLocked ? Cities.all : PassportCities.resolve(cityIDs) }
+    private var cities: [City] { locked ?? PassportCities.resolve(cityIDs) }
     private var columns: Int { showsNames ? 4 : 6 }
 
     var body: some View {
