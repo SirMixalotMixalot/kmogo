@@ -30,7 +30,11 @@ RunRecords under owner-only access rather than storing rendered cards.
 Map style requests a fresh [MKMapSnapshotter](https://developer.apple.com/documentation/mapkit/mkmapsnapshotter)
 image for the saved route, keeping Apple's built-in attribution. Snapshot failure
 offers retry or an offline style; it never silently shares a background without a
-map. A snapshot is reused only for the same path during the open recap and is
+map. Opening a recap requests the same snapshot for its background, so the
+summary and the Map card share one request. Without it (offline, a failed
+request or no saved route) the summary keeps its plain background. Apple's
+attribution stays in a strip below the scrolling content whenever the map shows.
+A snapshot is reused only for the same path during the open recap and is
 discarded on close. Late/cancelled renders cannot replace the current selection.
 Map tiles and future card designs can change, so regeneration preserves recorded
 session facts, not a promise of byte-identical images forever.
