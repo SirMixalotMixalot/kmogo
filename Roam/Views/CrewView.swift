@@ -10,18 +10,18 @@ struct CrewButton: View {
             HStack(spacing: 10) {
                 Image(systemName: "person.3.fill").foregroundStyle(Theme.orange)
                 if let snapshot = crew.snapshot, snapshot.session.matches(invite) {
-                    Text("\(snapshot.members.count) in your crew").font(.subheadline.bold())
+                    Text("\(snapshot.members.count) in your group").font(.subheadline.bold())
                     Spacer(minLength: 4)
                     Text("\(Fmt.km(snapshot.combinedKm)) km together").font(.caption.monospacedDigit())
                 } else {
-                    Text("Your crew").font(.subheadline.bold())
+                    Text("Your group").font(.subheadline.bold())
                     Spacer()
                     Text("Connecting…").font(.caption)
                 }
                 Image(systemName: "chevron.up").font(.caption.bold())
                 if crew.errorMessage != nil {
                     Image(systemName: "wifi.exclamationmark").font(.caption)
-                        .accessibilityLabel("Crew updates unavailable")
+                        .accessibilityLabel("Group updates unavailable")
                 }
             }
             .foregroundStyle(.primary)
@@ -36,7 +36,7 @@ struct CrewButton: View {
                 ScrollView {
                     CrewContent(invite: invite).padding()
                 }
-                .navigationTitle("Your crew")
+                .navigationTitle("Your group")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { expanded = false } } }
             }
@@ -56,7 +56,7 @@ struct CrewContent: View {
                 if let snapshot = crew.snapshot, snapshot.session.matches(invite) {
                     CrewBoard(snapshot: snapshot, userID: crew.userID, now: now)
                 } else {
-                    Label("Your crew will appear here after you join.", systemImage: "person.3")
+                    Label("Your group will appear here after you join.", systemImage: "person.3")
                         .foregroundStyle(.secondary)
                 }
                 if let error = crew.errorMessage {
@@ -104,7 +104,7 @@ struct CrewBoard: View {
             }
             Text(waiting
                  ? "Different places. One start, one finish. Your own journey keeps moving."
-                 : "Crew distance adds everyone's logged contribution. Your journey earns only your own distance. Updates about every 10 seconds while Roam is open.")
+                 : "Group distance adds everyone's logged contribution. Your journey earns only your own distance. Updates about every 10 seconds while Roam is open.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(16)

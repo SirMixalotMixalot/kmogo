@@ -37,7 +37,7 @@ struct PassportView: View {
                     }
                     NavigationLink { StudySessionsView() } label: {
                         VStack(alignment: .leading, spacing: 4) {
-                            Label("View all \(store.state.runs.count) sessions", systemImage: "clock.arrow.circlepath")
+                            Label(Self.historyTitle(count: store.state.runs.count), systemImage: "clock.arrow.circlepath")
                                 .font(.headline)
                             Text("Study time by day, week and month, and PNG recaps").font(.caption).foregroundStyle(.secondary)
                         }
@@ -78,6 +78,10 @@ struct PassportView: View {
             }
             .sheet(isPresented: $showSettings) { SettingsView() }
         }
+    }
+
+    static func historyTitle(count: Int) -> String {
+        count == 0 ? "Your study sessions" : count == 1 ? "View your session" : "View all \(count) sessions"
     }
 
     private var profileHeader: some View {
@@ -180,13 +184,17 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Profile") {
+                Section {
                     TextField("Private nickname (this device only)", text: Binding(
                         get: { store.state.profile?.name ?? "" },
                         set: { v in store.updateProfile { $0.name = v } }))
                     PacePicker(pace: Binding(
                         get: { store.pace },
                         set: { v in store.updateProfile { $0.paceSecPerKm = v } }))
+                } header: {
+                    Text("Profile")
+                } footer: {
+                    Text("Pace turns study time into distance. At \(Fmt.pace(store.pace)) /km, 30 minutes of study moves you \(Fmt.km(1800 / Double(store.pace), digits: 1)) km. A slower pace makes each trip take more study time.")
                 }
                 Section {
                     NavigationLink { RunnerAvatarPicker() } label: {

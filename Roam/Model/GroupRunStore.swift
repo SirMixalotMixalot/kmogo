@@ -80,7 +80,7 @@ final class GroupRunStore {
         } catch {
             guard generation == version else { return nil }
             Diagnostics.record(.crewCreate, error)
-            errorMessage = "Couldn’t create the crew. Check your connection and try again."
+            errorMessage = "Couldn’t create the group. Check your connection and try again."
             return nil
         }
     }
@@ -95,7 +95,7 @@ final class GroupRunStore {
                      origin: origin, destination: destination)
         if generation == version, snapshot?.session.matches(invite) == true,
            snapshot?.members.first(where: { $0.userID == userID })?.status == .left {
-            errorMessage = "You already left this crew. Join a new group run for another session."
+            errorMessage = "You already left this group. Join a new group run for another session."
         }
     }
 
@@ -200,7 +200,7 @@ final class GroupRunStore {
             guard generation == version, !Task.isCancelled else { return }
             Diagnostics.record(.crewHistory, error)
             historyErrorRun = record.id
-            historyError = "Couldn’t refresh the crew. Saved participants are still available; older crews may no longer be on the server."
+            historyError = "Couldn’t refresh the group. Saved participants are still available; older groups may no longer be on the server."
         }
     }
 
@@ -247,7 +247,7 @@ final class GroupRunStore {
             Diagnostics.record(action == "join" ? .crewJoin : action == "leave" ? .crewLeave : .crewUpdate, error)
             errorMessage = action == "join"
                 ? "Couldn’t join. The run may be full, finished, or the invite may be invalid. Try again or ask for a new link."
-                : "Crew updates are unavailable. Your personal timer still works; we’ll retry while Roam is open."
+                : "Group updates are unavailable. Your personal timer still works; we’ll retry while Roam is open."
             return false
         }
     }

@@ -65,7 +65,7 @@ struct RunSummaryView: View {
                 if let attendance = currentRecord.crewAttendance {
                     CrewAttendanceView(attendance: attendance, userID: crew.userID)
                 } else if record.isGroup {
-                    Text("No saved crew roster for this older session. Your study time and PNG recap are still available.")
+                    Text("Roam has no saved list of who joined this older session. Your study time and PNG recap are still available.")
                         .font(.caption).foregroundStyle(.secondary).summaryPanel()
                 }
                 if record.isGroup, let error = crew.historyError {

@@ -92,7 +92,7 @@ struct ActiveRunView: View {
             header
             #if targetEnvironment(simulator)
             if let blocker = store.appBlocker, let end = blocker.demoBlockingUntil, end > now {
-                Label("Demo blocking active · \(blocker.demoApps.count) sample apps", systemImage: "hand.raised.fill")
+                Label("Demo blocking active · \(blocker.demoApps.count) sample \(blocker.demoApps.count == 1 ? "app" : "apps")", systemImage: "hand.raised.fill")
                     .font(.caption.bold()).padding(10)
                     .background(.regularMaterial, in: Capsule())
             }
@@ -271,7 +271,7 @@ struct ActiveRunView: View {
             } else {
                 VStack(spacing: 4) {
                     Image(systemName: sceneChecked ? "tree.fill" : "binoculars").font(.title2)
-                    Text(sceneChecked ? "No street view here — just trees and open road." : "Looking around…")
+                    Text(sceneChecked ? "No street view here, just trees and open road." : "Looking around…")
                         .font(.caption).multilineTextAlignment(.center)
                 }
                 .foregroundStyle(.secondary)
@@ -485,7 +485,7 @@ struct GroupRunCreateView: View {
                         ForEach([1, 2, 5, 10, 15, 30], id: \.self) { Text("\($0) min").tag($0) }
                     }
                 } footer: {
-                    Text("Up to 12 people, one start and finish. Everyone follows their own virtual journey. Crew distance adds your contributions; your own distance and study credit stay personal.")
+                    Text("Up to 12 people, one start and finish. Everyone follows their own virtual journey. Group distance adds your contributions; your own distance and study credit stay personal.")
                 }
                 Section {
                     if let userID = account.session?.user.id {
@@ -508,9 +508,9 @@ struct GroupRunCreateView: View {
                         .buttonStyle(.primaryAction).primaryActionRow()
                         .disabled(crew.isBusy)
                     } else {
-                        Button("Sign in to create a crew") { showAccount = true }
+                        Button("Sign in to create a group") { showAccount = true }
                             .buttonStyle(.primaryAction).primaryActionRow()
-                        Text("Accounts give each crew member a name and their own progress.").font(.caption)
+                        Text("Accounts give each group member a name and their own progress.").font(.caption)
                     }
                     if let error = crew.errorMessage { Text(error).font(.caption).foregroundStyle(.secondary) }
                 } footer: {
@@ -587,7 +587,7 @@ struct LobbyView: View {
                     if store.state.currentLeg == nil || store.state.currentLeg?.mode == .greatCircle {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("Choose where your runner is heading").font(.headline)
-                            Text("The crew shares a timer. Everyone keeps their own city journey.")
+                            Text("The group shares a timer. Everyone keeps their own city journey.")
                                 .font(.subheadline).foregroundStyle(.secondary)
                             // Joining comes first; this becomes the main action once that's done.
                             if canStart {
@@ -606,7 +606,7 @@ struct LobbyView: View {
                             joinCrew
                         }
                     } else {
-                        Text("This older invite shares a timer only. Create a new group run for a live crew.")
+                        Text("This older invite shares a timer only. Create a new group run to see each other’s progress.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
 
@@ -635,10 +635,10 @@ struct LobbyView: View {
     private var joinCrew: some View {
         VStack(spacing: 12) {
             Text("Join the starting line").font(.headline)
-            Text("Share your username, virtual route labels, run status and session progress with this crew. Your study goal stays private.")
+            Text("Share your username, virtual route labels, run status and session progress with this group. Your study goal stays private.")
                 .font(.caption).foregroundStyle(.secondary)
             if let userID = account.session?.user.id {
-                Button(crew.isBusy ? "Joining…" : "Join crew") {
+                Button(crew.isBusy ? "Joining…" : "Join group") {
                     Task { await crew.join(invite, userID: userID, origin: store.crewOrigin, destination: store.crewDestination) }
                 }.buttonStyle(.primaryAction).disabled(crew.isBusy || Date() >= invite.end)
             } else {
