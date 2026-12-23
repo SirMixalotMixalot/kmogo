@@ -460,7 +460,7 @@ final class AppStore {
         guard state.activeRun == nil, km > 0, let leg = state.currentLeg,
               leg.mode != .greatCircle, let plan = journeyRoute(km: km) else {
             if state.currentLeg?.mode == .greatCircle {
-                routeError = "This older journey needs a road route. Choose a destination again to continue safely."
+                routeError = "This older journey needs a road route. Choose a city again to continue safely."
             }
             return
         }

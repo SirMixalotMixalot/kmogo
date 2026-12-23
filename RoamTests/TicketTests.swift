@@ -15,7 +15,7 @@ final class TicketTests: XCTestCase {
     func testDisabledTicketsSayWhy() async {
         let store = app(coins: 260)
         XCTAssertEqual(store.ticketBlock(.bus), .noDestination)
-        XCTAssertEqual(store.ticketBlock(.bus)?.reason, "Choose a destination first")
+        XCTAssertEqual(store.ticketBlock(.bus)?.reason, "Choose a city first")
         await store.setDestination(Cities.city(id: "toronto")!)
         XCTAssertNil(store.ticketBlock(.bus))
         XCTAssertTrue(store.canBuy(.bus))

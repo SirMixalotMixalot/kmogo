@@ -51,7 +51,7 @@ struct JourneyView: View {
                     .stroke(Theme.ahead, style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [2, 6]))
                 MapPolyline(coordinates: leg.slice(fromKm: 0, toKm: leg.progressKm, track: track).clCoordinates)
                     .stroke(Theme.orange, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
-                Marker(leg.to.name, systemImage: "flag.checkered", coordinate: leg.to.coordinate.cl).tint(Theme.ahead)
+                Marker(leg.to.name, systemImage: "flag.checkered", coordinate: leg.to.coordinate.cl).tint(Theme.aheadPin)
             }
             ForEach(store.state.cities) { collected in
                 Annotation(collected.city.name, coordinate: collected.city.coordinate.cl) {
@@ -86,7 +86,7 @@ struct JourneyView: View {
         VStack(alignment: .leading, spacing: 12) {
             if let leg = store.state.currentLeg {
                 let title = Text("\(leg.to.emoji) \(leg.to.name)").cardTitle().accessibilityLabel("Heading to \(leg.to.name)")
-                let change = Button("Change city") { showDestinations = true }.buttonStyle(.smallAction).lineLimit(1)
+                let change = Button("Change city") { showDestinations = true }.buttonStyle(.smallAction)
                 ViewThatFits(in: .horizontal) {
                     HStack { title; Spacer(); change }
                     VStack(alignment: .leading, spacing: 8) { title; change }
@@ -102,9 +102,9 @@ struct JourneyView: View {
                 Button { showShop = true } label: { Label("Tickets", systemImage: "ticket.fill") }
                     .accessibilityHint("Spend coins to travel faster")
                 Button { showCities = true } label: {
-                    Label("\(store.state.cities.count) \(store.state.cities.count == 1 ? "city" : "cities")", systemImage: "checkmark.seal.fill")
+                    Label("Passport", systemImage: "checkmark.seal.fill")
                 }
-                .accessibilityHint("Opens your passport")
+                .accessibilityHint("The cities you’ve collected")
             }
             .buttonStyle(.secondaryAction)
         }

@@ -21,7 +21,9 @@ enum Theme {
     /// White map pins need the darker friend colour in both appearances.
     static let friendPin = Color(uiColor: rgb(0x1F6F78))
     /// The road still ahead.
-    static let ahead = Color(uiColor: rgb(0x6B625B))
+    static let ahead = Color(uiColor: dynamic(light: 0x6B625B, dark: 0xD6CCC2))
+    /// Its white-flag pin needs the darker colour in both appearances.
+    static let aheadPin = Color(uiColor: rgb(0x6B625B))
     static let success = Color(uiColor: dynamic(light: 0x256B42, dark: 0x7BD39B))
     static let danger = Color(uiColor: dynamic(light: 0xB3261E, dark: 0xFF8A80))
     static let coin = Color(uiColor: dynamic(light: 0xB07400, dark: 0xFFC94D))
@@ -90,6 +92,13 @@ struct TitledSection<Content: View>: View {
     init(_ title: String, @ViewBuilder content: () -> Content) { (self.title, self.content) = (title, content()) }
 
     var body: some View { Section { content } header: { Text(title).sectionTitle() } }
+}
+
+/// For a row that opens a sheet, so it looks tappable like its neighbours.
+struct RowChevron: View {
+    var body: some View {
+        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+    }
 }
 
 /// A list row's title: the icon in the app's accent and the words in plain ink, however the row works.

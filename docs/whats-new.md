@@ -13,7 +13,7 @@ For people who use the app. This covers a large batch of work: what changed, and
 
 ## Starting a session
 
-- Setup asks only for a starting city. You can change it in Settings until your first session or ride. Travel speed (pace) is in Settings too.
+- Setup asks only for a starting city. You can change it in Settings until your first session or ride. How far each 30 minutes takes you (travel speed) is in Settings too.
 - After setup, Roam tries to point you at the nearest city, so your first session is one tap away.
 - You pick a study time, not a running distance: 25, 45, 60, 90 minutes or your own. Roam remembers it.
 - **Start studying** stays at the bottom of the screen.
@@ -57,7 +57,7 @@ For people who use the app. This covers a large batch of work: what changed, and
 
 - Friends and their places appear on the Journey map.
 - Sharing your progress with friends is a switch on **You**. It starts off.
-- Study together with up to 12 people. Lengths are in minutes, and everyone keeps their own route. Leaving is called **Leave group**, and history shows who was there.
+- Study together with up to 12 people. Start a group from Study or Friends. Lengths are in minutes, and everyone keeps their own route. Leaving is called **Leave group**, and history shows who was there.
 - The **weekly board** ranks study time for the week, starting Monday 00:00 UTC. You're not on it until you join.
   - **Friends**: only accepted friends who also joined, with sharing on, can see you.
   - **Everyone**: a separate choice. Anyone who joins can see your username and study time. It shows the top 50. Touch and hold someone to hide and report them.

@@ -261,5 +261,5 @@ final class GroupRunStore {
 
 extension AppStore {
     var crewOrigin: String { state.currentLeg?.from.name ?? state.currentCity?.name ?? "On a journey" }
-    var crewDestination: String { state.currentLeg?.to.name ?? "Choose a destination" }
+    var crewDestination: String { state.currentLeg?.to.name ?? "Choose a city" }
 }

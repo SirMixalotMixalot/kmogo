@@ -110,15 +110,21 @@ struct StartCityPicker: View {
     }
 }
 
+/// How far 30 minutes of study goes. Saved as a pace, so plus means a smaller number.
 struct PacePicker: View {
     @Binding var pace: Int
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private static let range = 240...540
+
+    static func speed(_ pace: Int) -> Int { range.lowerBound + range.upperBound - pace }
 
     var body: some View {
-        SafeStepper(value: $pace, bounds: 240...540, step: 15) {
-            HStack {
-                Text("Pace")
-                Spacer()
-                Text("\(Fmt.pace(pace)) /km").monospacedDigit().foregroundStyle(.secondary)
+        SafeStepper(value: Binding(get: { Self.speed(pace) }, set: { pace = Self.speed($0) }), bounds: Self.range, step: 15) {
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+            layout {
+                Text("30 minutes")
+                if !typeSize.isAccessibilitySize { Spacer() }
+                Text("\(Fmt.km(1800 / Double(pace), digits: 1)) km").monospacedDigit().foregroundStyle(.secondary)
             }
         }
     }

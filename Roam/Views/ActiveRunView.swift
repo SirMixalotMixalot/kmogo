@@ -482,9 +482,9 @@ struct GroupRunCreateView: View {
                         ForEach(RunPreset.studyChoices) { Text($0.title).tag($0) }
                     }
                     if preset == .custom {
-                        SafeStepper(value: $minutes, bounds: 10...600, step: 10) { Text(Fmt.duration(minutes * 60)) }
+                        SafeStepper(value: $minutes, bounds: 10...600, step: 10) { LabeledContent("Study time", value: Fmt.duration(minutes * 60)) }
                     }
-                    LabeledContent("Study time", value: Fmt.duration(store.durationFor(km: km)))
+                    if preset != .custom { LabeledContent("Study time", value: Fmt.duration(store.durationFor(km: km))) }
                 }
                 Section {
                     Picker("Starts in", selection: $startsIn) {
@@ -671,7 +671,7 @@ struct LobbyView: View {
                 Text("at \(invite.start.formatted(date: .omitted, time: .shortened))").foregroundStyle(.secondary)
             }
         } else if needsDestination {
-            Text("Choose a destination to study for the remaining time.").font(.subheadline)
+            Text("Choose a city to study for the remaining time.").font(.subheadline)
         } else if canStart {
             ProgressView("Starting…")
         } else {

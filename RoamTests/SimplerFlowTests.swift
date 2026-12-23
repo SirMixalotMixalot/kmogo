@@ -99,6 +99,15 @@ final class SimplerFlowTests: XCTestCase {
         }
     }
 
+    func testPlusOnTravelSpeedGoesFurther() {
+        XCTAssertEqual(PacePicker.speed(360), 420)
+        for pace in stride(from: 240, through: 540, by: 15) {
+            XCTAssertEqual(PacePicker.speed(PacePicker.speed(pace)), pace)
+            XCTAssertTrue((240...540).contains(PacePicker.speed(pace)))
+        }
+        XCTAssertLessThan(PacePicker.speed(PacePicker.speed(360) + 15), 360, "Fewer seconds per km, so further in 30 minutes")
+    }
+
     // MARK: - Colours
 
     func testTextColoursAreReadableInBothAppearances() {

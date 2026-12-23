@@ -7,6 +7,8 @@ struct FriendsView: View {
     @Environment(AccountStore.self) private var account
     @State private var showUsernameEditor = false
     @State private var showAccount = false
+    @State private var showGroup = false
+    @State private var pendingInvite: GroupInvite?
     @State private var selectedFriend: RoamFriend?
     @State private var confirmRemoval = false
 
@@ -19,7 +21,7 @@ struct FriendsView: View {
                 if account.session == nil {
                     Section {
                         ContentUnavailableView("Study with friends", systemImage: "person.2",
-                            description: Text("See each other on the map, compare your weeks and study together."))
+                            description: Text("See each other on the map, rank your study time on the weekly board, and study together."))
                     }
                     Section {
                         Button("Sign in or create an account") { showAccount = true }
@@ -38,9 +40,13 @@ struct FriendsView: View {
                             ForEach(requests) { friend in friendRow(friend) }
                         } header: { Text("Requests").sectionTitle() }
                     }
-                    if account.weeklyBoardProblem != .unavailable {
-                        Section {
+                    Section {
+                        if account.weeklyBoardProblem != .unavailable {
                             NavigationLink { WeeklyBoardView() } label: { WeeklyBoardRow(board: account.weeklyBoard) }
+                        }
+                        // Joining a group needs a road to follow, the same as starting alone.
+                        if let leg = store.state.currentLeg, leg.mode != .greatCircle {
+                            Button { showGroup = true } label: { RowLabel("Study with a group", systemImage: "person.3.fill") }
                         }
                     }
                     Section {
@@ -63,6 +69,12 @@ struct FriendsView: View {
             .refreshable { await refresh() }
             .task { await refresh() }
             .sheet(isPresented: $showUsernameEditor) { UsernameEditorView() }
+            .sheet(isPresented: $showGroup, onDismiss: {
+                if let invite = pendingInvite {
+                    pendingInvite = nil
+                    store.lobbyInvite = invite
+                }
+            }) { GroupRunCreateView(defaultKm: RunPreset.fortyFive.km(pace: store.pace, customMinutes: 0)) { pendingInvite = $0 } }
             .alert("Remove this friend or request?", isPresented: $confirmRemoval) {
                 Button("Cancel", role: .cancel) {}
                 if let friend = selectedFriend {

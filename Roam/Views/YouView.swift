@@ -15,13 +15,6 @@ struct YouView: View {
         NavigationStack {
             List {
                 Section { header }
-                if account.session == nil {
-                    Section {
-                        Button("Sign in or create an account") { showAccount = true }
-                            .buttonStyle(.primaryAction).primaryActionRow()
-                    }
-                }
-
                 Section {
                     ForEach(store.state.runs.sorted { $0.startDate > $1.startDate }.prefix(3)) { run in
                         Button { selected = run } label: { StudySessionRow(run: run) }.foregroundStyle(.primary)
@@ -32,17 +25,30 @@ struct YouView: View {
                 } header: { Text("Study history").sectionTitle() }
 
                 if let profile = account.profile, account.session != nil { profileSection(profile) }
+                if account.session == nil {
+                    Section {
+                        Button("Sign in or create an account") { showAccount = true }
+                            .buttonStyle(.secondaryAction).primaryActionRow()
+                    } footer: {
+                        Text("Optional. An account lets you add friends and join the weekly board.")
+                    }
+                }
 
                 Section {
                     Button { showCities = true } label: {
-                        LabeledContent { Text("\(store.state.cities.count) of \(Cities.all.count) cities") } label: {
+                        LabeledContent {
+                            HStack(spacing: 8) {
+                                Text("\(store.state.cities.count) of \(Cities.all.count) cities")
+                                RowChevron()
+                            }
+                        } label: {
                             RowLabel("Passport", systemImage: "checkmark.seal.fill")
                         }
                     }.foregroundStyle(.primary)
                     if account.session != nil {
                         NavigationLink { AccountView() } label: { RowLabel("Account", systemImage: "key.fill") }
                     }
-                    Button { showSettings = true } label: { RowLabel("Settings", systemImage: "gearshape.fill") }
+                    Button { showSettings = true } label: { HStack { RowLabel("Settings", systemImage: "gearshape.fill"); Spacer(); RowChevron() } }
                         .foregroundStyle(.primary)
                 }
             }
@@ -82,9 +88,9 @@ struct YouView: View {
                 }
             }
             StatTiles {
-                StatTile(label: "Studied", value: Fmt.duration(store.totalStudyTime))
+                StatTile(label: "Studied", value: StudyTotals.text(store.totalStudyTime))
                 StatTile(label: "Travelled", value: Fmt.km(store.totalKm, digits: 1), unit: "km")
-                StatTile(label: "Longest", value: store.longestRun.map { Fmt.duration($0.duration) } ?? "—")
+                StatTile(label: "Longest", value: store.longestRun.map { StudyTotals.text($0.duration) } ?? "—")
             }
         }
         .padding(.vertical, 6)
@@ -190,15 +196,6 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    PacePicker(pace: Binding(
-                        get: { store.pace },
-                        set: { v in store.updateProfile { $0.paceSecPerKm = v } }))
-                } header: {
-                    Text("Travel speed").sectionTitle()
-                } footer: {
-                    Text("Pace turns study time into distance. At \(Fmt.pace(store.pace)) /km, 30 minutes of study moves you \(Fmt.km(1800 / Double(store.pace), digits: 1)) km. A slower pace makes each trip take more study time. Roam never uses your location.")
-                }
                 if store.canChangeStartCity, let start = store.state.currentCity {
                     Section {
                         NavigationLink {
@@ -210,6 +207,7 @@ struct SettingsView: View {
                         Text("You can change this until your first session or ride. A route you’ve already planned will be cleared.")
                     }
                 }
+                Section { AppBlockingView() } header: { Text("App blocking").sectionTitle() }
                 Section {
                     Toggle("Strict mode", isOn: Binding(
                         get: { store.state.profile?.strictMode ?? false },
@@ -217,18 +215,26 @@ struct SettingsView: View {
                 } footer: {
                     Text("Strict mode ends a session when Roam sees you’ve left for more than a minute. Locking your phone is usually fine if it asks for a passcode right away, but Roam can’t always tell locking from leaving.")
                 }
-                Section { AppBlockingView() } header: { Text("App blocking").sectionTitle() }
                 Section {
-                    Toggle("Animate running avatar", isOn: $avatarMotion)
+                    Toggle("Let your runner bounce", isOn: $avatarMotion)
                 } header: {
                     Text("Motion").sectionTitle()
                 } footer: {
-                    Text(reduceMotion ? "iOS Reduce Motion is on, so your avatar stays still. Your timer and journey progress normally." : "Your avatar stays still during sessions so it doesn’t distract you. Turn this on if you’d like it to bob and tilt.")
+                    Text(reduceMotion ? "iOS Reduce Motion is on, so your runner stays still. Your timer and journey progress normally." : "Your runner stays still during sessions so it doesn’t distract you. Turn this on if you’d like it to bob and tilt.")
                 }
                 Section {
                     Toggle("Haptic feedback", isOn: $haptics)
                 } footer: {
                     Text("Small taps when you start, pause, pass a kilometre or finish a session, when a break ends, and when you set a destination or take a ride.")
+                }
+                Section {
+                    PacePicker(pace: Binding(
+                        get: { store.pace },
+                        set: { v in store.updateProfile { $0.paceSecPerKm = v } }))
+                } header: {
+                    Text("Travel speed").sectionTitle()
+                } footer: {
+                    Text("How far your runner goes while you study. Slower makes each trip take more study time. Roam never uses your location.")
                 }
                 if store.cheatsAllowed { cheatSection }
                 Section {

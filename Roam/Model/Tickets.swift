@@ -8,7 +8,7 @@ enum TicketBlock: Equatable {
         switch self {
         case .studying: "Finish your run first"
         case .routing: "Wait for your new route"
-        case .noDestination: "Choose a destination first"
+        case .noDestination: "Choose a city first"
         case .coins(let short): "Need \(short) more \(short == 1 ? "coin" : "coins")"
         }
     }

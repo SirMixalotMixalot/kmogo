@@ -32,7 +32,7 @@ struct StudyView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 16) {
                     NavigationLink { StudySessionsView() } label: {
                         TimelineView(.everyMinute) { _ in
                             StudyTimeTiles(runs: store.state.runs, now: store.clock())
@@ -100,7 +100,7 @@ struct StudyView: View {
                 if let leg {
                     let title = Text("\(leg.to.emoji) \(leg.to.name)").cardTitle()
                         .accessibilityLabel("Heading to \(leg.to.name)")
-                    let change = Button("Change city") { showDestinations = true }.buttonStyle(.smallAction).lineLimit(1)
+                    let change = Button("Change city") { showDestinations = true }.buttonStyle(.smallAction)
                     ViewThatFits(in: .horizontal) {
                         HStack { title; Spacer(); change }
                         VStack(alignment: .leading, spacing: 8) { title; change }
@@ -126,7 +126,7 @@ struct StudyView: View {
             if let leg {
                 MapPolyline(coordinates: leg.path.clCoordinates)
                     .stroke(Theme.ahead.opacity(0.7), style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [2, 6]))
-                Marker(leg.to.name, systemImage: "flag.checkered", coordinate: leg.to.coordinate.cl).tint(Theme.ahead)
+                Marker(leg.to.name, systemImage: "flag.checkered", coordinate: leg.to.coordinate.cl).tint(Theme.aheadPin)
                 MapPolyline(coordinates: preview.clCoordinates)
                     .stroke(.white, style: StrokeStyle(lineWidth: 9, lineCap: .round, lineJoin: .round))
                 MapPolyline(coordinates: preview.clCoordinates)
@@ -135,7 +135,7 @@ struct StudyView: View {
             Annotation("You", coordinate: here.cl) { RunnerDot(size: 28) }.annotationTitles(.hidden)
         }
         .mapStyle(.standard(elevation: .realistic))
-        .frame(height: 170)
+        .frame(height: 110)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(leg.map { "Map of your next stretch toward \($0.to.name)" } ?? "Map of where you are")
     }
