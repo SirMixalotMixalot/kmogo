@@ -47,9 +47,5 @@ extension ActiveRun {
     }
 
     /// On the break between two blocks, rather than one the person chose to take.
-    var isOnScheduledBreak: Bool {
-        guard let pomodoro, let pausedAt, let taken = breaksTaken, taken > 0 else { return false }
-        let left = Double(taken) * pomodoro.work - elapsed(at: pausedAt)
-        return left > -1 && left <= Self.earlyBreak
-    }
+    var isOnScheduledBreak: Bool { isPaused && breakIsScheduled == true }
 }

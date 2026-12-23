@@ -121,10 +121,13 @@ final class PomodoroTests: XCTestCase {
         XCTAssertEqual(run.breaksTaken, 1)
         XCTAssertTrue(run.isOnScheduledBreak)
         XCTAssertEqual(run.breakEndsAt, now + minutes(5))
-        XCTAssertEqual(store.hapticMoment.isOnScheduledBreak, true)
+        XCTAssertTrue(store.hapticMoment.breakJustStarted)
         now += minutes(5)
         store.resumeRun()
         XCTAssertEqual(run.nextBreakDate, now + minutes(25) + 10, "No second break ten seconds later")
+        store.pauseRun()
+        XCTAssertFalse(run.isOnScheduledBreak, "Pausing again is an ordinary break")
+        store.resumeRun()
         now += minutes(25) + 10
         store.tick()
         XCTAssertEqual(run.breaksTaken, 2)
@@ -133,6 +136,20 @@ final class PomodoroTests: XCTestCase {
         now += minutes(10)
         store.tick()
         XCTAssertEqual(try XCTUnwrap(store.state.runs.first).duration, minutes(60), accuracy: 0.001)
+    }
+
+    func testOnlyABreakThatJustStartedGetsTheStrongCue() {
+        let studying = HapticMoment(runID: UUID())
+        var onBreak = studying
+        onBreak.isPaused = true
+        XCTAssertEqual(HapticMoment.cue(from: studying, to: onBreak), .paused)
+        onBreak.breakJustStarted = true
+        XCTAssertEqual(HapticMoment.cue(from: studying, to: onBreak), .breakStarted)
+        store.startRun(km: 10, pomodoro: Pomodoro())
+        now += minutes(45)
+        store.tick()
+        XCTAssertTrue(run.isOnScheduledBreak)
+        XCTAssertFalse(store.hapticMoment.breakJustStarted, "The break began twenty minutes ago")
     }
 
     func testLeavingEndsAStrictRunOnlyWhenNothingElseComesFirst() {

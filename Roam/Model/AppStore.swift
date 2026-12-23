@@ -464,6 +464,10 @@ final class AppStore {
     /// Reconcile services on start/resume and after restoring a session.
     func synchronizeRunServices() {
         appBlocker?.synchronize(until: blockingEndDate)
+        scheduleRunAlerts()
+    }
+
+    private func scheduleRunAlerts() {
         guard notificationsEnabled else { return }
         Notifier.cancel(Notifier.runIDs)
         guard let run = state.activeRun else { return }
@@ -496,6 +500,7 @@ final class AppStore {
         run.pausedAt = start
         run.breakLength = run.pomodoro?.rest
         run.breaksTaken = (run.breaksTaken ?? 0) + 1
+        run.breakIsScheduled = true
         state.activeRun = run
         synchronizeRunServices()
     }
@@ -531,6 +536,7 @@ final class AppStore {
         run.pausedDuration = run.totalPausedDuration + max(0, now.timeIntervalSince(pausedAt))
         run.pausedAt = nil
         run.breakLength = nil
+        run.breakIsScheduled = nil
         state.activeRun = run
         synchronizeRunServices()
     }
@@ -735,7 +741,7 @@ final class AppStore {
                     finishRun(at: leftAt, completed: false)
                     return
                 }
-                synchronizeRunServices()
+                scheduleRunAlerts()
             }
         }
         tick()
