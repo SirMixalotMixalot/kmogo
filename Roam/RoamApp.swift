@@ -39,6 +39,7 @@ struct RootView: View {
     private var showFlow: Binding<Bool> {
         Binding(
             get: { !account.isOpeningRecoveryLink && !account.isRecoveringPassword
+                && (account.session == nil || account.profile?.username != nil || store.publicUsername != nil)
                 && (store.state.activeRun != nil || store.finishedRunID != nil || store.lobbyInvite != nil) },
             set: { if !$0 { store.finishedRunID = nil; store.lobbyInvite = nil } }
         )
@@ -48,6 +49,7 @@ struct RootView: View {
         Binding(
             get: {
                 guard !showFlow.wrappedValue, !account.isOpeningRecoveryLink, !account.isRecoveringPassword,
+                      account.session == nil || account.profile?.username != nil || store.publicUsername != nil,
                       !account.isRestoring || RoamApp.isTesting else { return nil }
                 return pendingProfile
             },
@@ -71,6 +73,8 @@ struct RootView: View {
                 }
             } else if account.isRestoring && !RoamApp.isTesting {
                 ProgressView("Opening Roam…")
+            } else if account.session != nil, account.profile == nil, store.publicUsername == nil {
+                NavigationStack { AccountView() }
             } else if account.session != nil, let profile = account.profile, profile.username == nil {
                 UsernameEditorView(isRequired: true)
             } else if store.state.profile == nil {
@@ -115,6 +119,7 @@ struct RootView: View {
             synchronizeRunActivity()
         }
         .onChange(of: store.state.profile) { _, _ in resumeCrewInviteAfterSignIn() }
+        .onChange(of: account.profile?.username) { _, _ in resumeCrewInviteAfterSignIn() }
         .onChange(of: store.runActivityCompletion) { _, _ in synchronizeRunActivity() }
         .onChange(of: account.isRestoring) { _, restoring in
             if !restoring { synchronizeRunActivity() }
@@ -196,7 +201,8 @@ struct RootView: View {
     }
 
     private func resumeCrewInviteAfterSignIn() {
-        guard store.accountID != nil, store.state.profile != nil, let invite = crew.signInInvite else { return }
+        guard store.accountID != nil, account.profile?.username != nil || store.publicUsername != nil,
+              store.state.profile != nil, let invite = crew.signInInvite else { return }
         crew.signInInvite = nil
         if store.state.activeRun == nil, Date() < invite.end { store.lobbyInvite = invite }
     }

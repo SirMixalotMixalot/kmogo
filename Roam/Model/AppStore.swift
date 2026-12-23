@@ -27,7 +27,12 @@ final class AppStore {
     var studyGoalDraft = ""
     var goalPromptRunID: UUID?
     /// Public identity only; a private on-device nickname must never enter an invite.
-    var publicUsername: String?
+    var publicUsername: String? {
+        get { state.publicUsername }
+        set {
+            if state.publicUsername != newValue { state.publicUsername = newValue }
+        }
+    }
     var publicName: String { publicUsername.map { "@\($0)" } ?? "Roam user" }
 
     static let strictGrace: TimeInterval = 60
@@ -134,7 +139,6 @@ final class AppStore {
         isStartingGroup = false
         studyGoalDraft = ""
         goalPromptRunID = nil
-        publicUsername = nil
         if let run = state.activeRun { begin(run) }
         appDidBecomeActive()
     }
@@ -393,8 +397,7 @@ final class AppStore {
                     km: km, paceSecPerKm: pace)
     }
 
-    /// Joins a group run. Late joiners run the remaining part, finishing with everyone.
-    /// Follows your journey if you have a destination, otherwise explores nearby.
+    /// Shared timer, personal road route. Late joiners finish with the group.
     func startGroupRun(_ invite: GroupInvite, studyGoal: String? = nil) async {
         guard state.activeRun == nil, !isStartingGroup else { return }
         let version = journeyVersion
@@ -405,21 +408,13 @@ final class AppStore {
         guard start < invite.end else { return }
         let km = invite.km * invite.end.timeIntervalSince(start) / invite.duration
 
-        var run: ActiveRun
-        if let leg = state.currentLeg, let plan = journeyRoute(km: km) {
-            run = ActiveRun(kind: .journey, startDate: start, duration: 0, plannedKm: km,
+        guard let leg = state.currentLeg, leg.mode != .greatCircle, let plan = journeyRoute(km: km) else {
+            routeError = "Choose your own city destination before joining the run. Everyone keeps their own journey."
+            return
+        }
+        var run = ActiveRun(kind: .journey, startDate: start, duration: 0, plannedKm: km,
                             paceSecPerKm: invite.paceSecPerKm, route: plan.route, routeKm: plan.routeKm,
                             legID: leg.id, startProgressKm: leg.progressKm)
-        } else {
-            let raw = await rawRoute(to: exploreTarget(bearing: .random(in: 0..<360), km: km))
-            let route = Geo.fit(raw, toKm: km)
-            guard route.count >= 2 else {
-                routeError = "We couldn’t find a road for this run. Choose a destination and try again."
-                return
-            }
-            run = ActiveRun(kind: .explore, startDate: start, duration: 0, plannedKm: km,
-                            paceSecPerKm: invite.paceSecPerKm, route: route, routeKm: Track(route).totalKm)
-        }
         guard journeyVersion == version, !Task.isCancelled, state.activeRun == nil,
               !cameFromLobby || lobbyInvite?.id == invite.id else { return }
         run.duration = invite.end.timeIntervalSince(start)
@@ -432,6 +427,9 @@ final class AppStore {
     }
 
     private func begin(_ run: ActiveRun) {
+        if state.pendingCrewAttendance?.sessionID.lowercased() != run.group?.id.lowercased() {
+            state.pendingCrewAttendance = nil
+        }
         runActivityCompletion = nil
         state.activeRun = run
         arrivedCity = nil
@@ -508,7 +506,17 @@ final class AppStore {
             to = ""
         }
 
-        let record = RunRecord(startDate: run.startDate, endDate: run.startDate.addingTimeInterval(elapsed),
+        var attendance = state.pendingCrewAttendance
+        if let invite = run.group, invite.isSocial, let userID = accountID {
+            if attendance == nil {
+                attendance = CrewAttendance(sessionID: invite.id, capturedAt: realEnd, people: [])
+            }
+            attendance?.people.removeAll { $0.id == userID }
+            attendance?.people.insert(CrewAttendance.Person(id: userID, username: publicName,
+                status: didComplete ? .finished : .left, studySeconds: elapsed), at: 0)
+        }
+        let record = RunRecord(crewAttendance: attendance,
+                               startDate: run.startDate, endDate: run.startDate.addingTimeInterval(elapsed),
                                plannedKm: run.plannedKm, distanceKm: km, paceSecPerKm: run.paceSecPerKm,
                                path: path, legFrom: from, legTo: to,
                                completed: didComplete, groupHost: run.group?.host, groupID: run.group?.id,
@@ -527,6 +535,7 @@ final class AppStore {
 
         appBlocker?.stop()
         state.activeRun = nil
+        state.pendingCrewAttendance = nil
         state.coins += coins
         state.runs.insert(record, at: 0)
         finishedRunID = record.id
@@ -555,6 +564,19 @@ final class AppStore {
         guard state.activeRun?.id == runID else { return }
         state.activeRun?.studyGoal = StudyGoal.normalized(text)
         goalPromptRunID = nil
+    }
+
+    func saveCrewAttendance(_ attendance: CrewAttendance, for recordID: UUID? = nil) {
+        if let recordID {
+            guard let index = state.runs.firstIndex(where: { $0.id == recordID
+                && $0.groupID?.lowercased() == attendance.sessionID.lowercased() }) else { return }
+            let existing = state.runs[index].crewAttendance
+            state.runs[index].crewAttendance = existing?.merging(attendance) ?? attendance
+        } else if state.activeRun?.group?.id.lowercased() == attendance.sessionID.lowercased() {
+            // Keep this outside ActiveRun: saving a roster must not trigger the
+            // run-change heartbeat observer and create a publish feedback loop.
+            state.pendingCrewAttendance = state.pendingCrewAttendance?.merging(attendance) ?? attendance
+        }
     }
 
     /// Reverse-geocodes a run's end (and optionally start), collecting new places.
