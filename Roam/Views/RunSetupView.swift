@@ -201,11 +201,13 @@ struct RunSetupView: View {
 
     private func start() {
         let blocker = AppBlocker.shared
-        if BlockingPreferences.offersSetup(enabled: blocker.enabled, isSetUp: blocker.isSetUp, alreadyOffered: blockingOffered) {
+        switch BlockingPreferences.startTap(enabled: blocker.enabled, isSetUp: blocker.isSetUp,
+                                            alreadyOffered: blockingOffered, offering: offerBlocking) {
+        case .offerSetup:
             blockingOffered = true
             offerBlocking = true
-        } else {
-            startNow()
+        case .start: startNow()
+        case .ignore: break
         }
     }
 

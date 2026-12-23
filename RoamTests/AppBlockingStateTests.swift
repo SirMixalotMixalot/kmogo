@@ -32,10 +32,14 @@ final class AppBlockingStateTests: XCTestCase {
     }
 
     func testSetupIsOfferedOnceAndNeverAfterOptingOut() {
-        XCTAssertTrue(BlockingPreferences.offersSetup(enabled: true, isSetUp: false, alreadyOffered: false))
-        XCTAssertFalse(BlockingPreferences.offersSetup(enabled: true, isSetUp: false, alreadyOffered: true))
-        XCTAssertFalse(BlockingPreferences.offersSetup(enabled: true, isSetUp: true, alreadyOffered: false))
-        XCTAssertFalse(BlockingPreferences.offersSetup(enabled: false, isSetUp: false, alreadyOffered: false))
+        XCTAssertEqual(BlockingPreferences.startTap(enabled: true, isSetUp: false, alreadyOffered: false), .offerSetup)
+        XCTAssertEqual(BlockingPreferences.startTap(enabled: true, isSetUp: false, alreadyOffered: true), .start)
+        XCTAssertEqual(BlockingPreferences.startTap(enabled: true, isSetUp: true, alreadyOffered: false), .start)
+        XCTAssertEqual(BlockingPreferences.startTap(enabled: false, isSetUp: false, alreadyOffered: false), .start)
+    }
+
+    func testTappingStartAgainWhileTheOfferOpensDoesNothing() {
+        XCTAssertEqual(BlockingPreferences.startTap(enabled: true, isSetUp: false, alreadyOffered: true, offering: true), .ignore)
     }
 
     /// "Set up" on the first Start's alert has to open the setup, even while that alert is closing.
