@@ -145,6 +145,7 @@ struct RootView: View {
                 store.appDidBecomeActive()
             default: break
             }
+            if !RoamApp.isTesting { blocker.scenePhaseChanged(to: phase) }
             synchronizeRunActivity()
         }
         .onChange(of: store.state.activeRun) { old, new in

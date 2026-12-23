@@ -206,7 +206,7 @@ struct RunSetupView: View {
 
     private func start() {
         let blocker = AppBlocker.shared
-        switch BlockingPreferences.startTap(enabled: blocker.enabled, isSetUp: blocker.isSetUp,
+        switch BlockingPreferences.startTap(enabled: blocker.enabled, isSetUp: blocker.isSetUp || blocker.willAskForAccess,
                                             alreadyOffered: blockingOffered, offering: offerBlocking) {
         case .offerSetup:
             blockingOffered = true

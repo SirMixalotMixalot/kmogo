@@ -59,6 +59,16 @@
 		C00000000000000000000001 /* RoamWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; path = RoamWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		B000000000000000000000E1 /* Exceptions for "Roam" folder in "RoamMonitor" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Services/BlockingSchedule.swift,
+			);
+			target = B00000000000000000000003 /* RoamMonitor */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
         D00000000000000000000001 /* Shared */ = {
             isa = PBXFileSystemSynchronizedRootGroup;
@@ -67,6 +77,9 @@
         };
 		A00000000000000000000004 /* Roam */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				B000000000000000000000E1 /* Exceptions for "Roam" folder in "RoamMonitor" target */,
+			);
 			path = Roam;
 			sourceTree = "<group>";
 		};
