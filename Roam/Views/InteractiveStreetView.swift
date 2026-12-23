@@ -1,6 +1,12 @@
 import MapKit
 import SwiftUI
 
+/// The scene being browsed, so the sheet can never open without one.
+struct BrowsingScene: Identifiable {
+    let id = UUID()
+    let scene: MKLookAroundScene
+}
+
 /// An intentional browsing surface, separate from the automatically updating inset.
 struct InteractiveStreetView: View {
     @Environment(\.dismiss) private var dismiss

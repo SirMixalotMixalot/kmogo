@@ -27,6 +27,21 @@ enum Theme {
     static let dusk = Color(red: 0.13, green: 0.10, blue: 0.20)
 }
 
+/// Whether a signed-in person must finish account setup before using the app.
+enum IdentityGate: Equatable {
+    case open, account, username
+
+    static func resolve(hasSession: Bool, profileLoaded: Bool, username: String?, cachedUsername: String?,
+                        hasJourney: Bool, hasOpenRun: Bool) -> IdentityGate {
+        // Never hide a running timer, or the recap it just produced, behind account setup.
+        guard hasSession, !hasOpenRun else { return .open }
+        // Ask for a username only once the server confirms there isn't one. An existing
+        // runner who updates while offline keeps their journey and is asked later.
+        if profileLoaded { return username == nil ? .username : .open }
+        return cachedUsername == nil && !hasJourney ? .account : .open
+    }
+}
+
 struct RootView: View {
     @State private var blocker = AppBlocker.shared
     @State private var runActivity = RunLiveActivityController()
@@ -36,10 +51,17 @@ struct RootView: View {
     @Environment(GroupRunStore.self) private var crew
     @Environment(\.scenePhase) private var scenePhase
 
+    private var identityGate: IdentityGate {
+        .resolve(hasSession: account.session != nil, profileLoaded: account.profile != nil,
+                 username: account.profile?.username, cachedUsername: store.publicUsername,
+                 hasJourney: store.state.profile != nil,
+                 hasOpenRun: store.state.activeRun != nil || store.finishedRunID != nil)
+    }
+
     private var showFlow: Binding<Bool> {
         Binding(
             get: { !account.isOpeningRecoveryLink && !account.isRecoveringPassword
-                && (account.session == nil || account.profile?.username != nil || store.publicUsername != nil)
+                && identityGate == .open
                 && (store.state.activeRun != nil || store.finishedRunID != nil || store.lobbyInvite != nil) },
             set: { if !$0 { store.finishedRunID = nil; store.lobbyInvite = nil } }
         )
@@ -49,7 +71,7 @@ struct RootView: View {
         Binding(
             get: {
                 guard !showFlow.wrappedValue, !account.isOpeningRecoveryLink, !account.isRecoveringPassword,
-                      account.session == nil || account.profile?.username != nil || store.publicUsername != nil,
+                      identityGate == .open,
                       !account.isRestoring || RoamApp.isTesting else { return nil }
                 return pendingProfile
             },
@@ -73,9 +95,9 @@ struct RootView: View {
                 }
             } else if account.isRestoring && !RoamApp.isTesting {
                 ProgressView("Opening Roam…")
-            } else if account.session != nil, account.profile == nil, store.publicUsername == nil {
+            } else if identityGate == .account {
                 NavigationStack { AccountView() }
-            } else if account.session != nil, let profile = account.profile, profile.username == nil {
+            } else if identityGate == .username {
                 UsernameEditorView(isRequired: true)
             } else if store.state.profile == nil {
                 OnboardingView()

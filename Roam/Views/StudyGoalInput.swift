@@ -15,7 +15,11 @@ struct StudyGoalInput: View {
                 .onSubmit { focused = false }
                 .accessibilityLabel("Study goal")
                 .onChange(of: text) { _, value in
-                    if value.count > StudyGoal.characterLimit {
+                    // Return adds a line break to a growing field, so treat it as Done.
+                    if let entered = StudyGoal.submitted(value) {
+                        text = entered
+                        focused = false
+                    } else if value.count > StudyGoal.characterLimit {
                         text = String(value.prefix(StudyGoal.characterLimit))
                     }
                 }
@@ -41,11 +45,21 @@ struct StudyGoalPrompt: View {
         NavigationStack {
             ScrollView {
                 StudyGoalPromptContent(goal: $goal, onFinish: finish).padding(24)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .onTapGesture { dismissKeyboard() }
             }
+            .background { Color.clear.contentShape(Rectangle()).onTapGesture { dismissKeyboard() } }
+            // A swipe or outside tap must not throw away a goal that's being typed.
+            .interactiveDismissDisabled(StudyGoal.normalized(goal) != nil)
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("A little intention")
             .navigationBarTitleDisplayMode(.inline)
         }.presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+    }
+
+    private func dismissKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
     private func finish(_ text: String?) {

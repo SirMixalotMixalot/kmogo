@@ -37,6 +37,7 @@ final class AppStore {
 
     static let strictGrace: TimeInterval = 60
     static let coinsPerKm = 10.0
+    static let arrivalToleranceKm = 0.05
     static let cheatCode = "ROAMFAST"
 
     /// Cheats only exist in Xcode and TestFlight builds (see `BuildChannel`). Release builds
@@ -337,7 +338,8 @@ final class AppStore {
         collectCities(along: leg.slice(fromKm: leg.progressKm, toKm: leg.progressKm + moved), at: clock())
         leg.progressKm += moved
         state.bankedKm += km - moved
-        if leg.isComplete {
+        // Don't leave a few metres that would need their own few-second run.
+        if leg.isComplete || (moved > 0 && leg.remainingKm < Self.arrivalToleranceKm) {
             arrive(leg)
         } else {
             state.currentLeg = leg
@@ -509,7 +511,7 @@ final class AppStore {
         var attendance = state.pendingCrewAttendance
         if let invite = run.group, invite.isSocial, let userID = accountID {
             if attendance == nil {
-                attendance = CrewAttendance(sessionID: invite.id, capturedAt: realEnd, people: [])
+                attendance = CrewAttendance(sessionID: invite.id, capturedAt: .distantPast, people: [])
             }
             attendance?.people.removeAll { $0.id == userID }
             attendance?.people.insert(CrewAttendance.Person(id: userID, username: publicName,

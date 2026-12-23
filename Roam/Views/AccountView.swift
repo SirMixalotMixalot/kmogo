@@ -50,6 +50,8 @@ struct AccountView: View {
                     Label("Check your email", systemImage: "envelope.badge")
                         .font(.headline)
                     Text("Confirm \(email.trimmingCharacters(in: .whitespacesAndNewlines)), then return to Roam to sign in.")
+                    Button("Resend email") { Task { await account.resendConfirmation(email: email) } }
+                        .disabled(account.isBusy)
                     Button("Back to sign in") {
                         password = ""
                         account.notice = nil
@@ -120,6 +122,12 @@ struct AccountView: View {
                     .buttonStyle(.borderedProminent)
                     .listRowBackground(Color.clear)
                     .disabled(!canSubmit || account.isBusy || store.state.activeRun != nil)
+                    if !creatingAccount, account.needsEmailConfirmation {
+                        Button("Resend confirmation email") {
+                            Task { await account.resendConfirmation(email: email) }
+                        }
+                        .disabled(account.isBusy)
+                    }
                     if !creatingAccount {
                         Button("Forgot password?") {
                             account.errorMessage = nil

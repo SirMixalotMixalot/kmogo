@@ -5,6 +5,12 @@ struct CrewAttendanceView: View {
     let attendance: CrewAttendance
     var userID: UUID?
 
+    /// Before the first server response there is only a local placeholder without a time.
+    private var savedLabel: String {
+        attendance.capturedAt == .distantPast ? ""
+            : "Saved \(attendance.capturedAt.formatted(date: .abbreviated, time: .shortened)). "
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Label("Who studied together", systemImage: "person.3.fill").font(.headline)
@@ -25,7 +31,7 @@ struct CrewAttendanceView: View {
                     }
                 }.accessibilityElement(children: .combine)
             }
-            Text("Saved \(attendance.capturedAt.formatted(date: .abbreviated, time: .shortened)). A missing final update doesn’t mean someone left. Open this session again to refresh recent results.")
+            Text("\(savedLabel)A missing final update doesn’t mean someone left. Open this session again to refresh recent results.")
                 .font(.caption).foregroundStyle(.secondary)
             Text("Same timer, personal journeys. Only your study time advances your route.")
                 .font(.caption).foregroundStyle(.secondary)

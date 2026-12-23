@@ -53,7 +53,7 @@ struct RunSetupView: View {
                     pendingInvite = nil
                     store.lobbyInvite = invite
                 }
-            }) { GroupRunCreateView(defaultKm: km) { pendingInvite = $0 } }
+            }) { GroupRunCreateView(defaultKm: requestedKm) { pendingInvite = $0 } }
             .alert("Route unavailable", isPresented: Binding(
                 get: { store.routeError != nil && !showDestinations },
                 set: { if !$0 { store.routeError = nil } })) {

@@ -71,6 +71,14 @@ enum StudyGoal {
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
     }
+
+    /// The text without its trailing line breaks when Return was just pressed, otherwise nil.
+    static func submitted(_ text: String) -> String? {
+        guard text.last?.isNewline == true else { return nil }
+        var kept = Substring(text)
+        while kept.last?.isNewline == true { kept.removeLast() }
+        return String(kept.prefix(characterLimit))
+    }
 }
 
 enum StudyGoalOutcome: String, Codable, CaseIterable, Identifiable {

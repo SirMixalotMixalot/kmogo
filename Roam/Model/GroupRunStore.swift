@@ -18,13 +18,16 @@ final class GroupRunStore {
     private(set) var userID: UUID?
     private(set) var isBusy = false
     private(set) var errorMessage: String?
-    private(set) var serverOffset: TimeInterval = 0
+    /// Unknown until the server has answered once, for example right after a relaunch.
+    private(set) var serverOffset: TimeInterval?
     private(set) var historyError: String?
     var signInInvite: GroupInvite?
+    private static let historyLifetime: TimeInterval = 7 * 86_400
     @ObservationIgnored private var generation = UUID()
     @ObservationIgnored private var requestNumber = 0
     @ObservationIgnored private var appliedNumber = 0
     @ObservationIgnored private var pulsing = false
+    @ObservationIgnored private var historyErrorRun: UUID?
     @ObservationIgnored private let send: (CrewUpdate) async throws -> CrewSnapshot
     @ObservationIgnored private let createSession: (CrewCreate) async throws -> CrewSnapshot
     @ObservationIgnored private let loadHistory: (String) async throws -> CrewSnapshot
@@ -46,8 +49,9 @@ final class GroupRunStore {
         errorMessage = nil
         isBusy = false
         pulsing = false
-        serverOffset = 0
+        serverOffset = nil
         historyError = nil
+        historyErrorRun = nil
     }
 
     func isJoined(_ invite: GroupInvite) -> Bool {
@@ -55,7 +59,7 @@ final class GroupRunStore {
         return snapshot.members.contains { $0.userID == userID && $0.status != .left }
     }
 
-    func serverTime(_ now: Date) -> Date { now.addingTimeInterval(serverOffset) }
+    func serverTime(_ now: Date) -> Date { now.addingTimeInterval(serverOffset ?? 0) }
 
     func create(invite: GroupInvite, userID: UUID, origin: String, destination: String) async -> GroupInvite? {
         useAccount(userID)
@@ -121,6 +125,14 @@ final class GroupRunStore {
         guard let invite = run.group, invite.isSocial, userID != nil else { return }
         if store.state.pendingCrewContributions?.contains(where: { $0.invite.id == invite.id }) == true {
             await flushFinals(store: store)
+            // Estimated server time runs slightly behind, so an ordinary finish is often held for
+            // a moment. Send it as soon as the server's timer ends instead of at the next poll.
+            let wait = invite.end.timeIntervalSince(serverTime(store.clock()))
+            guard wait > 0, wait <= 60,
+                  store.state.pendingCrewContributions?.contains(where: { $0.invite.id == invite.id }) == true
+            else { return }
+            do { try await Task.sleep(for: .seconds(wait + 0.1)) } catch { return }
+            await flushFinals(store: store)
             return
         }
         // A strict-mode failure may have stopped credit earlier than this callback.
@@ -137,6 +149,15 @@ final class GroupRunStore {
                 store.state.pendingCrewContributions?.removeAll { $0 == final }
                 continue
             }
+            // The server treats a finish before its own end time as an early leave, and that
+            // can't be undone. When this phone's clock runs fast, wait for the server to catch up.
+            if final.completed, serverOffset == nil {
+                let answered = await update(final.invite, action: "pulse", status: .running, seconds: final.seconds,
+                                            origin: final.origin, destination: final.destination)
+                guard generation == version, store.accountID == accountID else { return }
+                guard answered else { break }
+            }
+            if final.completed, serverTime(store.clock()) < final.invite.end { continue }
             let acknowledged = await update(final.invite, action: "pulse",
                 status: final.completed ? .finished : .left, seconds: final.seconds,
                 origin: final.origin, destination: final.destination)
@@ -157,18 +178,38 @@ final class GroupRunStore {
     }
 
     func refreshHistory(for record: RunRecord, store: AppStore) async {
+        // Another session's error must not show here, but a retry keeps its own until it succeeds.
+        if historyErrorRun != record.id { historyError = nil }
+        // Timer-only invites never had a server crew, and crews are deleted after seven days.
         guard let id = record.groupID, UUID(uuidString: id) != nil,
-              let userID, store.accountID == userID else { return }
+              store.clock().timeIntervalSince(record.endDate) < Self.historyLifetime,
+              let userID, store.accountID == userID else {
+            historyError = nil
+            return
+        }
         let version = generation
-        historyError = nil
         do {
             let result = try await loadHistory(id)
             guard generation == version, store.accountID == userID,
                   result.session.id.lowercased() == id.lowercased() else { return }
             store.saveCrewAttendance(CrewAttendance(result), for: record.id)
+            historyError = nil
         } catch {
-            guard generation == version else { return }
+            guard generation == version, !Task.isCancelled else { return }
+            historyErrorRun = record.id
             historyError = "Couldn’t refresh the crew. Saved participants are still available; older crews may no longer be on the server."
+        }
+    }
+
+    /// Keeps a just-finished recap up to date while crewmates' results arrive.
+    func followResults(for recordID: UUID, store: AppStore) async {
+        for attempt in 0..<12 {
+            if attempt > 0 {
+                do { try await Task.sleep(for: .seconds(10)) } catch { return }
+            }
+            guard let record = store.run(id: recordID) else { return }
+            if attempt > 0, record.crewAttendance?.hasUnresolvedResults != true { return }
+            await refreshHistory(for: record, store: store)
         }
     }
 

@@ -32,6 +32,7 @@ struct JourneyView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.visible, for: .navigationBar)
             .sheet(isPresented: $showDestinations) { DestinationPicker() }
+            .onChange(of: store.state.currentLeg?.id) { _, _ in camera = .automatic }
         }
     }
 
