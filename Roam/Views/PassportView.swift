@@ -166,6 +166,17 @@ struct SettingsView: View {
                         get: { store.pace },
                         set: { v in store.updateProfile { $0.paceSecPerKm = v } }))
                 }
+                if store.canChangeStartCity, let start = store.state.currentCity {
+                    Section {
+                        NavigationLink {
+                            StartCityPicker(selected: start) { store.changeStartCity(to: $0) }
+                        } label: {
+                            LabeledContent("Starting city", value: "\(start.emoji) \(start.name)")
+                        }
+                    } footer: {
+                        Text("You can change this until your first run or ride. A route you’ve already planned will be cleared.")
+                    }
+                }
                 Section {
                     Toggle("Strict mode", isOn: Binding(
                         get: { store.state.profile?.strictMode ?? false },
