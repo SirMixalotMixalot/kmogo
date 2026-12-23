@@ -13,7 +13,7 @@ Each failure is an operation and a coarse reason, both from fixed lists in
 | Area | Failures |
 |---|---|
 | auth | Sign-in, sign-up, confirmation and reset emails, reset links, password change, sign-out, account deletion, and sessions ended by the server |
-| sync | Account refresh, sharing, username, friend requests, search, profiles and passports |
+| sync | Account refresh, sharing, username, friend requests, search, profiles, passports and the weekly board |
 | crew | Creating, joining, updating and leaving a crew, and loading its history |
 | routing | No usable Apple Maps route, and group invite links that can't be read |
 | storage | A journey file that can't be opened or saved |

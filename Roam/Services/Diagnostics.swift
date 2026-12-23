@@ -10,7 +10,7 @@ enum DiagnosticOperation: String, Codable, CaseIterable {
     case session, signIn, signUp, resendConfirmation, signOut, deleteAccount
     case requestPasswordReset, openResetLink, updatePassword
     case openJourney, saveJourney
-    case refreshAccount, updateSharing, setUsername, friendRequest, friendSearch, friendProfile, friendPassport
+    case refreshAccount, updateSharing, setUsername, friendRequest, friendSearch, friendProfile, friendPassport, weeklyBoard
     case crewCreate, crewJoin, crewUpdate, crewLeave, crewHistory
     case findRoute, openLink
 
@@ -22,7 +22,7 @@ enum DiagnosticOperation: String, Codable, CaseIterable {
              .requestPasswordReset, .openResetLink, .updatePassword: .auth
         case .openJourney, .saveJourney: .storage
         case .refreshAccount, .updateSharing, .setUsername, .friendRequest, .friendSearch,
-             .friendProfile, .friendPassport: .sync
+             .friendProfile, .friendPassport, .weeklyBoard: .sync
         case .crewCreate, .crewJoin, .crewUpdate, .crewLeave, .crewHistory: .crew
         case .findRoute, .openLink: .routing
         }

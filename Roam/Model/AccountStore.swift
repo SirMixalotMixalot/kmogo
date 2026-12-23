@@ -8,6 +8,10 @@ final class AccountStore {
     private(set) var session: Session?
     private(set) var profile: CloudProfile?
     private(set) var friends: [RoamFriend] = []
+    enum WeeklyBoardProblem { case unavailable, failed }
+    private(set) var weeklyBoard: WeeklyBoard?
+    /// Kept apart from `errorMessage`: the board must never get in the way of friends or progress.
+    private(set) var weeklyBoardProblem: WeeklyBoardProblem?
     private(set) var isRestoring = true
     private(set) var isBusy = false
     private(set) var isOpeningRecoveryLink = false
@@ -26,6 +30,13 @@ final class AccountStore {
     @ObservationIgnored private var refreshing = false
     @ObservationIgnored private var importGuestProgress = false
     @ObservationIgnored private var lastSnapshot: ProgressSnapshot?
+    @ObservationIgnored private var boardTask: Task<Void, Never>?
+    @ObservationIgnored private var boardNeedsReload = false
+    /// Changes when someone joins, leaves or switches account, so an older response is dropped.
+    @ObservationIgnored private var boardVersion = 0
+    /// The last study time sent, and the minutes the server showed for this person afterwards. Those can
+    /// be higher (another device) or lower (trimmed), so they're compared with the board, not with ours.
+    @ObservationIgnored private var lastReport: (sent: WeeklyStudyReport, shown: Int)?
 
     init(client: SupabaseClient = Backend.client) {
         self.client = client
@@ -64,6 +75,7 @@ final class AccountStore {
                 session = nextSession
                 profile = nil
                 friends = []
+                replaceWeeklyBoard(nil)
                 journeyError = error.localizedDescription
                 isRestoring = false
                 throw error
@@ -72,6 +84,7 @@ final class AccountStore {
             profile = nil
             friends = []
             lastSnapshot = nil
+            replaceWeeklyBoard(nil)
         }
         session = nextSession
         if nextSession == nil {
@@ -211,6 +224,11 @@ final class AccountStore {
     }
 
     func refresh(store: AppStore) async {
+        await refreshFriends(store: store)
+        await refreshWeeklyBoard(store: store)
+    }
+
+    private func refreshFriends(store: AppStore) async {
         guard !refreshing, let user = session?.user, store.accountID == user.id else { return }
         refreshing = true
         defer { refreshing = false }
@@ -259,6 +277,99 @@ final class AccountStore {
             Diagnostics.record(.refreshAccount, error)
             errorMessage = error.localizedDescription
         }
+    }
+
+    /// Loads the board and reports this device's study time, if this person has joined. Normally this
+    /// only calls the server when there is something to report; `reload` also fetches friends' latest.
+    func refreshWeeklyBoard(store: AppStore, reload: Bool = false) async {
+        guard session != nil, reload || weeklyBoardProblem != .unavailable else { return }
+        if reload { boardNeedsReload = true }
+        // One shared task, so a screen closing can't cancel work another caller is waiting for.
+        // It goes round again if a reload was requested or the board was replaced meanwhile.
+        let task = boardTask ?? Task {
+            var version: Int
+            repeat {
+                version = boardVersion
+                let reload = boardNeedsReload
+                boardNeedsReload = false
+                await loadWeeklyBoard(store: store, reload: reload)
+            } while boardNeedsReload || version != boardVersion
+            boardTask = nil
+        }
+        boardTask = task
+        await task.value
+    }
+
+    private func loadWeeklyBoard(store: AppStore, reload: Bool) async {
+        guard let userID = session?.user.id, store.accountID == userID else { return }
+        let version = boardVersion
+        do {
+            var board = weeklyBoard
+            if let loaded = board, !reload, weeklyBoardProblem == nil, store.clock() < loaded.resetsAt {
+                // Still current.
+            } else {
+                let latest: WeeklyBoard = try await client.rpc("roam_weekly_board").execute().value
+                guard version == boardVersion else { return }
+                weeklyBoard = latest
+                board = latest
+            }
+            if let board, board.joined {
+                let report = WeeklyStudyReport(userID: userID, weekStartsAt: board.weekStartsAt,
+                    seconds: store.studySeconds(from: board.weekStartsAt, to: board.resetsAt))
+                let shown = board.minutes(for: userID)
+                // Send new study time, or the same again if the server has since lost what it accepted,
+                // for example because this person left and rejoined on another phone.
+                if report.p_seconds > 0, report != lastReport?.sent || shown < lastReport?.shown ?? 0 {
+                    do {
+                        let latest: WeeklyBoard = try await client.rpc("roam_report_weekly_study", params: report).execute().value
+                        guard version == boardVersion else { return }
+                        weeklyBoard = latest
+                        lastReport = latest.joined ? (report, latest.minutes(for: userID)) : nil
+                    } catch let error as PostgrestError where error.code == "22023" {
+                        // Refused as impossible. Sending the same number again won't help.
+                        if version == boardVersion { lastReport = (report, shown) }
+                        throw error
+                    }
+                }
+            } else {
+                lastReport = nil
+            }
+            weeklyBoardProblem = nil
+        } catch {
+            guard version == boardVersion else { return }
+            Diagnostics.record(.weeklyBoard, error)
+            weeklyBoardProblem = DiagnosticReason(error) == .backendMismatch ? .unavailable : .failed
+        }
+    }
+
+    @discardableResult
+    func setWeeklyBoard(joined: Bool, store: AppStore) async -> Bool {
+        await perform(.weeklyBoard) {
+            guard let userID = session?.user.id else { throw AccountError.signInRequired }
+            boardVersion += 1
+            let board: WeeklyBoard
+            do {
+                board = try await client.rpc("roam_set_weekly_board",
+                    params: WeeklyBoardChoice(p_user_id: userID, p_joined: joined)).execute().value
+            } catch {
+                guard session?.user.id == userID else { throw error }
+                // If only the answer was lost, the next refresh asks the server which way it went.
+                weeklyBoardProblem = .failed
+                guard error is PostgrestError else { throw error }
+                Diagnostics.record(.weeklyBoard, error)
+                throw AccountError.weeklyBoardFailed
+            }
+            guard session?.user.id == userID else { return }
+            replaceWeeklyBoard(board)
+            await refreshWeeklyBoard(store: store)
+        }
+    }
+
+    private func replaceWeeklyBoard(_ board: WeeklyBoard?) {
+        boardVersion += 1
+        weeklyBoard = board
+        weeklyBoardProblem = nil
+        lastReport = nil
     }
 
     func setSharing(_ enabled: Bool, store: AppStore) async {
@@ -363,6 +474,7 @@ final class AccountStore {
                 "roam_accept_friend", params: ["p_friendship_id": id.uuidString]
             ).execute().value
             guard accepted else { throw AccountError.requestChanged }
+            boardNeedsReload = true
             await refresh(store: store)
         }
     }
@@ -379,6 +491,7 @@ final class AccountStore {
                 "roam_remove_friend", params: ["p_friendship_id": id.uuidString]
             ).execute().value
             guard removed else { throw AccountError.requestChanged }
+            boardNeedsReload = true
             friends.removeAll { $0.id == id }
             await refresh(store: store)
         }
@@ -418,7 +531,7 @@ final class AccountStore {
     private enum AccountError: LocalizedError {
         case profileUnavailable, invalidInvite, requestChanged
         case emailRequired, recoveryRequired, passwordTooShort, passwordMismatch
-        case signInRequired, invalidUsername, usernameTaken
+        case signInRequired, invalidUsername, usernameTaken, weeklyBoardFailed
 
         var errorDescription: String? {
             switch self {
@@ -432,6 +545,7 @@ final class AccountStore {
             case .signInRequired: "Sign in to find and add friends."
             case .invalidUsername: "Use 3–20 lowercase letters, numbers, or underscores. Start with a letter or number."
             case .usernameTaken: "That username is already taken. Try another one."
+            case .weeklyBoardFailed: "Couldn’t update the weekly board. Please try again."
             }
         }
     }

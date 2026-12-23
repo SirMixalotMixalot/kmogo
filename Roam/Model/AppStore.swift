@@ -544,7 +544,7 @@ final class AppStore {
     // MARK: - Finishing runs
 
     /// Ends the active run, crediting distance for the (study) time actually spent.
-    func finishRun(at end: Date? = nil, completed: Bool? = nil) {
+    func finishRun(at end: Date? = nil, completed: Bool? = nil, cheated: Bool = false) {
         guard let run = state.activeRun else { return }
         let realEnd = min(end ?? clock(), run.realEndDate)
         let elapsed = run.elapsed(at: realEnd)
@@ -587,7 +587,8 @@ final class AppStore {
                                path: path, legFrom: from, legTo: to,
                                completed: didComplete, groupHost: run.group?.host, groupID: run.group?.id,
                                 distractions: run.distractions, coins: coins, explore: run.kind == .explore,
-                                studyGoal: run.studyGoal, pomodoro: run.pomodoro, breaksTaken: run.breaksTaken)
+                                studyGoal: run.studyGoal, pomodoro: run.pomodoro, breaksTaken: run.breaksTaken,
+                                cheated: cheated || run.warp > 1 ? true : nil)
 
         runActivityCompletion = RunActivityCompletion(run: run, record: record, endedAt: realEnd)
 
@@ -780,7 +781,7 @@ final class AppStore {
         run.pomodoro = nil // Skips the remaining breaks too.
         run.pausedAt = nil
         state.activeRun = run
-        finishRun(at: run.realEndDate, completed: true)
+        finishRun(at: run.realEndDate, completed: true, cheated: true)
     }
 
     func cheatAddCoins() {
@@ -809,7 +810,7 @@ final class AppStore {
             }
             guard let run = state.activeRun else { break }
             t = run.realEndDate
-            finishRun()
+            finishRun(cheated: true)
             await pendingWork?.value
             t += 86_400
         }

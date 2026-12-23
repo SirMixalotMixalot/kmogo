@@ -95,6 +95,7 @@ struct SettingsView: View {
     @AppStorage(HapticPreferences.enabledKey) private var haptics = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppStore.self) private var store
+    @Environment(AccountStore.self) private var account: AccountStore?
     @Environment(\.dismiss) private var dismiss
     @State private var confirmReset = false
     @State private var code = ""
@@ -149,6 +150,12 @@ struct SettingsView: View {
                 if codeRejected { Text("Nice try. That's not it.").foregroundStyle(.red) }
             }
         }
+    }
+
+    static func resetMessage(onWeeklyBoard: Bool) -> String {
+        let message = "Your runs, cities, and coins will be erased."
+        guard onWeeklyBoard else { return message }
+        return message + " Time already on the weekly board stays until it resets on Monday, unless you leave the board."
     }
 
     private func redeem() {
@@ -221,7 +228,7 @@ struct SettingsView: View {
                     dismiss()
                 }
             } message: {
-                Text("Your runs, cities, and coins will be erased.")
+                Text(Self.resetMessage(onWeeklyBoard: account?.weeklyBoard?.joined == true))
             }
         }
     }

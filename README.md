@@ -18,6 +18,7 @@ Inspired by FocusFlight, Forest, and YPT, with Strava-style share cards built fo
 | **Share cards** | 1080×1920 PNGs for IG stories in three styles: **Route** (your trail shape on a gradient), **Map** (a dark map snapshot with your route), and **Sticker** (transparent, Strava-style, to paste over your own photo). Use Share or Copy. |
 | **Passport** | Collect cities. Towns you pass through are reverse-geocoded and added automatically. Includes your run history and lifetime stats. |
 | **Accounts & friends** | Email accounts, friend codes, requests, and opt-in sharing of virtual positions and study progress through Supabase. Friends appear on the Friends and Journey maps. |
+| **Weekly board** | An optional ranking of this week's logged study time with accepted friends who also joined. See [docs/weekly-board.md](docs/weekly-board.md). |
 
 ## Cheat code 🕹️
 

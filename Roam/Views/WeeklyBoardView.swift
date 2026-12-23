@@ -1,0 +1,189 @@
+import SwiftUI
+
+/// The way in from Friends.
+struct WeeklyBoardRow: View {
+    let board: WeeklyBoard?
+    @Environment(AccountStore.self) private var account
+
+    var body: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Weekly board").font(.headline)
+                Text(status).font(.caption).foregroundStyle(.secondary)
+            }
+        } icon: {
+            Image(systemName: "list.number")
+        }
+    }
+
+    private var status: String {
+        guard let board else { return "Compare this week’s study time with friends." }
+        guard board.joined else { return "Compare this week’s study time with friends. Off until you join." }
+        guard let entry = board.entries.first(where: { $0.id == account.session?.user.id }), let rank = entry.rank else {
+            return "No time on the board yet."
+        }
+        return "You’re #\(rank) this week with \(entry.studyTime)."
+    }
+}
+
+struct WeeklyBoardView: View {
+    @Environment(AppStore.self) private var store
+    @Environment(AccountStore.self) private var account
+
+    private var hasFriends: Bool { account.friends.contains { $0.status == .accepted } }
+
+    var body: some View {
+        List {
+            if account.session == nil {
+                ContentUnavailableView("Sign in to compare weeks", systemImage: "person.2")
+            } else if account.weeklyBoardProblem == .unavailable {
+                ContentUnavailableView("Not available yet", systemImage: "list.number",
+                    description: Text("The weekly board isn’t ready. Check back later. Your friends and study time aren’t affected."))
+            } else if let board = account.weeklyBoard {
+                if board.joined { standings(board) } else { invitation }
+            } else if account.weeklyBoardProblem == .failed {
+                ContentUnavailableView {
+                    Label("Couldn’t load the board", systemImage: "wifi.exclamationmark")
+                } description: {
+                    Text("Check your connection and try again.")
+                } actions: {
+                    Button("Try again") { Task { await reload() } }
+                }
+            } else {
+                ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
+            }
+            AccountFeedback()
+        }
+        .navigationTitle("Weekly board")
+        .navigationBarTitleDisplayMode(.inline)
+        .refreshable { await reload() }
+        .task { await reload() }
+    }
+
+    private func reload() async { await account.refreshWeeklyBoard(store: store, reload: true) }
+
+    private func setJoined(_ joined: Bool) {
+        Task { await account.setWeeklyBoard(joined: joined, store: store) }
+    }
+
+    // MARK: Joining
+
+    @ViewBuilder private var invitation: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("See how your week of studying compares with friends.").font(.title3.bold())
+                Label("Ranked by logged study time only. Virtual distance doesn’t count.", systemImage: "clock")
+                Label("Starts again every Monday at 00:00 UTC.", systemImage: "arrow.counterclockwise")
+                Label("Only accepted friends who also joined can see you. Leave whenever you like.", systemImage: "person.2")
+            }
+            .font(.subheadline)
+            .padding(.vertical, 6)
+        }
+        sharingNote
+        Section {
+            Button("Join the weekly board") { setJoined(true) }
+                .buttonStyle(.primaryAction).primaryActionRow()
+                .disabled(account.isBusy)
+        } footer: {
+            Text("Joining sends your total study time for this week to Roam. Your sessions and goals stay private.")
+        }
+    }
+
+    // MARK: Standings
+
+    @ViewBuilder private func standings(_ board: WeeklyBoard) -> some View {
+        Section {
+            ForEach(board.entries) { entry in
+                WeeklyBoardEntryRow(entry: entry, isYou: entry.id == account.session?.user.id)
+            }
+        } header: {
+            Text(board.period)
+        } footer: {
+            Text(board.resetNote)
+        }
+        if !hasFriends {
+            Section {
+                Text("Add a friend to compare your weeks.").foregroundStyle(.secondary)
+                NavigationLink { FriendSearchView() } label: { Label("Find friends", systemImage: "magnifyingglass") }
+            }
+        } else if board.entries.count == 1 {
+            Section {
+                Text("No friends on the board yet. They’ll appear here once they join and share their progress.")
+                    .foregroundStyle(.secondary)
+            }
+        } else if board.entries.allSatisfy({ $0.rank == nil }) {
+            Section {
+                Text("Nobody has logged study time this week yet. The first study run takes the lead.")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        sharingNote
+        if account.weeklyBoardProblem == .failed {
+            Section { Text("Couldn’t update just now. Pull down to try again.").foregroundStyle(.secondary) }
+        }
+        Section {
+            Button("Leave the weekly board", role: .destructive) { setJoined(false) }
+                .disabled(account.isBusy)
+        } footer: {
+            Text("Ranked by logged study time, as reported by each person’s phone. Your time updates when a study run ends. Once you leave, friends stop seeing you the next time their board loads. You can rejoin at any time.")
+        }
+    }
+
+    @ViewBuilder private var sharingNote: some View {
+        if account.profile?.shareProgress == false {
+            Section {
+                Label("Friends can’t see you on the board while “Share progress with accepted friends” is off. You can turn it on in Friends.",
+                      systemImage: "eye.slash")
+                    .font(.subheadline)
+            }
+        }
+    }
+}
+
+struct WeeklyBoardEntryRow: View {
+    let entry: WeeklyBoard.Entry
+    let isYou: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 12))
+        layout {
+            HStack(spacing: 12) {
+                Text(entry.rank.map(String.init) ?? "–")
+                    .font(.headline.monospacedDigit())
+                    .foregroundStyle(entry.rank == 1 ? AnyShapeStyle(Theme.orange) : AnyShapeStyle(.secondary))
+                    .frame(minWidth: 24)
+                ProfileAvatar(name: entry.publicName, size: 38)
+                Text(entry.publicName).font(.headline).lineLimit(1).truncationMode(.middle)
+                if isYou { Text("You").font(.caption).foregroundStyle(.secondary) }
+            }
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 4) }
+            Text(entry.studyTime)
+                .font(.subheadline.weight(.semibold).monospacedDigit())
+                .foregroundStyle(entry.rank == nil ? .secondary : .primary)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([entry.rank.map { "Rank \($0)" } ?? "Not ranked yet",
+                             isYou ? "You" : entry.publicName, entry.studyTime].joined(separator: ", "))
+    }
+}
+
+extension WeeklyBoard.Entry {
+    /// Whole minutes, the same precision the ranking uses.
+    var studyTime: String { studyMinutes > 0 ? Fmt.duration(Double(studyMinutes) * 60) : "No time yet" }
+}
+
+extension WeeklyBoard {
+    /// "Mon, Dec 21 – Sun, Dec 27 (UTC)"
+    var period: String {
+        var day = Date.FormatStyle.dateTime.weekday(.abbreviated).month(.abbreviated).day()
+        day.timeZone = .gmt
+        return "\(weekStartsAt.formatted(day)) – \(resetsAt.addingTimeInterval(-1).formatted(day)) (UTC)"
+    }
+
+    var resetNote: String {
+        let local = resetsAt.formatted(.dateTime.weekday(.wide).month(.abbreviated).day().hour().minute())
+        return "Resets Monday at 00:00 UTC. That’s \(local) for you."
+    }
+}
