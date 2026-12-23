@@ -31,7 +31,7 @@ struct EveryoneBoardSections: View {
     @ViewBuilder private var invitation: some View {
         Section {
             VStack(alignment: .leading, spacing: 10) {
-                Text("See how your week compares with everyone in Roam who joins.").font(.title3.bold())
+                Text("See how your week compares with everyone in Roam who joins.").cardTitle()
                 Text("You aren’t on this board. It’s a separate choice from the friends board.")
                     .font(.subheadline).foregroundStyle(.secondary)
             }
@@ -83,7 +83,7 @@ struct EveryoneBoardSections: View {
                 Text("Nobody else is ranked this week yet.").foregroundStyle(.secondary)
             }
         } header: {
-            Text(board.period)
+            Text(board.period).sectionTitle()
         } footer: {
             Text("The top 50 by study time. Times are reported by each person’s phone. Touch and hold someone to hide and report them. \(board.resetNote)")
         }

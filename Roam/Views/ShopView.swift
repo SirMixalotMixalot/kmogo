@@ -129,7 +129,7 @@ struct ShopView: View {
     @ViewBuilder
     private func bestValueTitle(_ item: Transit) -> some View {
         Text(item.name).font(.headline)
-        Text("Best value").font(.caption2.bold()).foregroundStyle(.white)
+        Text("Best value").font(.caption.bold()).foregroundStyle(.white)
             .padding(.horizontal, 8).padding(.vertical, 3)
             .background(Theme.action, in: Capsule())
             .accessibilityLabel("Best value, the cheapest ticket that reaches your city")

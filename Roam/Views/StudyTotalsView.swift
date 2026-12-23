@@ -61,7 +61,7 @@ struct StudyTotalsView: View {
             AxisMarks(values: .automatic(desiredCount: 3)) { value in
                 AxisGridLine().foregroundStyle(.quaternary)
                 AxisValueLabel {
-                    if let hours = value.as(Double.self) { Text(StudyTotals.text(hours * 3600)).font(.caption2) }
+                    if let hours = value.as(Double.self) { Text(StudyTotals.text(hours * 3600)).font(.caption) }
                 }
             }
         }

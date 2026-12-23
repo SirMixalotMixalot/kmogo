@@ -9,16 +9,16 @@ struct WeeklyBoardRow: View {
         Label {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Weekly board").font(.headline)
-                Text(status).font(.caption).foregroundStyle(.secondary)
+                Text(status).font(.subheadline).foregroundStyle(.secondary)
             }
         } icon: {
-            Image(systemName: "list.number")
+            Image(systemName: "trophy.fill").foregroundStyle(Theme.accent)
         }
     }
 
     private var status: String {
-        guard let board else { return "Compare this week’s study time with friends." }
-        guard board.joined else { return "Compare this week’s study time with friends. Off until you join." }
+        guard let board else { return "Compare your week with friends or everyone." }
+        guard board.joined else { return "Compare your week with friends or everyone. Off until you join." }
         guard let entry = board.entries.first(where: { $0.id == account.session?.user.id }), let rank = entry.rank else {
             return "No time on the board yet."
         }
@@ -67,6 +67,7 @@ struct WeeklyBoardView: View {
             }
             if !showsEveryone { AccountFeedback() }
         }
+        .roamPage()
         .navigationTitle("Weekly board")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable {
@@ -137,7 +138,7 @@ struct WeeklyBoardView: View {
     @ViewBuilder private var invitation: some View {
         Section {
             VStack(alignment: .leading, spacing: 14) {
-                Text("See how your week of studying compares with friends.").font(.title3.bold())
+                Text("See how your week of studying compares with friends.").cardTitle()
                 Label("Ranked by logged study time only. Distance doesn’t count.", systemImage: "clock")
                 Label("Starts again every Monday at 00:00 UTC.", systemImage: "arrow.counterclockwise")
                 Label("Only accepted friends who also joined can see you. Leave whenever you like.", systemImage: "person.2")
@@ -163,14 +164,14 @@ struct WeeklyBoardView: View {
                 WeeklyBoardEntryRow(entry: entry, isYou: entry.id == account.session?.user.id)
             }
         } header: {
-            Text(board.period)
+            Text(board.period).sectionTitle()
         } footer: {
             Text(board.resetNote)
         }
         if !hasFriends {
             Section {
                 Text("Add a friend to compare your weeks.").foregroundStyle(.secondary)
-                NavigationLink { FriendSearchView() } label: { Label("Find friends", systemImage: "magnifyingglass") }
+                NavigationLink { FriendSearchView() } label: { RowLabel("Find friends", systemImage: "magnifyingglass") }
             }
         } else if board.entries.count == 1 {
             Section {
@@ -218,9 +219,9 @@ struct WeeklyBoardEntryRow: View {
             HStack(spacing: 12) {
                 Text(entry.rank.map(String.init) ?? "–")
                     .font(.headline.monospacedDigit())
-                    .foregroundStyle(entry.rank == 1 ? AnyShapeStyle(Theme.orange) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(entry.rank == 1 ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
                     .frame(minWidth: 24)
-                ProfileAvatar(name: entry.publicName, size: 38)
+                if isYou { RunnerDot(size: 38) } else { ProfileAvatar(name: entry.publicName, size: 38) }
                 Text(entry.publicName).font(.headline).lineLimit(1).truncationMode(.middle)
                 if isYou { Text("You").font(.caption).foregroundStyle(.secondary) }
             }

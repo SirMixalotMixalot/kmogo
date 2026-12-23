@@ -127,7 +127,7 @@ struct PassportCityGrid: View {
                             let got = collected.contains(city.id)
                             VStack(spacing: 4) {
                                 Text(got ? city.emoji : "🔒").font(.title).opacity(got ? 1 : 0.3)
-                                if showsNames { Text(city.name).font(.caption2).lineLimit(2).multilineTextAlignment(.center) }
+                                if showsNames { Text(city.name).font(.caption).lineLimit(2).multilineTextAlignment(.center) }
                             }
                             .frame(maxWidth: .infinity)
                             .accessibilityElement(children: .ignore)
