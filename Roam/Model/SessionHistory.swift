@@ -18,6 +18,7 @@ enum SessionHistory {
         let matching = runs.filter { run in
             guard filter == .all || (filter == .completed ? run.completed : !run.completed) else { return false }
             let searchable = [run.routeLabel, run.groupHost ?? "", run.endPlace ?? "",
+                              run.studyGoal ?? "", run.goalOutcome?.title ?? "",
                               run.startDate.formatted(date: .abbreviated, time: .shortened)].joined(separator: " ")
             return term.isEmpty || searchable.localizedStandardContains(term)
         }.sorted { $0.startDate == $1.startDate ? $0.id.uuidString < $1.id.uuidString : $0.startDate > $1.startDate }

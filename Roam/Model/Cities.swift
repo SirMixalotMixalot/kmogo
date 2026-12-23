@@ -89,3 +89,15 @@ enum Cities {
         Geo.distanceKm(a.coordinate, b.coordinate) * routeFactor
     }
 }
+
+/// What reaching a city means for the passport.
+enum CityVisit {
+    /// Added to the passport by this run or ride.
+    case new
+    /// Collected on an earlier trip.
+    case returning
+    /// First arrival, but an earlier run on this trip already stamped it from the outskirts.
+    case stampedOnTheWay
+
+    var passportNote: String { self == .new ? "New city added to your passport." : "Already in your passport." }
+}

@@ -72,7 +72,7 @@ struct RunSummaryView: View {
                     Text(error).font(.caption).foregroundStyle(.secondary).summaryPanel()
                 }
                 if let goal = currentRecord.studyGoal { reflection(goal: goal) }
-                if let city = arrivedCity { arrival(city) }
+                if let city = arrivedCity { ArrivalCard(city: city) }
                 preview
                 VStack(spacing: 20) {
                     Picker("Style", selection: $style) {
@@ -158,20 +158,6 @@ struct RunSummaryView: View {
             .tint(currentRecord.goalOutcome == outcome ? Theme.orange : .primary)
             .accessibilityValue(currentRecord.goalOutcome == outcome ? "Selected" : "Not selected")
         }
-    }
-
-    private func arrival(_ city: City) -> some View {
-        HStack(spacing: 14) {
-            Text(city.emoji).font(.system(size: 40))
-            VStack(alignment: .leading) {
-                Text("You made it to \(city.name)!").font(.headline)
-                Text("New city added to your passport.").font(.subheadline).foregroundStyle(.secondary)
-            }
-            Spacer()
-        }
-        .padding()
-        .background(Theme.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 16))
-        .background(.background, in: RoundedRectangle(cornerRadius: 16))
     }
 
     private var preview: some View {

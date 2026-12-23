@@ -146,7 +146,7 @@ struct RunSetupView: View {
                     Button("Change city") { showDestinations = true }.buttonStyle(.bordered)
                 }
                 LegProgressBar(fraction: leg.fraction)
-                Text("\(Fmt.km(leg.remainingKm, digits: 1)) km to go · \(leg.mode.label)")
+                Text(store.toGo(leg))
                     .font(.caption).foregroundStyle(.secondary)
             } else {
                 Text(leg == nil ? "Where will studying take you?" : "Let’s find a road for your journey")

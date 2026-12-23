@@ -134,6 +134,7 @@ struct DestinationPicker: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
+    @State var preview: RoutePreview?
 
     private var origin: Coordinate { store.currentCoordinate }
 
@@ -148,17 +149,17 @@ struct DestinationPicker: View {
 
     var body: some View {
         NavigationStack {
-            List(options) { city in
-                Button {
-                    Task {
-                        await store.changeDestination(city)
-                        if store.routeError == nil { dismiss() }
+            List {
+                Section {
+                    ForEach(options) { city in
+                        Button { Task { preview = await store.previewRoute(to: city) } } label: { row(city) }
+                            .tint(.primary)
+                            .disabled(store.isRouting)
                     }
-                } label: {
-                    row(city)
+                } header: {
+                    Text("Rough estimates. Real routes can be much longer. Pick a city to see its real distance before you choose.")
+                        .font(.footnote).textCase(nil).padding(.bottom, 4)
                 }
-                .tint(.primary)
-                .disabled(store.isRouting)
             }
             .searchable(text: $query, prompt: "Search cities")
             .navigationTitle("Where to?")
@@ -167,6 +168,16 @@ struct DestinationPicker: View {
                 get: { store.routeError != nil }, set: { if !$0 { store.routeError = nil } })) {
                     Button("OK", role: .cancel) { store.routeError = nil }
                 } message: { Text(store.routeError ?? "") }
+            .alert(preview.map { "\($0.city.emoji) \($0.city.name)" } ?? "", isPresented: Binding(
+                get: { preview != nil }, set: { if !$0 { preview = nil } }), presenting: preview) { chosen in
+                    Button("Go to \(chosen.city.name)") {
+                        Task {
+                            await store.changeDestination(chosen.city, preview: chosen)
+                            if store.routeError == nil { dismiss() }
+                        }
+                    }
+                    Button("Choose another city", role: .cancel) {}
+                } message: { Text($0.message(pace: store.pace)) }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
@@ -185,21 +196,39 @@ struct DestinationPicker: View {
 
     private func row(_ city: City) -> some View {
         let km = Geo.distanceKm(origin, city.coordinate) * Cities.routeFactor
-        let visited = store.state.cities.contains { $0.city.id == city.id }
-        return HStack(spacing: 12) {
-            Text(city.emoji).font(.title2)
+        return DestinationRow(city: city, estimatedKm: km, estimatedTime: store.durationFor(km: km),
+                              visited: store.state.cities.contains { $0.city.id == city.id })
+    }
+}
+
+struct DestinationRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let city: City
+    let estimatedKm: Double
+    let estimatedTime: TimeInterval
+    let visited: Bool
+
+    var body: some View {
+        let large = typeSize.isAccessibilitySize
+        let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
+        layout {
+            Text(city.emoji).font(.title2).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
                     Text(city.name).font(.headline).foregroundStyle(.primary)
-                    if visited { Image(systemName: "checkmark.seal.fill").foregroundStyle(.green).font(.caption) }
+                    if visited {
+                        Image(systemName: "checkmark.seal.fill").foregroundStyle(.green).font(.caption)
+                            .accessibilityLabel("Already in your passport")
+                    }
                 }
                 Text(city.region).font(.caption).foregroundStyle(.secondary)
             }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 2) {
-                Text("~\(Int(km)) km").font(.subheadline.monospacedDigit()).foregroundStyle(.primary)
-                Text("~\(Fmt.duration(store.durationFor(km: km))) of study").font(.caption).foregroundStyle(.secondary)
+            if !large { Spacer(minLength: 0) }
+            VStack(alignment: large ? .leading : .trailing, spacing: 2) {
+                Text("About \(Fmt.roughKm(estimatedKm)) km").font(.subheadline).foregroundStyle(.primary)
+                Text("about \(Fmt.roughDuration(estimatedTime)) of study").font(.caption).foregroundStyle(.secondary)
             }
         }
+        .accessibilityElement(children: .combine)
     }
 }

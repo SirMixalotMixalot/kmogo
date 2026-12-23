@@ -44,7 +44,7 @@ struct StudyGoalPrompt: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                StudyGoalPromptContent(goal: $goal, onFinish: finish).padding(24)
+                StudyGoalPromptContent(goal: $goal, lastGoal: store.goalToContinue, onFinish: finish).padding(24)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                     .onTapGesture { dismissKeyboard() }
@@ -55,7 +55,8 @@ struct StudyGoalPrompt: View {
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("A little intention")
             .navigationBarTitleDisplayMode(.inline)
-        }.presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+        }.presentationDetents([store.goalToContinue == nil ? .medium : .fraction(0.7), .large]) // Keeps Skip in view.
+            .presentationDragIndicator(.visible)
     }
 
     private func dismissKeyboard() {
@@ -70,12 +71,21 @@ struct StudyGoalPrompt: View {
 
 struct StudyGoalPromptContent: View {
     @Binding var goal: String
+    var lastGoal: String?
     var onFinish: (String?) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             Label("You’re on your way", systemImage: "figure.run").font(.title2.bold())
             Text("Want to set a goal for this session?").font(.headline)
+            if let lastGoal {
+                Button { onFinish(lastGoal) } label: {
+                    Label("Continue: \(lastGoal)", systemImage: "arrow.clockwise").lineLimit(3)
+                        .multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                }
+                .buttonStyle(.bordered).tint(.primary)
+                .accessibilityHint("Sets your last goal for this session and closes this sheet")
+            }
             StudyGoalInput(text: $goal)
             Button { onFinish(goal) } label: {
                 Text("Save goal")

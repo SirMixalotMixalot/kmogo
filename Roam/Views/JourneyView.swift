@@ -103,7 +103,7 @@ struct JourneyView: View {
                     Button("Change") { showDestinations = true }.font(.subheadline)
                 }
                 LegProgressBar(fraction: leg.fraction)
-                Text("\(Fmt.km(leg.remainingKm, digits: 1)) km to go · \(leg.mode.label)")
+                Text(store.toGo(leg))
                     .font(.caption).foregroundStyle(.secondary)
             } else if let city = store.state.currentCity {
                 Text("Resting in \(city.emoji) \(city.name)").font(.headline)
