@@ -135,6 +135,7 @@ struct DestinationPicker: View {
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     @State var preview: RoutePreview?
+    @State private var arrived: City?
 
     private var origin: Coordinate { store.currentCoordinate }
 
@@ -173,11 +174,19 @@ struct DestinationPicker: View {
                     Button("Go to \(chosen.city.name)") {
                         Task {
                             await store.changeDestination(chosen.city, preview: chosen)
-                            if store.routeError == nil { dismiss() }
+                            guard store.routeError == nil else { return }
+                            // Distance left over from an earlier run can cover the whole route.
+                            if store.state.currentLeg == nil, store.state.currentCity?.id == chosen.city.id {
+                                query = ""
+                                arrived = chosen.city
+                            } else {
+                                dismiss()
+                            }
                         }
                     }
                     Button("Choose another city", role: .cancel) {}
                 } message: { Text($0.message(pace: store.pace)) }
+            .arrivalAlert($arrived) { dismiss() }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }

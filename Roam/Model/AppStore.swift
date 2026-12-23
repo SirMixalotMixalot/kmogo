@@ -811,6 +811,7 @@ final class AppStore {
     func buy(_ item: Transit) -> RideReceipt? {
         guard canBuy(item), let leg = state.currentLeg else { return nil }
         let stamps = state.cities.count
+        arrivedCity = nil // Left over from an earlier arrival, this ride may not reach a city.
         let km = min(item.km ?? leg.remainingKm, leg.remainingKm)
         state.coins -= item.price
         let ride = TransitRecord(date: clock(), kind: item, km: km, legFrom: leg.from.name, legTo: leg.to.name,

@@ -101,6 +101,50 @@ final class ArrivalTests: XCTestCase {
         }
     }
 
+    func testAnEarlierArrivalIsNotAnnouncedByTheNextRide() async throws {
+        let store = app()
+        store.state.cheats.unlocked = true
+        await store.setDestination(toronto)
+        store.cheatTeleport()
+        await store.setDestination(Cities.city(id: "ottawa")!)
+        let receipt = try XCTUnwrap(store.buy(.bus))
+        XCTAssertNil(store.arrivedCity, "The Shop shows the receipt when there's no arrival")
+        XCTAssertTrue(receipt.message.contains("closer to Ottawa"))
+    }
+
+    /// Run, Journey and the Shop all open this picker, so it announces its own arrivals.
+    func testArrivingFromThePickerIsAnnouncedThere() async throws {
+        let store = app()
+        store.state.bankedKm = 100
+        let preview = await store.previewRoute(to: toronto)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: Color.clear.sheet(isPresented: .constant(true)) {
+            DestinationPicker(preview: preview).environment(store)
+        })
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        func alert() async throws -> UIAlertController {
+            try await Task.sleep(for: .seconds(1.5))
+            var top = window.rootViewController
+            while let next = top?.presentedViewController { top = next }
+            return try XCTUnwrap(top as? UIAlertController, "No alert is showing")
+        }
+        /// UIKit has no public way to press an alert's button from a test.
+        func press(_ title: String, in alert: UIAlertController) throws {
+            typealias Handler = @convention(block) (UIAlertAction) -> Void
+            let action = try XCTUnwrap(alert.actions.first { $0.title == title })
+            let handler = try XCTUnwrap(action.value(forKey: "handler").map { unsafeBitCast($0 as AnyObject, to: Handler.self) })
+            alert.dismiss(animated: false) { handler(action) }
+        }
+        try press("Go to Toronto", in: await alert())
+        let arrival = try await alert()
+        XCTAssertEqual(store.state.currentCity?.id, "toronto")
+        XCTAssertEqual(arrival.title, "🏙️ You made it to Toronto!")
+        XCTAssertEqual(arrival.message, "New city added to your passport.")
+        XCTAssertEqual(arrival.actions.map(\.title), ["Choose next city", "Not now"])
+    }
+
     func testArrivalScreensRender() async throws {
         let store = app()
         await store.setDestination(toronto)
