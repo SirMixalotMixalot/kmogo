@@ -2,11 +2,12 @@ import Foundation
 
 /// Why a ticket can't be bought right now.
 enum TicketBlock: Equatable {
-    case studying, noDestination, coins(short: Int)
+    case studying, routing, noDestination, coins(short: Int)
 
     var reason: String {
         switch self {
         case .studying: "Finish your run first"
+        case .routing: "Wait for your new route"
         case .noDestination: "Choose a destination first"
         case .coins(let short): "Need \(short) more \(short == 1 ? "coin" : "coins")"
         }
@@ -26,11 +27,20 @@ struct RideReceipt {
         let stamps = newCities.isEmpty ? "" : " New in your passport: \(newCities.map(\.name).formatted())."
         return "\(moved)\(stamps) You have \(coinsLeft) coins left."
     }
+
+    /// For a ride that arrived: what it means for the passport, with any other cities it added.
+    func arrivalMessage(_ visit: CityVisit) -> String {
+        let others = newCities.filter { $0.name != ride.legTo }
+        return others.isEmpty ? visit.passportNote
+            : "\(visit.passportNote) Also new on the way: \(others.map(\.name).formatted())."
+    }
 }
 
 extension AppStore {
     func ticketBlock(_ item: Transit) -> TicketBlock? {
         if state.activeRun != nil { return .studying }
+        // A ride taken now would be lost when the new route replaces this one.
+        if isRouting { return .routing }
         guard let leg = state.currentLeg, !leg.isComplete else { return .noDestination }
         return state.coins < item.price ? .coins(short: item.price - state.coins) : nil
     }
@@ -45,10 +55,21 @@ extension AppStore {
         return leg.remainingKm - km < Self.arrivalToleranceKm
     }
 
-    /// The cheapest ticket that gets to the city, when there's more than one to compare.
+    /// The cheapest way to the city, when several tickets get there. Nothing is marked when
+    /// repeating cheaper tickets would arrive for the same coins or fewer.
     var bestValueTicket: Transit? {
         let options = Transit.allCases.filter(reachesCity)
-        return options.count > 1 ? options.min { $0.price < $1.price } : nil
+        guard options.count > 1, let best = options.min(by: { $0.price < $1.price }),
+              let km = state.currentLeg?.remainingKm else { return nil }
+        let cheaper = Transit.allCases.filter { $0.price < best.price }
+        return Self.canArrive(km, with: cheaper, coins: best.price) ? nil : best
+    }
+
+    /// Whether any mix of these tickets, repeated as needed, covers the distance within the coins.
+    private static func canArrive(_ km: Double, with tickets: [Transit], coins: Int) -> Bool {
+        km < arrivalToleranceKm || tickets.contains {
+            $0.price <= coins && canArrive(km - ($0.km ?? km), with: tickets, coins: coins - $0.price)
+        }
     }
 
     /// What buying a ticket will really do on this route.

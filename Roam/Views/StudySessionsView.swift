@@ -34,7 +34,7 @@ struct StudySessionsView: View {
                 ForEach(sections) { section in
                     Section(section.month.formatted(.dateTime.month(.wide).year())) {
                         ForEach(section.runs) { run in
-                            Button { selected = run } label: { StudySessionRow(run: run) }
+                            Button { selected = run } label: { StudySessionRow(run: run, showsGoal: true) }
                                 .foregroundStyle(.primary)
                         }
                     }
@@ -52,6 +52,8 @@ struct StudySessionsView: View {
 struct StudySessionRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let run: RunRecord
+    /// Goals are private, so only study history asks for them.
+    var showsGoal = false
 
     var body: some View {
         Group {
@@ -87,7 +89,7 @@ struct StudySessionRow: View {
     /// The person's own words, shown only in their history on this device.
     @ViewBuilder
     private func goal(lines: Int) -> some View {
-        if let goal = StudyGoal.normalized(run.studyGoal) {
+        if showsGoal, let goal = StudyGoal.normalized(run.studyGoal) {
             Text("\(Image(systemName: "target")) \(goal)").font(.subheadline).lineLimit(lines)
                 .accessibilityLabel("Goal: \(goal)")
             if let outcome = run.goalOutcome {

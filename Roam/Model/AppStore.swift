@@ -19,7 +19,7 @@ final class AppStore {
     private(set) var runActivityCompletion: RunActivityCompletion?
     /// City reached during the last run or ticket ride.
     var arrivedCity: City?
-    /// Whether `arrivedCity` is new, so a return visit isn't announced as a new city.
+    /// What reaching `arrivedCity` means, so each announcement says what really happened.
     private(set) var arrivalVisit = CityVisit.new
     var appBlocker: AppBlocker?
     var isRouting = false
@@ -55,6 +55,8 @@ final class AppStore {
     @ObservationIgnored private let guestFileURL: URL?
     @ObservationIgnored private var fileURL: URL?
     @ObservationIgnored private var journeyVersion = UUID()
+    /// The route lookup in progress. Its answer is ignored once this changes.
+    @ObservationIgnored private var routingRequest: UUID?
     @ObservationIgnored var routeProvider: (Coordinate, Coordinate) async -> RouteResult
     @ObservationIgnored var placeNamer: (Coordinate) async -> String?
     @ObservationIgnored var notificationsEnabled: Bool
@@ -142,7 +144,7 @@ final class AppStore {
         finishedRunID = nil
         runActivityCompletion = nil
         arrivedCity = nil
-        isRouting = false
+        cancelRouting()
         routeError = nil
         isStartingGroup = false
         studyGoalDraft = ""
@@ -214,7 +216,7 @@ final class AppStore {
         journeyVersion = UUID()
         pendingWork?.cancel()
         pendingWork = nil
-        isRouting = false
+        cancelRouting()
         isStartingGroup = false
         studyGoalDraft = ""
         if notificationsEnabled { Notifier.cancel(Notifier.runIDs) }
@@ -239,15 +241,27 @@ final class AppStore {
         return leg.mode == .greatCircle ? leg.from.coordinate : leg.currentCoordinate
     }
 
+    private func startRouting() -> UUID {
+        let request = UUID()
+        routingRequest = request
+        routeError = nil
+        isRouting = true
+        return request
+    }
+
+    /// Stops waiting for a route at once. A late answer or failure then changes nothing.
+    func cancelRouting() {
+        routingRequest = nil
+        isRouting = false
+    }
+
     /// Looks up the real route to a city without changing the journey.
     func previewRoute(to city: City) async -> RoutePreview? {
         guard !isRouting, state.activeRun == nil, let start = routeStart else { return nil }
-        let version = journeyVersion
-        routeError = nil
-        isRouting = true
-        defer { if journeyVersion == version { isRouting = false } }
+        let request = startRouting()
+        defer { if routingRequest == request { cancelRouting() } }
         let route = await routeProvider(start, city.coordinate)
-        guard journeyVersion == version, !Task.isCancelled, routeStart == start else { return nil }
+        guard routingRequest == request, !Task.isCancelled, routeStart == start else { return nil }
         guard route.isUsable else {
             routeError = "We couldn’t find a road to \(city.name). Check your connection or choose another city. Your current journey is unchanged."
             return nil
@@ -264,12 +278,10 @@ final class AppStore {
 
     func setDestination(_ city: City, preview: RoutePreview? = nil) async {
         guard state.currentLeg == nil, !isRouting, let origin = state.currentCity, origin.id != city.id else { return }
-        let version = journeyVersion
-        routeError = nil
-        isRouting = true
-        defer { if journeyVersion == version { isRouting = false } }
+        let request = startRouting()
+        defer { if routingRequest == request { cancelRouting() } }
         let route = await route(from: origin.coordinate, to: city, preview: preview)
-        guard journeyVersion == version, !Task.isCancelled, state.currentLeg == nil else { return }
+        guard routingRequest == request, !Task.isCancelled, state.currentLeg == nil else { return }
         guard route.isUsable else {
             routeError = "We couldn’t find a road to \(city.name). Check your connection or choose another city. Your progress is safe."
             return
@@ -281,7 +293,7 @@ final class AppStore {
         leg.progressKm = used
         state.bankedKm -= used
         let stamps = used > 0 ? collectCities(along: leg.slice(fromKm: 0, toKm: used), at: clock()) : []
-        if leg.isComplete {
+        if leg.isComplete || Leg.arrives(movedKm: used, remainingKm: leg.remainingKm) {
             arrive(leg, stamps: stamps)
         } else {
             state.currentLeg = leg
@@ -293,20 +305,18 @@ final class AppStore {
         guard !isRouting, state.activeRun == nil else { return }
         guard let oldLeg = state.currentLeg else { await setDestination(city, preview: preview); return }
         guard oldLeg.to.id != city.id || oldLeg.mode == .greatCircle else { return }
-        let version = journeyVersion
-        routeError = nil
-        isRouting = true
-        defer { if journeyVersion == version { isRouting = false } }
+        let request = startRouting()
+        defer { if routingRequest == request { cancelRouting() } }
         let repairingLegacyRoute = oldLeg.mode == .greatCircle
         let start = repairingLegacyRoute ? oldLeg.from.coordinate : oldLeg.currentCoordinate
         let route = await route(from: start, to: city, preview: preview)
-        guard journeyVersion == version, !Task.isCancelled, state.currentLeg?.id == oldLeg.id else { return }
+        guard routingRequest == request, !Task.isCancelled, state.currentLeg?.id == oldLeg.id else { return }
         guard route.isUsable else {
             routeError = "We couldn’t find a road to \(city.name). Check your connection or choose another city. Your current journey is unchanged."
             return
         }
         let origin = !repairingLegacyRoute && oldLeg.progressKm > 0.01 ? await makeSpot(at: start) : oldLeg.from
-        guard journeyVersion == version, !Task.isCancelled, state.currentLeg?.id == oldLeg.id else { return }
+        guard routingRequest == request, !Task.isCancelled, state.currentLeg?.id == oldLeg.id else { return }
         state.currentCity = origin
         var replacement = Leg(from: origin, to: city, path: route.path, totalKm: route.km,
                               mode: route.mode, startedAt: clock())
@@ -317,8 +327,11 @@ final class AppStore {
         replacement.progressKm = used
         state.bankedKm -= used
         let stamps = used > 0 ? collectCities(along: replacement.slice(fromKm: 0, toKm: used), at: clock()) : []
-        if replacement.isComplete { arrive(replacement, stamps: stamps) }
-        else { state.currentLeg = replacement }
+        if replacement.isComplete || Leg.arrives(movedKm: used, remainingKm: replacement.remainingKm) {
+            arrive(replacement, stamps: stamps)
+        } else {
+            state.currentLeg = replacement
+        }
     }
 
     private func makeSpot(at c: Coordinate, name: String? = nil) async -> City {
@@ -373,17 +386,18 @@ final class AppStore {
     /// `stamps` are cities this same run or ride already added: a passport area is wide enough
     /// that a city is usually stamped just before the runner reaches its centre.
     private func arrive(_ leg: Leg, stamps: [City]) {
+        // Only a real arrival counts as having been here. A stamp may be from the outskirts.
+        let beenHere = state.profile?.homeCityID == leg.to.id || state.completedLegs.contains { $0.to.id == leg.to.id }
         var done = leg
         done.progressKm = done.totalKm
         done.arrivedAt = clock()
         state.completedLegs.append(done)
         state.currentLeg = nil
         state.currentCity = done.to
-        let stampedOn = state.cities.first { $0.city.id == done.to.id }?.date
         if collect(done.to) || stamps.contains(where: { $0.id == done.to.id }) {
             arrivalVisit = .new
         } else {
-            arrivalVisit = stampedOn.map { $0 < done.startedAt } == true ? .returning : .stampedOnTheWay
+            arrivalVisit = beenHere ? .returning : .alreadyStamped
         }
         arrivedCity = done.to
     }
@@ -398,8 +412,7 @@ final class AppStore {
         let stamps = stamps + collectCities(along: leg.slice(fromKm: leg.progressKm, toKm: leg.progressKm + moved), at: clock())
         leg.progressKm += moved
         state.bankedKm += km - moved
-        // Don't leave a few metres that would need their own few-second run.
-        if leg.isComplete || (moved > 0 && leg.remainingKm < Self.arrivalToleranceKm) {
+        if leg.isComplete || Leg.arrives(movedKm: moved, remainingKm: leg.remainingKm) {
             arrive(leg, stamps: stamps)
         } else {
             state.currentLeg = leg
@@ -599,7 +612,7 @@ final class AppStore {
         let stamps = collectCities(along: path, at: realEnd)
         if let stamp = stamps.last {
             arrivedCity = stamp
-            arrivalVisit = .new
+            arrivalVisit = .edge
         }
         let endCoordinate = run.coordinate(at: realEnd, track: track)
         let leg = state.currentLeg
@@ -730,11 +743,11 @@ final class AppStore {
         if let city = nearbyCity(end) {
             if collect(city) {
                 arrivedCity = city
-                arrivalVisit = .new
+                arrivalVisit = .edge
             }
             if let leg = state.currentLeg, leg.to.id == city.id,
                Geo.distanceKm(end, city.coordinate) < 0.1 {
-                arrive(leg, stamps: arrivalVisit == .new ? [arrivedCity].compactMap { $0 } : [])
+                arrive(leg, stamps: arrivalVisit == .edge ? [arrivedCity].compactMap { $0 } : [])
                 return
             }
             state.currentLeg = nil
@@ -829,6 +842,7 @@ final class AppStore {
     func buy(_ item: Transit) -> RideReceipt? {
         guard canBuy(item), let leg = state.currentLeg else { return nil }
         let stamps = state.cities.count
+        arrivedCity = nil // Left over from an earlier arrival, this ride may not reach a city.
         let km = min(item.km ?? leg.remainingKm, leg.remainingKm)
         state.coins -= item.price
         let ride = TransitRecord(date: clock(), kind: item, km: km, legFrom: leg.from.name, legTo: leg.to.name,

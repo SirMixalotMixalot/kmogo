@@ -38,6 +38,10 @@ struct Leg: Codable, Hashable, Identifiable {
     var remainingKm: Double { max(0, totalKm - progressKm) }
     var fraction: Double { totalKm > 0 ? min(1, progressKm / totalKm) : 1 }
     var isComplete: Bool { progressKm >= totalKm - 1e-6 }
+    /// Close enough to arrive, so a few metres never need their own few-second run.
+    static func arrives(movedKm: Double, remainingKm: Double) -> Bool {
+        movedKm > 0 && remainingKm < AppStore.arrivalToleranceKm
+    }
 
     var track: Track { Track(path) }
 

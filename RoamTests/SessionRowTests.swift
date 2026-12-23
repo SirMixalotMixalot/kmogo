@@ -26,6 +26,23 @@ final class SessionRowTests: XCTestCase {
         XCTAssertEqual(found("Philadelphia").count, 3)
     }
 
+    func testPassportTabLooksTheSameWithOrWithoutAGoal() async throws {
+        let store = AppStore(fileURL: nil, notificationsEnabled: false)
+        store.clock = { Date(timeIntervalSince1970: 1_800_000_000) }
+        store.completeOnboarding(name: "Runner", home: Cities.waterloo, pace: 360)
+        store.state.runs = [record(0, minutes: 30)]
+        func picture() async throws -> Data? {
+            try await snapshot("passport") {
+                PassportView().environment(store).environment(AccountStore()).environment(GroupRunStore())
+            }.pngData()
+        }
+        let without = try await picture()
+        store.state.runs[0].studyGoal = "Private essay"
+        store.state.runs[0].goalOutcome = .partly
+        let with = try await picture()
+        XCTAssertEqual(without, with)
+    }
+
     func testHistoryRendersAtEveryTextSize() async throws {
         let store = AppStore(fileURL: nil, notificationsEnabled: false)
         store.clock = { Date(timeIntervalSince1970: 1_800_000_000) }
@@ -39,12 +56,12 @@ final class SessionRowTests: XCTestCase {
                 NavigationStack { StudySessionsView() }.environment(store).environment(GroupRunStore()).tint(Theme.orange)
             }
             try await snapshot("history-rows", look, size: CGSize(width: 393, height: look.type.isAccessibilitySize ? 1_700 : 500)) {
-                List(store.state.runs) { StudySessionRow(run: $0) }
+                List(store.state.runs) { StudySessionRow(run: $0, showsGoal: true) }
             }
         }
         // The largest size that still uses columns, on the narrowest iPhone.
         try await snapshot("history-rows-xxxl", size: CGSize(width: 375, height: 667)) {
-            List(store.state.runs) { StudySessionRow(run: $0) }.dynamicTypeSize(.xxxLarge)
+            List(store.state.runs) { StudySessionRow(run: $0, showsGoal: true) }.dynamicTypeSize(.xxxLarge)
         }
     }
 }

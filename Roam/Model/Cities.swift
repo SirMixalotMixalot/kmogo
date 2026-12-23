@@ -92,12 +92,27 @@ enum Cities {
 
 /// What reaching a city means for the passport.
 enum CityVisit {
-    /// Added to the passport by this run or ride.
+    /// Arrived, and added to the passport by this run or ride.
     case new
-    /// Collected on an earlier trip.
+    /// Added to the passport from its outskirts, without arriving yet.
+    case edge
+    /// Home, or somewhere the runner has arrived before.
     case returning
-    /// First arrival, but an earlier run on this trip already stamped it from the outskirts.
-    case stampedOnTheWay
+    /// In the passport with no earlier arrival, usually from passing the outskirts.
+    case alreadyStamped
 
-    var passportNote: String { self == .new ? "New city added to your passport." : "Already in your passport." }
+    func title(_ city: City) -> String {
+        switch self {
+        case .new, .alreadyStamped: "You made it to \(city.name)!"
+        case .edge: "You reached the edge of \(city.name)!"
+        case .returning: "Welcome back to \(city.name)!"
+        }
+    }
+
+    var passportNote: String {
+        switch self {
+        case .new, .edge: "New city added to your passport."
+        case .returning, .alreadyStamped: "Already in your passport."
+        }
+    }
 }
