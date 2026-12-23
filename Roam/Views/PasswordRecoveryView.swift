@@ -28,10 +28,13 @@ struct ForgotPasswordView: View {
                             .autocorrectionDisabled()
                             .submitLabel(.send)
                             .onSubmit { Task { await send() } }
-                        Button("Send reset link") { Task { await send() } }
-                            .disabled(email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || account.isBusy)
                     } footer: {
                         Text("Open the email link on this iPhone. You’ll return to Roam to choose a new password.")
+                    }
+                    Section {
+                        Button("Send reset link") { Task { await send() } }
+                            .buttonStyle(.primaryAction).primaryActionRow()
+                            .disabled(email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || account.isBusy)
                     }
                     if let error = account.errorMessage {
                         Section { Text(error).foregroundStyle(.red) }
@@ -73,7 +76,10 @@ struct PasswordRecoveryView: View {
                         Label("Password updated", systemImage: "checkmark.circle.fill")
                             .font(.headline).foregroundStyle(.green)
                         Text("Use your new password the next time you sign in.")
+                    }
+                    Section {
                         Button("Continue to Roam") { account.finishPasswordRecovery() }
+                            .buttonStyle(.primaryAction).primaryActionRow()
                     }
                 } else {
                     Section {
@@ -99,7 +105,10 @@ struct PasswordRecoveryView: View {
                     .disabled(account.isBusy)
                     Section {
                         Button("Update password") { Task { await save() } }
+                            .buttonStyle(.primaryAction).primaryActionRow()
                             .disabled(!canSubmit)
+                    }
+                    Section {
                         Button("Cancel and sign out", role: .cancel) {
                             Task { await account.signOut(store: store) }
                         }

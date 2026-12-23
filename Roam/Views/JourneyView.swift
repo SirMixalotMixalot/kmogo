@@ -94,11 +94,8 @@ struct JourneyView: View {
                 Text("\(Fmt.km(leg.remainingKm, digits: 1)) km to go · \(leg.mode.label)")
                     .font(.caption).foregroundStyle(.secondary)
             } else if let city = store.state.currentCity {
-                HStack {
-                    Text("Resting in \(city.emoji) \(city.name)").font(.headline)
-                    Spacer()
-                    Button("Next stop") { showDestinations = true }.buttonStyle(.borderedProminent)
-                }
+                Text("Resting in \(city.emoji) \(city.name)").font(.headline)
+                Button("Choose your next stop") { showDestinations = true }.buttonStyle(.primaryAction)
             }
         }
         .padding()

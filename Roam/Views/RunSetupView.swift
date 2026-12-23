@@ -134,8 +134,7 @@ struct RunSetupView: View {
                     .foregroundStyle(.secondary)
                 Button { showDestinations = true } label: {
                     Label("Choose a destination", systemImage: "flag.checkered")
-                        .font(.headline).frame(maxWidth: .infinity, minHeight: 44)
-                }.buttonStyle(.borderedProminent)
+                }.buttonStyle(.primaryAction)
             }
         }.padding(16).background(.background.secondary, in: RoundedRectangle(cornerRadius: 18))
     }
@@ -177,11 +176,11 @@ struct RunSetupView: View {
         VStack(spacing: 12) {
             Button { store.startRun(km: km) } label: {
                 VStack(spacing: 4) {
-                    Text("Start study run").font(.headline)
+                    Text("Start study run")
                     Text("\(Fmt.duration(store.durationFor(km: km))) of study · \(Fmt.km(km, digits: 1)) virtual km")
-                        .font(.caption).opacity(0.9)
-                }.frame(maxWidth: .infinity, minHeight: 44)
-            }.buttonStyle(.borderedProminent).controlSize(.large).disabled(!canStart)
+                        .font(.footnote.weight(.semibold))
+                }
+            }.buttonStyle(.primaryAction).disabled(!canStart)
             Button { showGroup = true } label: {
                 Label("Study with a group", systemImage: "person.3.fill").frame(maxWidth: .infinity, minHeight: 44)
             }.buttonStyle(.bordered).controlSize(.large).disabled(!canStart)
