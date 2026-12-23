@@ -53,16 +53,18 @@ final class ArrivalTests: XCTestCase {
     }
 
     /// Toronto's passport area is 18 km wide, so most people are stamped a run or two before arriving.
-    func testFirstArrivalAfterAnOutskirtsStampIsNeitherNewNorAReturn() async {
+    func testReachingTheOutskirtsAndThenArrivingSayDifferentThings() async {
         let store = app()
         await store.setDestination(toronto)
         run(store, km: 90)
         XCTAssertEqual(store.arrivedCity?.id, "toronto")
-        XCTAssertEqual(store.arrivalVisit, .new)
+        XCTAssertEqual(store.arrivalVisit.title(toronto), "You reached the edge of Toronto!")
+        XCTAssertEqual(store.arrivalVisit.passportNote, "New city added to your passport.")
         XCTAssertNotNil(store.state.currentLeg)
         run(store, km: 10)
         XCTAssertNil(store.state.currentLeg)
         XCTAssertEqual(store.arrivalVisit, .alreadyStamped)
+        XCTAssertEqual(store.arrivalVisit.title(toronto), "You made it to Toronto!")
         XCTAssertEqual(store.arrivalVisit.passportNote, "Already in your passport.")
     }
 
@@ -108,6 +110,12 @@ final class ArrivalTests: XCTestCase {
                 .environment(store).environment(GroupRunStore()).tint(Theme.orange)
         }
         try await snapshot("arrival-new", wait: 1) { try! summary() }
+        let halfway = app()
+        await halfway.setDestination(toronto)
+        run(halfway, km: 90)
+        try await snapshot("arrival-edge") {
+            ArrivalCard(city: toronto).padding().environment(halfway).tint(Theme.orange)
+        }
         now += 60
         await store.setDestination(Cities.waterloo)
         run(store, km: 100)

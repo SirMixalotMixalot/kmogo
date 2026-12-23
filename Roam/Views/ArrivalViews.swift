@@ -14,8 +14,7 @@ struct ArrivalCard: View {
             layout {
                 Text(city.emoji).font(.system(size: 40)).accessibilityHidden(true)
                 VStack(alignment: .leading) {
-                    Text(store.arrivalVisit == .returning ? "Welcome back to \(city.name)!" : "You made it to \(city.name)!")
-                        .font(.headline)
+                    Text(store.arrivalVisit.title(city)).font(.headline)
                     Text(store.arrivalVisit.passportNote).font(.subheadline).foregroundStyle(.secondary)
                 }
                 if !large { Spacer(minLength: 0) }
@@ -49,7 +48,7 @@ private struct ArrivalAlert: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert(city.map { "\($0.emoji) Welcome \(store.arrivalVisit == .returning ? "back " : "")to \($0.name)!" } ?? "",
+            .alert(city.map { "\($0.emoji) \(store.arrivalVisit.title($0))" } ?? "",
                    isPresented: Binding(get: { city != nil }, set: { if !$0 { city = nil } })) {
                 Button("Choose next city") { showDestinations = true }
                 Button("Not now", role: .cancel) {}

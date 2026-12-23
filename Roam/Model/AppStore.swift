@@ -19,7 +19,7 @@ final class AppStore {
     private(set) var runActivityCompletion: RunActivityCompletion?
     /// City reached during the last run or ticket ride.
     var arrivedCity: City?
-    /// Whether `arrivedCity` is new, so a return visit isn't announced as a new city.
+    /// What reaching `arrivedCity` means, so each announcement says what really happened.
     private(set) var arrivalVisit = CityVisit.new
     var appBlocker: AppBlocker?
     var isRouting = false
@@ -596,7 +596,7 @@ final class AppStore {
         let stamps = collectCities(along: path, at: realEnd)
         if let stamp = stamps.last {
             arrivedCity = stamp
-            arrivalVisit = .new
+            arrivalVisit = .edge
         }
         let endCoordinate = run.coordinate(at: realEnd, track: track)
         let leg = state.currentLeg
@@ -726,11 +726,11 @@ final class AppStore {
         if let city = nearbyCity(end) {
             if collect(city) {
                 arrivedCity = city
-                arrivalVisit = .new
+                arrivalVisit = .edge
             }
             if let leg = state.currentLeg, leg.to.id == city.id,
                Geo.distanceKm(end, city.coordinate) < 0.1 {
-                arrive(leg, stamps: arrivalVisit == .new ? [arrivedCity].compactMap { $0 } : [])
+                arrive(leg, stamps: arrivalVisit == .edge ? [arrivedCity].compactMap { $0 } : [])
                 return
             }
             state.currentLeg = nil
