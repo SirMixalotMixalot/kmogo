@@ -196,7 +196,7 @@ struct SettingsView: View {
                 Section {
                     Toggle("Haptic feedback", isOn: $haptics)
                 } footer: {
-                    Text("Small taps when you start, pause, pass a kilometre or finish a run, set a destination, or take a ride.")
+                    Text("Small taps when you start, pause, pass a kilometre or finish a run, when a break ends, and when you set a destination or take a ride.")
                 }
                 if store.cheatsAllowed { cheatSection }
                 Section {

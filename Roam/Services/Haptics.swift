@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The few moments worth feeling. Everything else stays silent on purpose.
 enum HapticCue: Equatable {
-    case started, paused, resumed, kilometre, completed, endedEarly, destinationSet, rideTaken
+    case started, paused, resumed, kilometre, completed, endedEarly, destinationSet, rideTaken, breakOver
 
     var feedback: SensoryFeedback {
         switch self {
@@ -12,6 +12,7 @@ enum HapticCue: Equatable {
         case .completed: .success
         case .destinationSet: .selection
         case .rideTaken: .impact(weight: .light)
+        case .breakOver: .warning
         }
     }
 }
@@ -79,7 +80,18 @@ private struct KilometreHaptics: ViewModifier {
     }
 }
 
+/// iOS hides notifications while Roam is open, so a finished break is felt instead.
+private struct BreakOverHaptics: ViewModifier {
+    @AppStorage(HapticPreferences.enabledKey) private var enabled = true
+    let isOver: Bool
+
+    func body(content: Content) -> some View {
+        content.sensoryFeedback(trigger: isOver) { _, over in enabled && over ? HapticCue.breakOver.feedback : nil }
+    }
+}
+
 extension View {
+    func breakOverHaptics(_ isOver: Bool) -> some View { modifier(BreakOverHaptics(isOver: isOver)) }
     func journeyHaptics(_ moment: HapticMoment) -> some View { modifier(JourneyHaptics(moment: moment)) }
     func kilometreHaptics(_ kilometre: Int) -> some View { modifier(KilometreHaptics(kilometre: kilometre)) }
 }

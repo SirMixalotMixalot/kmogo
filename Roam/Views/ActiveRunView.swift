@@ -323,6 +323,7 @@ struct ActiveRunView: View {
                     .accessibilityLabel("Add 5 minutes to this break")
             }
         }
+        .breakOverHaptics(left <= 0)
     }
 
     private func panel(now: Date) -> some View {
