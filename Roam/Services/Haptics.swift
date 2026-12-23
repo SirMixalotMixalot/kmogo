@@ -4,21 +4,25 @@ import SwiftUI
 enum HapticCue: Equatable {
     case started, paused, resumed, kilometre, completed, endedEarly, destinationSet, rideTaken, breakOver
 
-    var feedback: SensoryFeedback {
+    /// Played directly rather than with `sensoryFeedback`: its start and stop styles are silent
+    /// on iPhone, and these also need to work while a run covers the rest of the app.
+    @MainActor func play() {
+        guard HapticPreferences.isEnabled else { return }
         switch self {
-        case .started, .resumed: .start
-        case .paused, .endedEarly: .stop
-        case .kilometre: .impact(weight: .medium)
-        case .completed: .success
-        case .destinationSet: .selection
-        case .rideTaken: .impact(weight: .light)
-        case .breakOver: .warning
+        case .started, .resumed: UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+        case .paused, .endedEarly: UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        case .kilometre: UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        case .rideTaken: UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        case .destinationSet: UISelectionFeedbackGenerator().selectionChanged()
+        case .completed: UINotificationFeedbackGenerator().notificationOccurred(.success)
+        case .breakOver: UINotificationFeedbackGenerator().notificationOccurred(.warning)
         }
     }
 }
 
 enum HapticPreferences {
     static let enabledKey = "roam.haptics.enabled"
+    static var isEnabled: Bool { UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true }
 }
 
 /// The parts of the app's state that haptics react to.
@@ -57,41 +61,8 @@ extension AppStore {
     }
 }
 
-private struct JourneyHaptics: ViewModifier {
-    @AppStorage(HapticPreferences.enabledKey) private var enabled = true
-    let moment: HapticMoment
-
-    func body(content: Content) -> some View {
-        content.sensoryFeedback(trigger: moment) { old, new in
-            enabled ? HapticMoment.cue(from: old, to: new)?.feedback : nil
-        }
-    }
-}
-
-private struct KilometreHaptics: ViewModifier {
-    @AppStorage(HapticPreferences.enabledKey) private var enabled = true
-    let kilometre: Int
-
-    func body(content: Content) -> some View {
-        content.sensoryFeedback(trigger: kilometre) { old, new in
-            // The first reading (from -1) only finds out where the run already is.
-            enabled && old >= 0 && new > old ? HapticCue.kilometre.feedback : nil
-        }
-    }
-}
-
-/// iOS hides notifications while Roam is open, so a finished break is felt instead.
-private struct BreakOverHaptics: ViewModifier {
-    @AppStorage(HapticPreferences.enabledKey) private var enabled = true
-    let isOver: Bool
-
-    func body(content: Content) -> some View {
-        content.sensoryFeedback(trigger: isOver) { _, over in enabled && over ? HapticCue.breakOver.feedback : nil }
-    }
-}
-
 extension View {
-    func breakOverHaptics(_ isOver: Bool) -> some View { modifier(BreakOverHaptics(isOver: isOver)) }
-    func journeyHaptics(_ moment: HapticMoment) -> some View { modifier(JourneyHaptics(moment: moment)) }
-    func kilometreHaptics(_ kilometre: Int) -> some View { modifier(KilometreHaptics(kilometre: kilometre)) }
+    func journeyHaptics(_ moment: HapticMoment) -> some View {
+        onChange(of: moment) { old, new in HapticMoment.cue(from: old, to: new)?.play() }
+    }
 }
