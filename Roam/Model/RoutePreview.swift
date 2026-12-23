@@ -23,7 +23,7 @@ struct RoutePreview {
 extension AppStore {
     /// "131.2 km to go · about 13h 7m of study · On foot"
     func toGo(_ leg: Leg) -> String {
-        "\(Fmt.km(leg.remainingKm, digits: 1)) km to go · about \(Fmt.duration(durationFor(km: leg.remainingKm))) of study · \(leg.mode.label)"
+        "\(Fmt.km(leg.remainingKm, digits: 1)) km to go · about \(Fmt.duration(durationFor(km: leg.remainingKm))) of study"
     }
 }
 

@@ -201,7 +201,7 @@ struct FriendProfileView: View {
                     if let link = profile.link { ShareLink("Share profile", item: link.url) }
                 }
                 if profile.relationship == .accepted {
-                    Section("Shared journey") {
+                    TitledSection("Shared journey") {
                         if let seconds = profile.studySeconds, let km = profile.virtualKm {
                             LabeledContent("Studied", value: Fmt.duration(Double(seconds)))
                             LabeledContent("Distance", value: "\(Fmt.km(km, digits: 1)) km")
@@ -209,7 +209,7 @@ struct FriendProfileView: View {
                             Text("Progress isn’t shared yet.").foregroundStyle(.secondary)
                         }
                     }
-                    Section("Collected cities") {
+                    TitledSection("Collected cities") {
                         if loadingPassport {
                             ProgressView("Loading collected cities…")
                         } else if let passport, passport.cityIDs != nil {

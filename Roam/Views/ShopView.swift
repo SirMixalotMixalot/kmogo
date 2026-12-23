@@ -28,9 +28,9 @@ struct ShopView: View {
                         .accessibilityHint("Tickets move you along the way to a city")
                     }
                     ForEach(Transit.allCases) { item in
-                        ticketRow(item)
+                        ticketRow(item).alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                     }
-                } header: { Text("Tickets").sectionTitle() }
+                } header: { Text("Choose a ticket").sectionTitle() }
 
                 if !store.state.transits.isEmpty {
                     Section {
@@ -50,7 +50,7 @@ struct ShopView: View {
                 }
             }
             .roamPage()
-            .navigationTitle("Shop")
+            .navigationTitle("Tickets")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { CoinBadge(coins: store.state.coins) }

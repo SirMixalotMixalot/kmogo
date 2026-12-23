@@ -49,9 +49,9 @@ struct FriendsView: View {
                                 .foregroundStyle(.secondary)
                         }
                         ForEach(accepted) { friend in friendRow(friend) }
-                        NavigationLink { FriendSearchView() } label: { Label("Find friends", systemImage: "magnifyingglass") }
+                        NavigationLink { FriendSearchView() } label: { RowLabel("Find friends", systemImage: "magnifyingglass") }
                         if let onOpenJourney, accepted.contains(where: { $0.coordinate != nil }) {
-                            Button(action: onOpenJourney) { Label("See friends on the map", systemImage: "map.fill") }
+                            Button(action: onOpenJourney) { RowLabel("See friends on the map", systemImage: "map.fill") }
                         }
                     } header: { Text("Friends").sectionTitle() }
                     AccountFeedback()

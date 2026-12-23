@@ -56,7 +56,7 @@ struct StudyView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showShop = true } label: { CoinBadge(coins: store.state.coins) }
-                        .accessibilityHint("Opens the shop")
+                        .accessibilityHint("Opens tickets")
                 }
             }
             .onAppear(perform: keepSavedLength)
@@ -126,7 +126,7 @@ struct StudyView: View {
                 MapPolyline(coordinates: preview.clCoordinates)
                     .stroke(Theme.orange, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
             }
-            Annotation("You", coordinate: here.cl) { RunnerDot(size: 28) }
+            Annotation("You", coordinate: here.cl) { RunnerDot(size: 28) }.annotationTitles(.hidden)
         }
         .mapStyle(.standard(elevation: .realistic))
         .frame(height: 170)
@@ -201,7 +201,8 @@ struct StudyView: View {
     private func start() {
         let blocker = AppBlocker.shared
         switch BlockingPreferences.startTap(enabled: blocker.enabled, isSetUp: blocker.isSetUp || blocker.willAskForAccess,
-                                            alreadyOffered: blockingOffered, offering: offerBlocking) {
+                                            // The very first session starts with nothing in the way.
+                                            alreadyOffered: blockingOffered || store.state.runs.isEmpty, offering: offerBlocking) {
         case .offerSetup:
             blockingOffered = true
             offerBlocking = true

@@ -22,12 +22,12 @@ struct SafeStepper<Label: View, Value: Strideable>: View {
         }
     }
 
-    // Bordered, so each button in a form row takes its own clicks.
+    // Its own style, so each button in a form row takes its own clicks.
     private func button(_ title: String, systemImage: String, by change: Value.Stride) -> some View {
         Button { value = Self.stepped(value, by: change, in: bounds) } label: {
             Image(systemName: systemImage).frame(width: 20, height: 20)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.smallAction)
         .accessibilityLabel(title)
     }
 

@@ -553,7 +553,7 @@ final class AppStore {
         guard !run.isPaused || run.group != nil else { return }
         Notifier.schedule(id: Notifier.finishID, at: run.realEndDate,
                           title: run.group == nil ? "🏁 Run complete!" : "🏁 Group session finished!",
-                          body: "Open Roam to see your logged study time and virtual distance.")
+                          body: "Open Roam to see how long you studied and how far you travelled.")
     }
 
     /// Starts a scheduled break at the moment its study block ended, however late Roam notices.

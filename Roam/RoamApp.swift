@@ -321,7 +321,7 @@ struct CoinBadge: View {
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: "circle.hexagongrid.fill").foregroundStyle(Theme.coin)
-            Text("\(coins)").font(.subheadline.bold().monospacedDigit()).foregroundStyle(.primary).lineLimit(1).fixedSize()
+            Text("\(coins)").font(.subheadline.bold().monospacedDigit()).foregroundStyle(Color.primary).lineLimit(1).fixedSize()
         }
         .padding(.horizontal, 4)
         .accessibilityElement()

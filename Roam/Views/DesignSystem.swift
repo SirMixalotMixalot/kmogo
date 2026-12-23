@@ -22,7 +22,7 @@ enum Theme {
     static let friendPin = Color(uiColor: rgb(0x1F6F78))
     /// The road still ahead.
     static let ahead = Color(uiColor: rgb(0x6B625B))
-    static let success = Color(uiColor: dynamic(light: 0x2E7D4F, dark: 0x7BD39B))
+    static let success = Color(uiColor: dynamic(light: 0x256B42, dark: 0x7BD39B))
     static let danger = Color(uiColor: dynamic(light: 0xB3261E, dark: 0xFF8A80))
     static let coin = Color(uiColor: dynamic(light: 0xB07400, dark: 0xFFC94D))
 
@@ -67,7 +67,7 @@ extension View {
 
     /// A card floating over a map. Solid, so the map's colours don't bleed into the text.
     func mapPanel(padding: CGFloat = 16) -> some View {
-        self.padding(padding).background(Theme.card, in: .surface).shadow(color: .black.opacity(0.14), radius: 12, y: 4)
+        self.padding(padding).background { RoundedRectangle.surface.fill(Theme.card).shadow(color: .black.opacity(0.14), radius: 12, y: 4) }
     }
 
     /// The shared page colour, behind scroll views, lists and forms alike.
@@ -81,6 +81,26 @@ extension View {
     }
 
     func cardTitle() -> some View { font(.system(.title2, design: .rounded, weight: .bold)) }
+}
+
+/// A list section with the app's section heading.
+struct TitledSection<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
+    init(_ title: String, @ViewBuilder content: () -> Content) { (self.title, self.content) = (title, content()) }
+
+    var body: some View { Section { content } header: { Text(title).sectionTitle() } }
+}
+
+/// A list row's title: the icon in the app's accent and the words in plain ink, however the row works.
+struct RowLabel: View {
+    let title: String
+    let systemImage: String
+    init(_ title: String, systemImage: String) { (self.title, self.systemImage) = (title, systemImage) }
+
+    var body: some View {
+        Label { Text(title).foregroundStyle(Color.primary) } icon: { Image(systemName: systemImage).foregroundStyle(Theme.accent) }
+    }
 }
 
 // MARK: - Buttons

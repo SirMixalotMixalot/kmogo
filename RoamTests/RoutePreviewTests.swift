@@ -29,7 +29,7 @@ final class RoutePreviewTests: XCTestCase {
         let leg = try XCTUnwrap(store.state.currentLeg)
         XCTAssertEqual(requests, 1, "Confirming doesn't ask Apple Maps again")
         XCTAssertEqual(leg.totalKm, 131.2)
-        XCTAssertEqual(store.toGo(leg), "131.2 km to go · about 13h 7m of study · On foot")
+        XCTAssertEqual(store.toGo(leg), "131.2 km to go · about 13h 7m of study")
     }
 
     func testPreviewingAnotherCityMidRouteKeepsTheCurrentJourney() async throws {

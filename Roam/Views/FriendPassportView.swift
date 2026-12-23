@@ -111,8 +111,9 @@ struct PassportCityGrid: View {
     /// Show all of these, with a lock on the ones not collected. Otherwise show only collected cities.
     var locked: [City]?
     var showsNames = true
+    @Environment(\.dynamicTypeSize) private var typeSize
     private var cities: [City] { locked ?? PassportCities.resolve(cityIDs) }
-    private var columns: Int { showsNames ? 4 : 6 }
+    private var columns: Int { !showsNames ? 6 : typeSize.isAccessibilitySize ? 2 : 4 }
 
     var body: some View {
         let collected = Set(cityIDs)

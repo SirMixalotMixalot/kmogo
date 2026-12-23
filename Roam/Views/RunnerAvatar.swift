@@ -156,7 +156,7 @@ struct RunnerAvatarPicker: View {
                     Button("Remove photo", role: .destructive) { store.updateProfile { $0.photo = nil } }
                 }
             } header: {
-                Text("Photo")
+                Text("Photo").sectionTitle()
             } footer: {
                 Text("Only you see your photo. Roam doesn’t upload it.")
             }
@@ -175,7 +175,7 @@ struct RunnerAvatarPicker: View {
                 }
                 .padding(.vertical, 8)
             } header: {
-                Text("Runner")
+                Text("Runner").sectionTitle()
             } footer: {
                 Text(hasPhoto ? "Choosing a runner replaces your photo." : "Your marker on maps and during runs. Friends are always shown in teal.")
             }

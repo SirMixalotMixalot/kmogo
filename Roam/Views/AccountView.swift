@@ -22,7 +22,7 @@ struct AccountView: View {
     var body: some View {
         Form {
             if let session = account.session {
-                Section("Signed in") {
+                TitledSection("Signed in") {
                     if let profile = account.profile { Text(profile.publicName).font(.headline) }
                     Text(session.user.email ?? "Roam account").foregroundStyle(.secondary)
                 }

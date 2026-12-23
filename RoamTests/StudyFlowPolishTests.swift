@@ -63,7 +63,8 @@ final class StudyFlowPolishTests: XCTestCase {
         await store.setDestination(Cities.city(id: "toronto")!)
         store.startRun(km: 5)
         let run = try XCTUnwrap(store.state.activeRun)
-        XCTAssertEqual(store.goalPromptRunID, run.id)
+        XCTAssertNil(store.goalPromptRunID, "Nothing covers the timer when a session starts")
+        store.goalPromptRunID = run.id // Tapping "Add goal"
         now += 120
         store.setActiveStudyGoal(" Read chapter 4 ", for: run.id)
         XCTAssertEqual(store.state.activeRun?.studyGoal, "Read chapter 4")

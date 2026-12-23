@@ -72,7 +72,7 @@ struct WeeklyBoardView: View {
         Section {
             VStack(alignment: .leading, spacing: 14) {
                 Text("See how your week of studying compares with friends.").font(.title3.bold())
-                Label("Ranked by logged study time only. Virtual distance doesn’t count.", systemImage: "clock")
+                Label("Ranked by logged study time only. Distance doesn’t count.", systemImage: "clock")
                 Label("Starts again every Monday at 00:00 UTC.", systemImage: "arrow.counterclockwise")
                 Label("Only accepted friends who also joined can see you. Leave whenever you like.", systemImage: "person.2")
             }

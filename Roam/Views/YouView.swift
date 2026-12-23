@@ -27,7 +27,7 @@ struct YouView: View {
                         Button { selected = run } label: { StudySessionRow(run: run) }.foregroundStyle(.primary)
                     }
                     NavigationLink { StudySessionsView() } label: {
-                        Label(Self.historyTitle(count: store.state.runs.count), systemImage: "chart.bar.fill")
+                        RowLabel(Self.historyTitle(count: store.state.runs.count), systemImage: "chart.bar.fill")
                     }
                 } header: { Text("Study history").sectionTitle() }
 
@@ -36,13 +36,13 @@ struct YouView: View {
                 Section {
                     Button { showCities = true } label: {
                         LabeledContent { Text("\(store.state.cities.count) of \(Cities.all.count) cities") } label: {
-                            Label("Passport", systemImage: "checkmark.seal.fill")
+                            RowLabel("Passport", systemImage: "checkmark.seal.fill")
                         }
                     }.foregroundStyle(.primary)
                     if account.session != nil {
-                        NavigationLink { AccountView() } label: { Label("Account", systemImage: "key.fill") }
+                        NavigationLink { AccountView() } label: { RowLabel("Account", systemImage: "key.fill") }
                     }
-                    Button { showSettings = true } label: { Label("Settings", systemImage: "gearshape.fill") }
+                    Button { showSettings = true } label: { RowLabel("Settings", systemImage: "gearshape.fill") }
                         .foregroundStyle(.primary)
                 }
             }
@@ -70,14 +70,14 @@ struct YouView: View {
                 layout {
                     RunnerDot(size: 72)
                         .overlay(alignment: .bottomTrailing) {
-                            Image(systemName: "pencil.circle.fill").font(.title2)
+                            Image(systemName: "pencil.circle.fill").font(.system(size: 22))
                                 .symbolRenderingMode(.palette).foregroundStyle(.white, Theme.action)
                                 .offset(x: 4, y: 4)
                         }
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(store.shownName).cardTitle().lineLimit(1).minimumScaleFactor(0.6)
-                        Text("Change photo or runner").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
+                        Text("Change photo or runner").fixedSize(horizontal: false, vertical: true).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
                     }
                 }
             }
@@ -93,16 +93,16 @@ struct YouView: View {
     private func profileSection(_ profile: CloudProfile) -> some View {
         Section {
             Button { showUsernameEditor = true } label: {
-                LabeledContent { Text(profile.username.map { "@\($0)" } ?? "Choose one") } label: { Label("Username", systemImage: "at") }
+                LabeledContent { Text(profile.username.map { "@\($0)" } ?? "Choose one") } label: { RowLabel("Username", systemImage: "at") }
             }.foregroundStyle(.primary)
             if let username = profile.username, let link = ProfileLink(username: username) {
-                ShareLink(item: link.url) { Label("Share your profile", systemImage: "square.and.arrow.up") }
+                ShareLink(item: link.url) { RowLabel("Share your profile", systemImage: "square.and.arrow.up") }
                     .foregroundStyle(.primary)
             }
             Toggle(isOn: Binding(
                 get: { account.profile?.shareProgress ?? false },
                 set: { enabled in Task { await account.setSharing(enabled, store: store) } })) {
-                    Label("Share progress with friends", systemImage: "person.2.fill")
+                    RowLabel("Share progress with friends", systemImage: "person.2.fill")
                 }
                 .disabled(account.isBusy)
             AccountFeedback()
