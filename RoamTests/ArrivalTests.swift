@@ -1,0 +1,91 @@
+import SwiftUI
+import XCTest
+@testable import Roam
+
+@MainActor
+final class ArrivalTests: XCTestCase {
+    private var now = Date(timeIntervalSince1970: 1_800_000_000)
+    private let toronto = Cities.city(id: "toronto")!
+
+    private func app() -> AppStore {
+        let store = AppStore(fileURL: nil, routeProvider: { a, b in RouteResult(path: [a, b], km: 100, mode: .foot) },
+                             placeNamer: { _ in nil }, notificationsEnabled: false)
+        store.clock = { self.now }
+        store.completeOnboarding(name: "Runner", home: Cities.waterloo, pace: 360)
+        store.state.coins = 10_000
+        return store
+    }
+
+    private func run(_ store: AppStore, km: Double) {
+        store.startRun(km: km)
+        now += km * 360
+        store.tick()
+    }
+
+    func testFirstArrivalInOneRunIsANewCity() async {
+        let store = app()
+        await store.setDestination(toronto)
+        run(store, km: 100)
+        XCTAssertEqual(store.arrivedCity?.id, "toronto")
+        XCTAssertEqual(store.arrivalVisit, .new)
+    }
+
+    func testComingBackIsAReturnVisitByRunAndByTicket() async {
+        let store = app()
+        await store.setDestination(toronto)
+        run(store, km: 100)
+        now += 60
+        await store.setDestination(Cities.waterloo)
+        run(store, km: 100)
+        XCTAssertEqual(store.arrivedCity?.id, "waterloo")
+        XCTAssertEqual(store.arrivalVisit, .returning, "Home was collected at the start")
+        now += 60
+        await store.setDestination(toronto)
+        store.buy(.plane)
+        XCTAssertEqual(store.arrivedCity?.id, "toronto")
+        XCTAssertEqual(store.arrivalVisit, .returning)
+        XCTAssertEqual(store.state.cities.filter { $0.id == "toronto" }.count, 1)
+        // A new city afterwards is new again.
+        now += 60
+        await store.setDestination(Cities.city(id: "ottawa")!)
+        store.buy(.plane)
+        XCTAssertEqual(store.arrivalVisit, .new)
+    }
+
+    /// Toronto's passport area is 18 km wide, so most people are stamped a run or two before arriving.
+    func testFirstArrivalAfterAnOutskirtsStampIsNeitherNewNorAReturn() async {
+        let store = app()
+        await store.setDestination(toronto)
+        run(store, km: 90)
+        XCTAssertEqual(store.arrivedCity?.id, "toronto")
+        XCTAssertEqual(store.arrivalVisit, .new)
+        XCTAssertNotNil(store.state.currentLeg)
+        run(store, km: 10)
+        XCTAssertNil(store.state.currentLeg)
+        XCTAssertEqual(store.arrivalVisit, .stampedOnTheWay)
+        XCTAssertEqual(store.arrivalVisit.passportNote, "Already in your passport.")
+    }
+
+    func testArrivalScreensRender() async throws {
+        let store = app()
+        await store.setDestination(toronto)
+        run(store, km: 100)
+        func summary() throws -> some View {
+            RunSummaryView(record: try XCTUnwrap(store.state.runs.first), arrivedCity: store.arrivedCity, isNew: true) {}
+                .environment(store).environment(GroupRunStore()).tint(Theme.orange)
+        }
+        try await snapshot("arrival-new", wait: 1) { try! summary() }
+        now += 60
+        await store.setDestination(Cities.waterloo)
+        run(store, km: 100)
+        for look in SnapshotLook.allCases { try await snapshot("arrival-return", look, wait: 1) { try! summary() } }
+        try await snapshot("arrival-card", .largest) {
+            ArrivalCard(city: Cities.city(id: "sf")!).padding().environment(store).tint(Theme.orange)
+        }
+        try await snapshot("arrival-shop-alert", wait: 1.5) {
+            ShopView().arrivalAlert(.constant(Cities.waterloo)).environment(store).tint(Theme.orange)
+        }
+        await store.setDestination(Cities.city(id: "ottawa")!)
+        try await snapshot("arrival-next-chosen", wait: 1) { try! summary() }
+    }
+}

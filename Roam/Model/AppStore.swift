@@ -19,6 +19,8 @@ final class AppStore {
     private(set) var runActivityCompletion: RunActivityCompletion?
     /// City reached during the last run or ticket ride.
     var arrivedCity: City?
+    /// Whether `arrivedCity` is new, so a return visit isn't announced as a new city.
+    private(set) var arrivalVisit = CityVisit.new
     var appBlocker: AppBlocker?
     var isRouting = false
     var routeError: String?
@@ -274,9 +276,9 @@ final class AppStore {
         let used = min(state.bankedKm, leg.totalKm)
         leg.progressKm = used
         state.bankedKm -= used
-        if used > 0 { collectCities(along: leg.slice(fromKm: 0, toKm: used), at: clock()) }
+        let stamps = used > 0 ? collectCities(along: leg.slice(fromKm: 0, toKm: used), at: clock()) : []
         if leg.isComplete {
-            arrive(leg)
+            arrive(leg, stamps: stamps)
         } else {
             state.currentLeg = leg
         }
@@ -310,8 +312,8 @@ final class AppStore {
         let used = min(state.bankedKm, replacement.totalKm)
         replacement.progressKm = used
         state.bankedKm -= used
-        if used > 0 { collectCities(along: replacement.slice(fromKm: 0, toKm: used), at: clock()) }
-        if replacement.isComplete { arrive(replacement) }
+        let stamps = used > 0 ? collectCities(along: replacement.slice(fromKm: 0, toKm: used), at: clock()) : []
+        if replacement.isComplete { arrive(replacement, stamps: stamps) }
         else { state.currentLeg = replacement }
     }
 
@@ -364,30 +366,37 @@ final class AppStore {
         state.passportRulesVersion = 1
     }
 
-    private func arrive(_ leg: Leg) {
+    /// `stamps` are cities this same run or ride already added: a passport area is wide enough
+    /// that a city is usually stamped just before the runner reaches its centre.
+    private func arrive(_ leg: Leg, stamps: [City]) {
         var done = leg
         done.progressKm = done.totalKm
         done.arrivedAt = clock()
         state.completedLegs.append(done)
         state.currentLeg = nil
         state.currentCity = done.to
-        collect(done.to)
+        let stampedOn = state.cities.first { $0.city.id == done.to.id }?.date
+        if collect(done.to) || stamps.contains(where: { $0.id == done.to.id }) {
+            arrivalVisit = .new
+        } else {
+            arrivalVisit = stampedOn.map { $0 < done.startedAt } == true ? .returning : .stampedOnTheWay
+        }
         arrivedCity = done.to
     }
 
     /// Advances the runner along the current leg (overflow is banked).
-    private func advance(by km: Double) {
+    private func advance(by km: Double, stamps: [City] = []) {
         guard var leg = state.currentLeg else {
             state.bankedKm += km
             return
         }
         let moved = min(km, leg.remainingKm)
-        collectCities(along: leg.slice(fromKm: leg.progressKm, toKm: leg.progressKm + moved), at: clock())
+        let stamps = stamps + collectCities(along: leg.slice(fromKm: leg.progressKm, toKm: leg.progressKm + moved), at: clock())
         leg.progressKm += moved
         state.bankedKm += km - moved
         // Don't leave a few metres that would need their own few-second run.
         if leg.isComplete || (moved > 0 && leg.remainingKm < Self.arrivalToleranceKm) {
-            arrive(leg)
+            arrive(leg, stamps: stamps)
         } else {
             state.currentLeg = leg
         }
@@ -583,7 +592,11 @@ final class AppStore {
 
         let track = Track(run.route)
         let path = run.donePath(at: realEnd, track: track)
-        if let stamp = collectCities(along: path, at: realEnd).last { arrivedCity = stamp }
+        let stamps = collectCities(along: path, at: realEnd)
+        if let stamp = stamps.last {
+            arrivedCity = stamp
+            arrivalVisit = .new
+        }
         let endCoordinate = run.coordinate(at: realEnd, track: track)
         let leg = state.currentLeg
 
@@ -639,7 +652,7 @@ final class AppStore {
 
         switch run.kind {
         case .journey:
-            advance(by: km)
+            advance(by: km, stamps: stamps)
             // Known without a lookup, so an arrival still counts as one offline.
             if let leg, state.currentLeg == nil { state.runs[0].endPlace = leg.to.name }
             pendingWork = Task { _ = await self.nameRun(record.id, start: nil, end: endCoordinate) }
@@ -703,10 +716,13 @@ final class AppStore {
         let destination = state.currentLeg?.to
 
         if let city = nearbyCity(end) {
-            if collect(city) { arrivedCity = city }
+            if collect(city) {
+                arrivedCity = city
+                arrivalVisit = .new
+            }
             if let leg = state.currentLeg, leg.to.id == city.id,
                Geo.distanceKm(end, city.coordinate) < 0.1 {
-                arrive(leg)
+                arrive(leg, stamps: arrivalVisit == .new ? [arrivedCity].compactMap { $0 } : [])
                 return
             }
             state.currentLeg = nil

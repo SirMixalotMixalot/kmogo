@@ -71,12 +71,7 @@ struct ShopView: View {
             } message: { item in
                 Text(store.purchaseMessage(item))
             }
-            .alert(arrived.map { "\($0.emoji) Welcome to \($0.name)!" } ?? "",
-                   isPresented: Binding(get: { arrived != nil }, set: { if !$0 { arrived = nil } })) {
-                Button("Nice") {}
-            } message: {
-                Text("You've added a new city to your passport. Pick your next destination from the Run tab.")
-            }
+            .arrivalAlert($arrived)
         }
     }
 
