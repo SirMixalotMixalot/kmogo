@@ -103,6 +103,7 @@ struct StartCityPicker: View {
                                 }
                             }
                         }
+                        .tint(.primary) // Plain list text; the orange tint fades the region too much to read.
                         .accessibilityAddTraits(city.id == selected?.id ? .isSelected : [])
                     }
                 }
@@ -156,6 +157,7 @@ struct DestinationPicker: View {
                 } label: {
                     row(city)
                 }
+                .tint(.primary)
                 .disabled(store.isRouting)
             }
             .searchable(text: $query, prompt: "Search cities")
