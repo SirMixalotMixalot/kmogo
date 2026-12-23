@@ -125,7 +125,7 @@ final class AppStore {
         }
         pendingWork?.cancel()
         pendingWork = nil
-        if notificationsEnabled { Notifier.cancel([Notifier.finishID, Notifier.strictID]) }
+        if notificationsEnabled { Notifier.cancel(Notifier.runIDs) }
         accountID = id
         journeyVersion = UUID()
         fileURL = destination
@@ -193,7 +193,7 @@ final class AppStore {
         isRouting = false
         isStartingGroup = false
         studyGoalDraft = ""
-        if notificationsEnabled { Notifier.cancel([Notifier.finishID, Notifier.strictID]) }
+        if notificationsEnabled { Notifier.cancel(Notifier.runIDs) }
         state = GameState()
         lobbyInvite = nil
         finishedRunID = nil
@@ -447,8 +447,13 @@ final class AppStore {
     func synchronizeRunServices() {
         appBlocker?.synchronize(until: blockingEndDate)
         guard notificationsEnabled else { return }
-        Notifier.cancel([Notifier.finishID, Notifier.strictID])
-        guard let run = state.activeRun, !run.isPaused || run.group != nil else { return }
+        Notifier.cancel(Notifier.runIDs)
+        guard let run = state.activeRun else { return }
+        if let breakEnd = run.breakEndsAt, run.group == nil || breakEnd < run.realEndDate {
+            Notifier.schedule(id: Notifier.breakID, at: breakEnd, title: "Break’s over",
+                              body: "Ready to keep studying? Open Roam and tap Resume. No study time is logged until you do.")
+        }
+        guard !run.isPaused || run.group != nil else { return }
         Notifier.schedule(id: Notifier.finishID, at: run.realEndDate,
                           title: run.group == nil ? "🏁 Run complete!" : "🏁 Group session finished!",
                           body: "Open Roam to see your logged study time and virtual distance.")
@@ -460,6 +465,15 @@ final class AppStore {
         guard now < run.realEndDate else { tick(); return }
         guard now >= run.startDate else { return }
         run.pausedAt = now
+        run.breakLength = nil
+        state.activeRun = run
+        synchronizeRunServices()
+    }
+
+    /// Adds five minutes to the current break, counting from now if it has already run out.
+    func extendBreak() {
+        guard var run = state.activeRun, let pausedAt = run.pausedAt, let breakEnd = run.breakEndsAt else { return }
+        run.breakLength = max(clock(), breakEnd).addingTimeInterval(ActiveRun.defaultBreak).timeIntervalSince(pausedAt)
         state.activeRun = run
         synchronizeRunServices()
     }
@@ -473,6 +487,7 @@ final class AppStore {
         }
         run.pausedDuration = run.totalPausedDuration + max(0, now.timeIntervalSince(pausedAt))
         run.pausedAt = nil
+        run.breakLength = nil
         state.activeRun = run
         synchronizeRunServices()
     }
@@ -541,7 +556,7 @@ final class AppStore {
         state.coins += coins
         state.runs.insert(record, at: 0)
         finishedRunID = record.id
-        if notificationsEnabled { Notifier.cancel([Notifier.finishID, Notifier.strictID]) }
+        if notificationsEnabled { Notifier.cancel(Notifier.runIDs) }
 
         switch run.kind {
         case .journey:

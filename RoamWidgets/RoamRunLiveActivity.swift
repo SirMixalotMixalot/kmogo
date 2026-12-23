@@ -118,7 +118,9 @@ struct RoamRunLiveActivity: Widget {
             if context.state.groupEndsAt != nil {
                 return context.isStale ? "Group finished · open Roam" : "Paused · group ends in"
             }
-            return "Paused · open Roam to resume"
+            guard let breakEnd = context.state.breakEndsAt else { return "Paused · open Roam to resume" }
+            return context.isStale ? "Break’s over · open Roam to resume"
+                : "Break until \(breakEnd.formatted(date: .omitted, time: .shortened))"
         }
         if context.state.returnBy != nil {
             return context.isStale ? "Open Roam to check your run" : "Strict mode · return within"

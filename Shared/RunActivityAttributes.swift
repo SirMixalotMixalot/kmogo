@@ -21,6 +21,7 @@ struct RunActivityAttributes: ActivityAttributes {
         var returnBy: Date?
         var pausedAt: Date?
         var pausedFraction: Double?
+        var breakEndsAt: Date?
         var groupEndsAt: Date?
         var progressStartedAt: Date?
         var progressEndsAt: Date?
@@ -31,7 +32,10 @@ struct RunActivityAttributes: ActivityAttributes {
         var isPausedSolo: Bool { isPaused && groupEndsAt == nil }
         var countdownPauseTime: Date? { isPausedSolo ? pausedAt : nil }
 
-        var staleDate: Date? { isPausedSolo || outcome != nil ? nil : (returnBy ?? endsAt) }
+        var staleDate: Date? {
+            if outcome != nil { return nil }
+            return isPausedSolo ? breakEndsAt : (returnBy ?? endsAt)
+        }
 
         /// The system marks the scheduled deadline stale even while the app is
         /// suspended. An earlier strict-mode deadline is never a successful run.

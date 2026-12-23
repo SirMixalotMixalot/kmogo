@@ -156,6 +156,44 @@ final class PauseResumeTests: XCTestCase {
         XCTAssertEqual(restored.state.activeRun?.realEndDate, start.addingTimeInterval(5400))
     }
 
+    func testABreakLastsFiveMinutesThenWaitsWithoutLoggingStudyTime() throws {
+        store.startRun(km: 5)
+        now += 600
+        store.pauseRun()
+        XCTAssertEqual(store.state.activeRun?.breakEndsAt, now + 300)
+        now += 900
+        store.tick()
+        store.appDidBecomeActive()
+        let run = try XCTUnwrap(store.state.activeRun)
+        XCTAssertTrue(run.isPaused, "The run waits for the person instead of resuming by itself")
+        XCTAssertEqual(run.elapsed(at: now), 600)
+    }
+
+    func testExtendingABreakAddsFiveMinutesFromNowWhenItAlreadyRanOut() throws {
+        store.startRun(km: 5)
+        now += 600
+        store.pauseRun()
+        let paused = now
+        store.extendBreak()
+        XCTAssertEqual(store.state.activeRun?.breakEndsAt, paused + 600)
+        now = paused + 1000
+        store.extendBreak()
+        XCTAssertEqual(store.state.activeRun?.breakEndsAt, now + 300)
+        store.resumeRun()
+        XCTAssertNil(store.state.activeRun?.breakEndsAt)
+        XCTAssertEqual(store.state.activeRun?.totalPausedDuration, 1000)
+        now += 60
+        store.pauseRun()
+        XCTAssertEqual(store.state.activeRun?.breakEndsAt, now + 300, "The next break starts at five minutes again")
+    }
+
+    func testExtendingDoesNothingWhileStudying() {
+        store.startRun(km: 5)
+        let run = store.state.activeRun
+        store.extendBreak()
+        XCTAssertEqual(store.state.activeRun, run)
+    }
+
     func testLegacyActiveRunDecodesWithoutPauseFields() throws {
         store.startRun(km: 5)
         let data = try JSONEncoder().encode(store.state.activeRun!)
@@ -202,6 +240,9 @@ final class PausedRunActivityTests: XCTestCase {
         XCTAssertEqual(state.countdownPauseTime, run.pausedAt)
         XCTAssertEqual(state.pausedFraction ?? -1, 1.0 / 3, accuracy: 1e-9)
         XCTAssertNil(state.returnBy)
+        XCTAssertEqual(state.breakEndsAt, start + 900)
+        XCTAssertEqual(state.staleDate, start + 900)
+        XCTAssertNil(state.displayedOutcome(isStale: true), "An overdue break is not a finished run")
     }
 
     func testPausedGroupKeepsDeadlineCountdownButFreezesPersonalProgress() {

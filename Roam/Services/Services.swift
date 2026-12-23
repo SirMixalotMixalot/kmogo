@@ -102,6 +102,9 @@ extension PlaceNamer {
 enum Notifier {
     static let finishID = "roam.run.finish"
     static let strictID = "roam.run.strict"
+    static let breakID = "roam.run.break"
+    /// Everything scheduled on behalf of the current run.
+    static let runIDs = [finishID, strictID, breakID]
 
     static func requestAuthorization() async {
         _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])

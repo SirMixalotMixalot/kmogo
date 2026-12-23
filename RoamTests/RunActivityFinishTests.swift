@@ -37,7 +37,7 @@ final class RunActivityFinishTests: XCTestCase {
         now += 600
         store.pauseRun()
         let state = try activeState()
-        XCTAssertNil(state.staleDate)
+        XCTAssertEqual(state.staleDate, now + 300) // Only the break reminder changes.
         XCTAssertNil(state.displayedOutcome(isStale: true))
         now += 3600
         store.tick()

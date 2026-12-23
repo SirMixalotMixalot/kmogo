@@ -158,6 +158,13 @@ struct ActiveRun: Codable, Equatable {
     /// Wall-clock break time. Optional fields keep existing saved runs readable.
     var pausedAt: Date?
     var pausedDuration: TimeInterval?
+    /// How long the current break was meant to last. Missing means the usual five minutes.
+    var breakLength: TimeInterval?
+
+    static let defaultBreak: TimeInterval = 5 * 60
+    /// When the current break is due to end. The run stays paused until the person resumes it,
+    /// so time away is never logged as study time.
+    var breakEndsAt: Date? { pausedAt?.addingTimeInterval(breakLength ?? Self.defaultBreak) }
 
     var isPaused: Bool { pausedAt != nil }
     var totalPausedDuration: TimeInterval { max(0, pausedDuration ?? 0) }
