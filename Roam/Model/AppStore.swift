@@ -671,6 +671,13 @@ final class AppStore {
         state.runs[index].goalOutcome = outcome
     }
 
+    /// The last goal set, if it was left unfinished. Newest runs come first.
+    var goalToContinue: String? {
+        guard let last = state.runs.first(where: { StudyGoal.normalized($0.studyGoal) != nil }),
+              last.goalOutcome == .partly || last.goalOutcome == .notYet else { return nil }
+        return StudyGoal.normalized(last.studyGoal)
+    }
+
     func setActiveStudyGoal(_ text: String?, for runID: UUID) {
         guard state.activeRun?.id == runID else { return }
         state.activeRun?.studyGoal = StudyGoal.normalized(text)

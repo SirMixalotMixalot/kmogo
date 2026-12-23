@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Roam
 
@@ -91,5 +92,50 @@ final class StudyGoalsTests: XCTestCase {
         store.studyGoalDraft = "Do not carry to another account"
         try store.useAccount(UUID())
         XCTAssertEqual(store.studyGoalDraft, "")
+    }
+
+    func testAnUnfinishedGoalIsOfferedAgainAndStaysPrivate() throws {
+        func session(_ goal: String?, _ outcome: StudyGoalOutcome?) {
+            store.startRun(km: 1, studyGoal: goal)
+            now += 360
+            store.tick()
+            if let outcome { store.recordGoalOutcome(outcome, for: store.state.runs[0].id) }
+        }
+        XCTAssertNil(store.goalToContinue)
+        session("Private essay", nil)
+        XCTAssertNil(store.goalToContinue, "Only offered once the person says it isn't finished")
+        store.recordGoalOutcome(.partly, for: store.state.runs[0].id)
+        XCTAssertEqual(store.goalToContinue, "Private essay")
+        session(nil, nil)
+        XCTAssertEqual(store.goalToContinue, "Private essay", "A session without a goal doesn't lose it")
+
+        store.startRun(km: 1)
+        store.setActiveStudyGoal(store.goalToContinue, for: store.state.activeRun!.id)
+        let run = try XCTUnwrap(store.state.activeRun)
+        XCTAssertEqual(run.studyGoal, "Private essay")
+        XCTAssertNil(store.goalPromptRunID)
+        let live = RunActivityPresentation(run: run, destination: "Toronto", strict: false)
+        let progress = store.progressSnapshot(userID: UUID(), at: now)
+        for sent in [String(describing: live), String(describing: progress)] { XCTAssertFalse(sent.contains("essay")) }
+        now += 360
+        store.tick()
+        store.recordGoalOutcome(.done, for: store.state.runs[0].id)
+        XCTAssertNil(store.goalToContinue)
+        session("Problem set", .notYet)
+        XCTAssertEqual(store.goalToContinue, "Problem set")
+    }
+
+    func testGoalSheetRendersWithAnUnfinishedGoal() async throws {
+        store.startRun(km: 1, studyGoal: "Finish chemistry questions 1–3 and check every answer against the notes")
+        now += 360
+        store.tick()
+        store.recordGoalOutcome(.partly, for: store.state.runs[0].id)
+        store.startRun(km: 1)
+        let id = store.state.activeRun!.id
+        for look in SnapshotLook.allCases {
+            try await snapshot("goal-continue", look, wait: 1.5) {
+                Color.gray.sheet(isPresented: .constant(true)) { StudyGoalPrompt(runID: id).environment(self.store).tint(Theme.orange).dynamicTypeSize(look.type) }
+            }
+        }
     }
 }
