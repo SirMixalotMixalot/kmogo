@@ -32,11 +32,11 @@ final class PassportHistoryExportTests: XCTestCase {
         XCTAssertEqual(SessionHistory.sections(all, filter: .endedEarly).flatMap(\.runs).first?.id, early.id)
     }
 
-    func testHistorySearchFindsRoutesAndHostsWithoutSearchingPrivateGoals() {
+    func testHistorySearchFindsRoutesHostsAndGoals() {
         let run = record(host: "Mikayla")
         XCTAssertEqual(SessionHistory.sections([run], query: "TORONTO").first?.runs.count, 1)
         XCTAssertEqual(SessionHistory.sections([run], query: "mikayla").first?.runs.count, 1)
-        XCTAssertTrue(SessionHistory.sections([run], query: "Private assignment").isEmpty)
+        XCTAssertEqual(SessionHistory.sections([run], query: "Private assignment").first?.runs.count, 1)
     }
 
     func testHistoryKeepsMonthGroupsAndEmptyResultsSeparate() {

@@ -42,7 +42,7 @@ struct StudySessionsView: View {
             }
         }
         .navigationTitle("Study sessions")
-        .searchable(text: $search, prompt: "Search routes, dates or group hosts")
+        .searchable(text: $search, prompt: "Search goals, routes or dates")
         .sheet(item: $selected) { run in
             RunSummaryView(record: store.run(id: run.id) ?? run, isNew: false) { selected = nil }
         }
@@ -71,6 +71,7 @@ struct StudySessionRow: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text("\(Fmt.duration(run.duration)) logged").font(.headline)
+                goal(lines: 2)
                 Text(run.routeLabel).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 status.font(.caption2).foregroundStyle(.secondary)
             }
@@ -83,6 +84,18 @@ struct StudySessionRow: View {
         }
     }
 
+    /// The person's own words, shown only in their history on this device.
+    @ViewBuilder
+    private func goal(lines: Int) -> some View {
+        if let goal = StudyGoal.normalized(run.studyGoal) {
+            Text("\(Image(systemName: "target")) \(goal)").font(.subheadline).lineLimit(lines)
+                .accessibilityLabel("Goal: \(goal)")
+            if let outcome = run.goalOutcome {
+                Text("Result: \(outcome.title)").font(.caption.bold())
+            }
+        }
+    }
+
     /// One text, so it wraps between words instead of squeezing each part.
     private var status: Text {
         let group = run.isGroup ? Text("\(Image(systemName: "person.3.fill")) ").accessibilityLabel("Group run") : Text(verbatim: "")
@@ -92,6 +105,7 @@ struct StudySessionRow: View {
     private var stacked: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("\(Fmt.duration(run.duration)) logged").font(.headline)
+            goal(lines: 4)
             Group {
                 Text(run.routeLabel)
                 Text(run.completed ? "Completed" : "Ended early")

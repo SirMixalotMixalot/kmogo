@@ -12,10 +12,27 @@ final class SessionRowTests: XCTestCase {
             distractions: 0, coins: 50)
     }
 
+    func testSearchFindsGoalsAndTheirResults() {
+        var chemistry = record(0, minutes: 30), reading = record(1, minutes: 30)
+        chemistry.studyGoal = "Finish chemistry questions 1–3"
+        chemistry.goalOutcome = .notYet
+        reading.studyGoal = "Read chapter 4"
+        func found(_ query: String) -> [UUID] {
+            SessionHistory.sections([chemistry, reading, record(2, minutes: 30)], query: query).flatMap(\.runs).map(\.id)
+        }
+        XCTAssertEqual(found("CHEM"), [chemistry.id])
+        XCTAssertEqual(found("not yet"), [chemistry.id])
+        XCTAssertEqual(found("chapter"), [reading.id])
+        XCTAssertEqual(found("Philadelphia").count, 3)
+    }
+
     func testHistoryRendersAtEveryTextSize() async throws {
         let store = AppStore(fileURL: nil, notificationsEnabled: false)
         store.clock = { Date(timeIntervalSince1970: 1_800_000_000) }
         store.state.runs = [record(0, minutes: 253, host: "Mikayla"), record(1, minutes: 30, completed: false), record(2, minutes: 600)]
+        store.state.runs[0].studyGoal = "Finish chemistry questions 1–3 and check every answer against the notes"
+        store.state.runs[0].goalOutcome = .partly
+        store.state.runs[1].studyGoal = "Read chapter 4"
         for look in SnapshotLook.allCases {
             let height: CGFloat = look.type.isAccessibilitySize ? 2_600 : 1_000
             try await snapshot("history", look, size: CGSize(width: 393, height: height), wait: 0.8) {
