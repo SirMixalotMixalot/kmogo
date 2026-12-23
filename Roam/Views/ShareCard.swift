@@ -81,7 +81,7 @@ struct ShareCardView: View {
             }
     }
 
-    static let softenedHeight: CGFloat = 180
+    static let softenedHeight: CGFloat = 200
     static let attributionHeight: CGFloat = 30
 
     private var topBar: some View {
