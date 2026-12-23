@@ -127,6 +127,7 @@ struct RootView: View {
                     }
             }
         }
+        .journeyHaptics(store.hapticMoment)
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .background: store.appDidBackground()
@@ -303,19 +304,6 @@ struct CoinBadge: View {
         }
         .padding(.horizontal, 10).padding(.vertical, 5)
         .background(.thinMaterial, in: Capsule())
-    }
-}
-
-struct RunnerDot: View {
-    var size: CGFloat = 34
-    var body: some View {
-        Image(systemName: "figure.run")
-            .font(.system(size: size * 0.5, weight: .bold))
-            .foregroundStyle(.white)
-            .frame(width: size, height: size)
-            .background(Theme.orange, in: Circle())
-            .overlay(Circle().stroke(.white, lineWidth: 3))
-            .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
     }
 }
 

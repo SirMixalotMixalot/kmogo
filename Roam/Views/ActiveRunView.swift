@@ -68,7 +68,6 @@ struct ActiveRunView: View {
                 try? await Task.sleep(for: .seconds(1))
             }
         }
-        .sensoryFeedback(.impact(weight: .medium), trigger: lastWholeKm)
         .onAppear { UIApplication.shared.isIdleTimerDisabled = !run.isPaused }
         .onChange(of: run.isPaused) { _, paused in UIApplication.shared.isIdleTimerDisabled = !paused }
         .onDisappear {
@@ -126,6 +125,8 @@ struct ActiveRunView: View {
         // Kilometre splits.
         let whole = Int(run.distanceKm(at: now) + 1e-6)
         if whole > lastWholeKm, lastWholeKm >= 0 {
+            // The last kilometre is felt as the finish.
+            if Double(whole) < run.plannedKm - 1e-6 { HapticCue.kilometre.play() }
             showToast("🎉 KM \(whole) done · \(Fmt.pace(run.paceSecPerKm)) split")
         }
         lastWholeKm = max(lastWholeKm, whole)
@@ -317,10 +318,15 @@ struct ActiveRunView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
-            Button("+5 min") { store.extendBreak() }
-                .buttonStyle(.bordered).controlSize(.small)
-                .accessibilityLabel("Add 5 minutes to this break")
+            if run.canExtendBreak {
+                Button("+5 min") { store.extendBreak() }
+                    .buttonStyle(.bordered).controlSize(.small)
+                    .accessibilityLabel("Add 5 minutes to this break")
+            }
         }
+        // iOS hides notifications while Roam is open, so a finished break is felt instead.
+        // A break that lasts until the group's finish ends in the finish, not a warning.
+        .onChange(of: left <= 0) { _, over in if over, run.canExtendBreak { HapticCue.breakOver.play() } }
     }
 
     private func panel(now: Date) -> some View {

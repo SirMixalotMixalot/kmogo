@@ -186,6 +186,23 @@ final class AppStore {
         collect(home)
     }
 
+    /// The start stays changeable until the first run or ride makes it part of the journey.
+    var canChangeStartCity: Bool {
+        state.profile != nil && state.activeRun == nil && state.runs.isEmpty && state.transits.isEmpty
+            && state.completedLegs.isEmpty && (state.currentLeg?.progressKm ?? 0) == 0
+            && !isRouting && !isStartingGroup
+    }
+
+    /// Moves an unused start. A route planned from the old city no longer applies.
+    func changeStartCity(to city: City) {
+        guard canChangeStartCity, city.id != state.currentCity?.id else { return }
+        state.profile?.homeCityID = city.id
+        state.currentLeg = nil
+        state.currentCity = city
+        state.cities = []
+        collect(city)
+    }
+
     func resetProgress() {
         appBlocker?.stop()
         journeyVersion = UUID()

@@ -120,7 +120,10 @@ enum Notifier {
     }
 
     static func cancel(_ ids: [String]) {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: ids)
+        // "Break’s over" stops being true once you resume. A finished run's alert is worth keeping.
+        if ids.contains(breakID) { center.removeDeliveredNotifications(withIdentifiers: [breakID]) }
     }
 }
 

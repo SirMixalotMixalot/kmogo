@@ -92,6 +92,7 @@ struct PassportView: View {
 
 struct SettingsView: View {
     @AppStorage(MotionPreferences.avatarMotionKey) private var avatarMotion = true
+    @AppStorage(HapticPreferences.enabledKey) private var haptics = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -167,6 +168,26 @@ struct SettingsView: View {
                         set: { v in store.updateProfile { $0.paceSecPerKm = v } }))
                 }
                 Section {
+                    NavigationLink { RunnerAvatarPicker() } label: {
+                        HStack {
+                            Text("Your runner")
+                            Spacer()
+                            RunnerDot(size: 32).accessibilityHidden(true)
+                        }
+                    }
+                }
+                if store.canChangeStartCity, let start = store.state.currentCity {
+                    Section {
+                        NavigationLink {
+                            StartCityPicker(selected: start) { store.changeStartCity(to: $0) }
+                        } label: {
+                            LabeledContent("Starting city", value: "\(start.emoji) \(start.name)")
+                        }
+                    } footer: {
+                        Text("You can change this until your first run or ride. A route you’ve already planned will be cleared.")
+                    }
+                }
+                Section {
                     Toggle("Strict mode", isOn: Binding(
                         get: { store.state.profile?.strictMode ?? false },
                         set: { v in store.updateProfile { $0.strictMode = v } }))
@@ -180,6 +201,11 @@ struct SettingsView: View {
                     Text("Motion")
                 } footer: {
                     Text(reduceMotion ? "iOS Reduce Motion is on, so your avatar stays still. Your timer and journey progress normally." : "Turn off to stop your avatar bobbing and tilting during runs. iOS Reduce Motion also turns this animation off.")
+                }
+                Section {
+                    Toggle("Haptic feedback", isOn: $haptics)
+                } footer: {
+                    Text("Small taps when you start, pause, pass a kilometre or finish a run, when a break ends, and when you set a destination or take a ride.")
                 }
                 if store.cheatsAllowed { cheatSection }
                 Section {
