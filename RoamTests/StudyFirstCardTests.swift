@@ -54,10 +54,31 @@ final class StudyFirstCardTests: XCTestCase {
 
     func testPrivateGoalsAndReflectionsNeverChangeTheCard() throws {
         for style in ShareStyle.allCases {
-            let plain = ShareCardRenderer.render(record(), style: style, mapImage: darkMap())?.pngData()
-            let withGoal = ShareCardRenderer.render(record(goal: "Private assignment"), style: style, mapImage: darkMap())?.pngData()
-            XCTAssertNotNil(plain)
-            XCTAssertEqual(plain, withGoal, "\(style)")
+            let plain = try pixels(style, record())
+            XCTAssertLessThanOrEqual(largestDifference(plain, try pixels(style, record(goal: "Private assignment"))), 8, "\(style)")
+            // The same comparison must notice a real change of text.
+            XCTAssertGreaterThan(largestDifference(plain, try pixels(style, record(endPlace: "Private assignment"))), 60, "\(style)")
+        }
+    }
+
+    /// Renders to plain bytes. Shadows and blurs can vary by a hair between identical renders, so files can't be compared.
+    private func pixels(_ style: ShareStyle, _ record: RunRecord) throws -> [UInt8] {
+        let image = try XCTUnwrap(ShareCardRenderer.render(record, style: style, mapImage: darkMap())?.cgImage)
+        var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
+        let context = try XCTUnwrap(CGContext(data: &bytes, width: image.width, height: image.height, bitsPerComponent: 8,
+            bytesPerRow: image.width * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return bytes
+    }
+
+    private func largestDifference(_ a: [UInt8], _ b: [UInt8]) -> Int {
+        guard a.count == b.count else { return 255 }
+        return a.withUnsafeBufferPointer { a in
+            b.withUnsafeBufferPointer { b in
+                var largest = 0
+                for i in 0..<a.count { largest = max(largest, abs(Int(a[i]) - Int(b[i]))) }
+                return largest
+            }
         }
     }
 
