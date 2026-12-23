@@ -327,7 +327,8 @@ struct ActiveRunView: View {
         }
         // iOS hides notifications while Roam is open, so a finished break is felt instead.
         // A break that lasts until the group's finish ends in the finish, not a warning.
-        .onChange(of: left <= 0) { _, over in if over, run.canExtendBreak { HapticCue.breakOver.play() } }
+        // Coming back later is silent, because the notification has already said so.
+        .onChange(of: left <= 0) { _, over in if over, left > -3, run.canExtendBreak { HapticCue.breakOver.play() } }
     }
 
     private func panel(now: Date) -> some View {
