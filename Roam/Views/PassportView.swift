@@ -3,6 +3,7 @@ import SwiftUI
 struct PassportView: View {
     @Environment(AppStore.self) private var store
     @Environment(AccountStore.self) private var account
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var selected: RunRecord?
     @State private var showSettings = false
     @State private var showAccount = false
@@ -25,7 +26,7 @@ struct PassportView: View {
 
                 Section("Study sessions") {
                     if !store.state.runs.isEmpty {
-                        HStack(alignment: .top) {
+                        StatTiles {
                             ForEach(StudyPeriod.allCases) { period in
                                 StatTile(label: period.current,
                                          value: StudyTotals.text(StudyTotals.current(store.state.runs, period: period, now: store.clock())))
@@ -69,6 +70,7 @@ struct PassportView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showSettings = true } label: { Image(systemName: "gearshape") }
+                        .accessibilityLabel("Settings")
                 }
             }
             .sheet(item: $selected) { run in
@@ -80,16 +82,18 @@ struct PassportView: View {
 
     private var profileHeader: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                                                      : AnyLayout(HStackLayout(spacing: 12))
+            layout {
                 RunnerDot(size: 48)
                 VStack(alignment: .leading) {
                     Text(store.state.profile?.name ?? "Runner").font(.title2.bold())
                     Text("Pace \(Fmt.pace(store.pace)) /km").font(.subheadline).foregroundStyle(.secondary)
                 }
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer() }
                 CoinBadge(coins: store.state.coins)
             }
-            HStack {
+            StatTiles {
                 StatTile(label: "Total", value: Fmt.km(store.totalKm, digits: 1), unit: "km")
                 StatTile(label: "Studied", value: Fmt.duration(store.totalStudyTime))
                 StatTile(label: "Longest", value: store.longestRun.map { Fmt.duration($0.duration) } ?? "—")

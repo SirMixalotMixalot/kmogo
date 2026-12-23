@@ -7,6 +7,7 @@ struct JourneyView: View {
     @State private var showDestinations = false
     @State private var camera: MapCameraPosition = .automatic
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         NavigationStack {
@@ -28,6 +29,7 @@ struct JourneyView: View {
                         Label("You", systemImage: "location.fill").font(.subheadline.bold()).frame(minHeight: 44)
                     }.buttonStyle(.borderedProminent).accessibilityLabel("Find my virtual position")
                 }.padding(.horizontal).background(.regularMaterial)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.visible, for: .navigationBar)
@@ -77,17 +79,27 @@ struct JourneyView: View {
     }
 
     private var summary: some View {
+        FitOrScroll { summaryContent }
+            .padding()
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24))
+            .padding()
+            // Large text scrolls here instead of hiding the whole map.
+            .frame(maxHeight: typeSize.isAccessibilitySize ? 420 : .infinity, alignment: .bottom)
+    }
+
+    private var summaryContent: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
+            StatTiles {
                 StatTile(label: "Run", value: Fmt.km(store.totalKm, digits: 1), unit: "km")
                 StatTile(label: "Studied", value: Fmt.duration(store.totalStudyTime))
                 StatTile(label: "Cities", value: "\(store.state.cities.count)")
             }
             Divider()
             if let leg = store.state.currentLeg {
-                HStack {
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+                layout {
                     Text("Heading to \(leg.to.emoji) \(leg.to.name)").font(.headline)
-                    Spacer()
+                    if !typeSize.isAccessibilitySize { Spacer() }
                     Button("Change") { showDestinations = true }.font(.subheadline)
                 }
                 LegProgressBar(fraction: leg.fraction)
@@ -98,8 +110,6 @@ struct JourneyView: View {
                 Button("Choose your next stop") { showDestinations = true }.buttonStyle(.primaryAction)
             }
         }
-        .padding()
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24))
-        .padding()
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

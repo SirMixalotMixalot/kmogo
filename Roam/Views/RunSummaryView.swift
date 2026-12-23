@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct RunSummaryView: View {
     @Environment(AppStore.self) private var store
     @Environment(GroupRunStore.self) private var crew
+    @Environment(\.dynamicTypeSize) private var typeSize
     let record: RunRecord
     var arrivedCity: City?
     var isNew: Bool
@@ -181,6 +182,7 @@ struct RunSummaryView: View {
             }
             if let result = exporter.result {
                 Image(uiImage: result.image).resizable().scaledToFit()
+                    .accessibilityLabel("\(style.rawValue) recap card. \(Fmt.spoken(record.duration)) studied, \(Fmt.km(record.distanceKm)) virtual kilometres, \(record.routeLabel).")
             } else if let error = exporter.errorMessage {
                 VStack(spacing: 12) {
                     Image(systemName: "photo.badge.exclamationmark").font(.largeTitle)
@@ -208,7 +210,8 @@ struct RunSummaryView: View {
                 }
                 .buttonStyle(.primaryAction)
                 .accessibilityHint("Shares your study-run recap as a PNG image.")
-                HStack(spacing: 12) {
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+                layout {
                     Button {
                         UIPasteboard.general.setData(result.data, forPasteboardType: UTType.png.identifier)
                         copied = true
@@ -246,11 +249,20 @@ struct RunSummaryView: View {
     }
 
     private func row(_ title: String, _ value: String, _ icon: String) -> some View {
-        HStack {
-            Label(title, systemImage: icon).foregroundStyle(.secondary)
-            Spacer()
-            Text(value).bold().multilineTextAlignment(.trailing)
+        ViewThatFits(in: .horizontal) {
+            HStack {
+                Label(title, systemImage: icon).foregroundStyle(.secondary)
+                Spacer()
+                Text(value).bold()
+            }
+            .lineLimit(1)
+            VStack(alignment: .leading, spacing: 2) {
+                Label(title, systemImage: icon).foregroundStyle(.secondary)
+                Text(value).bold()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .accessibilityElement(children: .combine)
     }
 
 }

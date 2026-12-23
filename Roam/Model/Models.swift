@@ -491,6 +491,11 @@ enum Fmt {
         return "\(s)s"
     }
 
+    /// "1 hour, 30 minutes", for VoiceOver.
+    static func spoken(_ t: TimeInterval) -> String {
+        Duration.seconds((t / 60).rounded() * 60).formatted(.units(allowed: [.hours, .minutes], width: .wide))
+    }
+
     /// "6:00"
     static func pace(_ sec: Int) -> String { String(format: "%d:%02d", sec / 60, sec % 60) }
 

@@ -4,6 +4,7 @@ import MapKit
 struct ActiveRunView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     let run: ActiveRun
     private let track: Track
 
@@ -107,7 +108,7 @@ struct ActiveRunView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
             if let invite = run.group, invite.isSocial { CrewButton(invite: invite) }
-            panel(now: now)
+            panel(now: now).layoutPriority(1)
         }
     }
 
@@ -212,7 +213,9 @@ struct ActiveRunView: View {
     // MARK: - Overlays
 
     private var header: some View {
-        HStack(spacing: 10) {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                                                  : AnyLayout(HStackLayout(spacing: 10))
+        return layout {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.subheadline.bold()).lineLimit(1)
                 if let streetName {
@@ -220,22 +223,29 @@ struct ActiveRunView: View {
                         .contentTransition(.opacity)
                 }
             }
-            Spacer(minLength: 0)
-            headerButton(follow ? "location.north.line.fill" : "location.north.line") {
-                follow.toggle()
-                if follow { update(now: .now) } else { overview() }
-            }
-            headerButton(satellite ? "globe.americas.fill" : "map") { satellite.toggle() }
-            headerButton(showStreetView ? "binoculars.fill" : "binoculars") {
-                withAnimation(.easeInOut(duration: 0.2)) { showStreetView.toggle() }
-                lookAroundTask?.cancel()
-                if showStreetView { lookupKm = -1; lastLookup = .distantPast }
-            }
-            .accessibilityLabel(showStreetView ? "Hide Street View" : "Show Street View")
+            .minimumScaleFactor(typeSize.isAccessibilitySize ? 0.6 : 1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 10) { mapButtons }
         }
         .padding(.horizontal, 14).padding(.vertical, 8)
-        .background(.regularMaterial, in: Capsule())
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 30))
         .padding(.horizontal)
+    }
+
+    @ViewBuilder private var mapButtons: some View {
+        headerButton(follow ? "location.north.line.fill" : "location.north.line") {
+            follow.toggle()
+            if follow { update(now: .now) } else { overview() }
+        }
+        .accessibilityLabel("Follow runner").accessibilityValue(follow ? "On" : "Off")
+        headerButton(satellite ? "globe.americas.fill" : "map") { satellite.toggle() }
+            .accessibilityLabel("Satellite map").accessibilityValue(satellite ? "On" : "Off")
+        headerButton(showStreetView ? "binoculars.fill" : "binoculars") {
+            withAnimation(.easeInOut(duration: 0.2)) { showStreetView.toggle() }
+            lookAroundTask?.cancel()
+            if showStreetView { lookupKm = -1; lastLookup = .distantPast }
+        }
+        .accessibilityLabel(showStreetView ? "Hide Street View" : "Show Street View")
     }
 
     private var title: String {
@@ -249,6 +259,7 @@ struct ActiveRunView: View {
     private func headerButton(_ symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.body.weight(.semibold)).frame(width: 44, height: 44)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
     }
 
@@ -264,6 +275,7 @@ struct ActiveRunView: View {
                         .font(.caption).multilineTextAlignment(.center)
                 }
                 .foregroundStyle(.secondary)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .padding()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(.regularMaterial)
@@ -271,6 +283,7 @@ struct ActiveRunView: View {
         }
         .frame(height: bigStreetView ? 260 : 130)
         .clipShape(RoundedRectangle(cornerRadius: 18))
+        // These controls sit on a fixed-height picture, so they stop growing before they cover it.
         .overlay(alignment: .topLeading) {
             if let scene {
                 Button {
@@ -280,7 +293,7 @@ struct ActiveRunView: View {
                     Label("Look around", systemImage: "viewfinder")
                         .font(.caption.bold()).padding(.horizontal, 10).frame(minHeight: 44)
                         .background(.regularMaterial, in: Capsule())
-                }.padding(6)
+                }.padding(6).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
         }
         .overlay(alignment: .topTrailing) {
@@ -305,6 +318,7 @@ struct ActiveRunView: View {
                 .accessibilityLabel("Hide Street View")
             }
             .padding(6)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
         .padding(.horizontal)
         .transition(.move(edge: .top).combined(with: .opacity))
@@ -312,29 +326,25 @@ struct ActiveRunView: View {
 
     @ViewBuilder private func breakStatus(now: Date) -> some View {
         let left = run.breakEndsAt.map { $0.timeIntervalSince(now) } ?? 0
-        HStack(spacing: 10) {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        layout {
             Text(left > 0 && store.appBlocker?.isOn == true ? "Your selected apps are available." : "No study time is logged until you resume.")
                 .font(.caption).foregroundStyle(.secondary)
-            Spacer(minLength: 0)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
             if run.canExtendBreak {
                 Button("+5 min") { store.extendBreak() }
                     .buttonStyle(.bordered).controlSize(.small)
                     .accessibilityLabel("Add 5 minutes to this break")
             }
         }
-        // iOS hides notifications while Roam is open, so a finished break is felt instead.
-        // A break that lasts until the group's finish ends in the finish, not a warning.
-        // Coming back later is silent, because the notification has already said so.
-        .onChange(of: left <= 0) { _, over in if over, left > -3, run.canExtendBreak { HapticCue.breakOver.play() } }
     }
 
-    private func panel(now: Date) -> some View {
-        let fraction = run.fraction(at: now)
-        return VStack(spacing: 12) {
+    private func status(now: Date, fraction: Double) -> some View {
+        VStack(spacing: 12) {
             RunTimer(run: run, now: now, showsWarp: !marketing)
             LegProgressBar(fraction: fraction)
             RunGoalRow(goal: run.studyGoal) { editingGoal = true }
-            HStack {
+            StatTiles {
                 StatTile(label: "Virtual distance", value: Fmt.km(run.distanceKm(at: now)), unit: "/ \(Fmt.km(run.plannedKm, digits: 1)) km")
                 StatTile(label: "Pace", value: Fmt.pace(run.paceSecPerKm), unit: "/km")
                 StatTile(label: "Logged time", value: Fmt.clock(run.elapsed(at: now).rounded(.down)))
@@ -352,12 +362,26 @@ struct ActiveRunView: View {
                 Label("Left the app \(run.distractions)×. Stay focused!", systemImage: "eye.slash")
                     .font(.caption).foregroundStyle(.secondary)
             }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func panel(now: Date) -> some View {
+        let fraction = run.fraction(at: now)
+        let left = run.breakEndsAt.map { $0.timeIntervalSince(now) } ?? 0
+        return VStack(spacing: 12) {
+            // The buttons stay in place while the rest can scroll at the largest text sizes.
+            FitOrScroll { status(now: now, fraction: fraction) }
             HStack(spacing: 10) {
                 Button {
                     if run.isPaused { store.resumeRun() } else { store.pauseRun() }
                 } label: {
-                    Label(run.isPaused ? "Resume" : "Pause", systemImage: run.isPaused ? "play.fill" : "pause.fill")
-                        .lineLimit(1).minimumScaleFactor(0.7)
+                    Group {
+                        // The word matters more than the icon when only one fits.
+                        if typeSize.isAccessibilitySize { Text(run.isPaused ? "Resume" : "Pause") }
+                        else { Label(run.isPaused ? "Resume" : "Pause", systemImage: run.isPaused ? "play.fill" : "pause.fill") }
+                    }
+                        .lineLimit(1).minimumScaleFactor(0.6)
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
@@ -366,6 +390,7 @@ struct ActiveRunView: View {
                     confirmEnd = true
                 } label: {
                     Text(fraction >= 1 ? "Finishing…" : (run.group == nil ? "End run" : "Leave group"))
+                        .lineLimit(1).minimumScaleFactor(0.6)
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
@@ -373,13 +398,17 @@ struct ActiveRunView: View {
                     Button {
                         store.cheatFinishRun()
                     } label: {
-                        Label("Finish", systemImage: "forward.end.fill").frame(maxWidth: .infinity)
+                        Label("Finish", systemImage: "forward.end.fill").lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
                     .tint(.purple)
                 }
             }
         }
+        // iOS hides notifications while Roam is open, so a finished break is felt instead.
+        // A break that lasts until the group's finish ends in the finish, not a warning.
+        // Coming back later is silent, because the notification has already said so.
+        .onChange(of: run.isPaused && left <= 0) { _, over in if over, left > -3, run.canExtendBreak { HapticCue.breakOver.play() } }
         .padding(18)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 28))
         .padding(.horizontal, 12)

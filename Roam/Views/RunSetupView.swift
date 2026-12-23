@@ -6,6 +6,7 @@ struct RunSetupView: View {
     @Environment(AppStore.self) private var store
     @Environment(AccountStore.self) private var account
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage(PomodoroPreferences.enabledKey) private var pomodoroOn = false
     @AppStorage(PomodoroPreferences.workKey) private var pomodoroWork = 25
     @AppStorage(PomodoroPreferences.breakKey) private var pomodoroBreak = 5
@@ -118,7 +119,7 @@ struct RunSetupView: View {
                 Button { fitCamera() } label: {
                     Image(systemName: "scope").frame(width: 44, height: 44).background(.regularMaterial, in: Circle())
                 }.accessibilityLabel("Show my planned route")
-            }.padding(8)
+            }.padding(8).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
         .overlay(alignment: .topLeading) {
             if !visibleFriends.isEmpty {
@@ -126,6 +127,7 @@ struct RunSetupView: View {
                     Image(systemName: showFriends ? "person.2.fill" : "person.2")
                         .frame(width: 44, height: 44).background(.regularMaterial, in: Circle())
                 }.accessibilityLabel(showFriends ? "Hide friends" : "Show friends").padding(8)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
         }
     }
@@ -133,12 +135,14 @@ struct RunSetupView: View {
     private var destinationCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let leg, leg.mode != .greatCircle {
-                HStack(alignment: .top) {
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                                                          : AnyLayout(HStackLayout(alignment: .top))
+                layout {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("HEADING TO").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                         Text("\(leg.to.emoji) \(leg.to.name)").font(.title2.bold())
                     }
-                    Spacer()
+                    if !typeSize.isAccessibilitySize { Spacer() }
                     Button("Change city") { showDestinations = true }.buttonStyle(.bordered)
                 }
                 LegProgressBar(fraction: leg.fraction)
@@ -176,6 +180,7 @@ struct RunSetupView: View {
                         Text("\(Fmt.km(km, digits: 1)) km").monospacedDigit().foregroundStyle(.secondary)
                     }
                     Slider(value: $customMinutes, in: 10...600, step: 5)
+                        .accessibilityLabel("Study time").accessibilityValue(Fmt.spoken(customMinutes * 60))
                     Text(customMinutes >= 240 ? "Ultramarathon mode. Legendary. 🔥" : "Slide up to 10 hours for an ultra.")
                         .font(.caption).foregroundStyle(.secondary)
                 }

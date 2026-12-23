@@ -300,27 +300,70 @@ struct CoinBadge: View {
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: "circle.hexagongrid.fill").foregroundStyle(.yellow)
-            Text("\(coins)").font(.subheadline.bold().monospacedDigit())
+            Text("\(coins)").font(.subheadline.bold().monospacedDigit()).lineLimit(1).fixedSize()
         }
         .padding(.horizontal, 10).padding(.vertical, 5)
         .background(.thinMaterial, in: Capsule())
+        .accessibilityElement()
+        .accessibilityLabel("\(coins) \(coins == 1 ? "coin" : "coins")")
+    }
+}
+
+/// Stats side by side, or one per line once large text would squeeze them.
+struct StatTiles<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        if typeSize.isAccessibilitySize { VStack(alignment: .leading, spacing: 10) { content } }
+        else { HStack(alignment: .top) { content } }
+    }
+}
+
+/// Content at its natural height, or scrolling when large text makes it taller than the space it has.
+struct FitOrScroll<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            content
+            ScrollView { content }
+        }
     }
 }
 
 struct StatTile: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let label: String
     let value: String
     var unit: String? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label.uppercased()).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(value).font(.title3.bold().monospacedDigit())
-                if let unit { Text(unit).font(.caption).foregroundStyle(.secondary) }
+        Group {
+            if typeSize.isAccessibilitySize {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) { title; Spacer(minLength: 0); number }
+                    VStack(alignment: .leading, spacing: 2) { title; number }
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 2) { title; number }
             }
         }
+        // A number that wraps or loses its end is worse than a smaller one.
+        .lineLimit(1).minimumScaleFactor(0.5)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var title: some View {
+        Text(label.uppercased()).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+    }
+
+    private var number: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 3) {
+            Text(value).font(.title3.bold().monospacedDigit())
+            if let unit { Text(unit).font(.caption).foregroundStyle(.secondary) }
+        }
     }
 }
 
