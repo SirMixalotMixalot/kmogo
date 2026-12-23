@@ -13,16 +13,40 @@ protocol ScreenTimeAccess: AnyObject {
     var onChange: (() -> Void)? { get set }
     /// Shows Apple's prompt only to someone who hasn't already allowed access.
     func requestAccess() async throws
-    /// Throws without blocking anything if the unlock at `end` can't be scheduled.
-    func block(_ selection: FamilyActivitySelection, until end: Date) throws
-    func unblock()
+    /// Schedules iOS knows about, and when each will next end. Nil means it is already over.
+    var schedules: [String: Date?] { get }
+    /// Has the monitor extension told when `end` comes, even if Roam isn't running.
+    func startSchedule(_ name: String, until end: Date) throws
+    /// iOS also reports the end of a schedule that is stopped early.
+    func stopSchedules(_ names: [String])
+    func shield(_ selection: FamilyActivitySelection)
+    func clearShields()
+}
+
+extension ScreenTimeAccess {
+    /// Throws without blocking anything more if the unlock at `end` can't be scheduled.
+    func block(_ selection: FamilyActivitySelection, until end: Date) throws {
+        let known = schedules, newest = known.keys.max()
+        var name = newest ?? ""
+        // A schedule that already ends with this run is left alone. Otherwise the new one starts before the
+        // old one stops, so the monitor extension always finds the one that will unblock.
+        if let ends = known[name] ?? nil, abs(ends.timeIntervalSince(end)) < 1 {} else {
+            name = BlockingSchedule.name(after: newest)
+            try startSchedule(name, until: end)
+        }
+        stopSchedules(known.keys.filter { $0 != name })
+        shield(selection)
+    }
+
+    /// The schedule is left to run out. Stopping it here would have the extension unblock apps a moment
+    /// later, when the next run may have started. Its end finds nothing to do.
+    func unblock() { clearShields() }
 }
 
 final class DeviceScreenTime: ScreenTimeAccess {
     var onChange: (() -> Void)?
     private let settings = ManagedSettingsStore(named: .init("roam.focus"))
     private let center = DeviceActivityCenter()
-    private let activity = DeviceActivityName("roam.focus")
     private var statusChanges: AnyCancellable?
 
     init() {
@@ -38,35 +62,50 @@ final class DeviceScreenTime: ScreenTimeAccess {
         try await AuthorizationCenter.shared.requestAuthorization(for: .individual)
     }
 
-    func block(_ selection: FamilyActivitySelection, until end: Date) throws {
+    var schedules: [String: Date?] {
+        Dictionary(center.activities.map { ($0.rawValue, center.schedule(for: $0)?.nextInterval?.end) }) { first, _ in first }
+    }
+
+    func startSchedule(_ name: String, until end: Date) throws {
+        try center.startMonitoring(DeviceActivityName(name), during: Self.schedule(until: end))
+    }
+
+    static func schedule(until end: Date) -> DeviceActivitySchedule {
         // Device Activity requires a 15-minute interval. Only its end callback is used,
         // allowing even short runs to release their shields while Roam is suspended.
         let start = min(Date(), end.addingTimeInterval(-16 * 60))
         let calendar = Calendar.current
         let components: Set<Calendar.Component> = [.year, .month, .day, .hour, .minute, .second]
-        // Never apply restrictions unless an independent unlock has been scheduled.
-        try center.startMonitoring(activity, during: DeviceActivitySchedule(
+        return DeviceActivitySchedule(
             intervalStart: calendar.dateComponents(components, from: start),
-            intervalEnd: calendar.dateComponents(components, from: end), repeats: false))
+            intervalEnd: calendar.dateComponents(components, from: end), repeats: false)
+    }
+
+    func stopSchedules(_ names: [String]) {
+        // An empty list would mean every schedule.
+        if !names.isEmpty { center.stopMonitoring(names.map { DeviceActivityName($0) }) }
+    }
+
+    func shield(_ selection: FamilyActivitySelection) {
         settings.shield.applications = selection.applicationTokens.isEmpty ? nil : selection.applicationTokens
         settings.shield.applicationCategories = selection.categoryTokens.isEmpty ? nil : .specific(selection.categoryTokens)
         settings.shield.webDomains = selection.webDomainTokens.isEmpty ? nil : selection.webDomainTokens
         settings.shield.webDomainCategories = selection.categoryTokens.isEmpty ? nil : .specific(selection.categoryTokens)
     }
 
-    func unblock() {
-        center.stopMonitoring([activity])
-        settings.clearAllSettings()
-    }
+    func clearShields() { settings.clearAllSettings() }
 }
 
 #if targetEnvironment(simulator)
 /// The simulator has no Screen Time. Its demo access comes from Roam's own prompt instead.
 final class DemoScreenTime: ScreenTimeAccess {
-    let isApproved = false
+    var isApproved = false
     var onChange: (() -> Void)?
     func requestAccess() async throws { throw FamilyControlsError.unavailable }
-    func block(_ selection: FamilyActivitySelection, until end: Date) {}
-    func unblock() {}
+    let schedules: [String: Date?] = [:]
+    func startSchedule(_ name: String, until end: Date) {}
+    func stopSchedules(_ names: [String]) {}
+    func shield(_ selection: FamilyActivitySelection) {}
+    func clearShields() {}
 }
 #endif
