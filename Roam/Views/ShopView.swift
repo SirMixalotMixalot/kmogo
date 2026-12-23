@@ -7,6 +7,7 @@ struct ShopView: View {
     @State var receipt: RideReceipt?
     @State private var showDestinations = false
     @State private var arrived: City?
+    @State private var arrivalMessage: String?
 
     var body: some View {
         NavigationStack {
@@ -61,6 +62,7 @@ struct ShopView: View {
                 Button("Buy for \(item.price) coins") {
                     let bought = store.buy(item)
                     if let city = store.arrivedCity {
+                        arrivalMessage = bought?.arrivalMessage(store.arrivalVisit)
                         arrived = city
                         store.arrivedCity = nil
                     } else {
@@ -71,7 +73,7 @@ struct ShopView: View {
             } message: { item in
                 Text(store.purchaseMessage(item))
             }
-            .arrivalAlert($arrived)
+            .arrivalAlert($arrived, message: arrivalMessage)
         }
     }
 

@@ -44,6 +44,7 @@ struct ArrivalCard: View {
 private struct ArrivalAlert: ViewModifier {
     @Environment(AppStore.self) private var store
     @Binding var city: City?
+    var message: String?
     /// Set by the destination picker, which is already the place to choose the next city.
     var closePicker: (() -> Void)?
     @State private var showDestinations = false
@@ -54,13 +55,13 @@ private struct ArrivalAlert: ViewModifier {
                    isPresented: Binding(get: { city != nil }, set: { if !$0 { city = nil } })) {
                 Button("Choose next city") { if closePicker == nil { showDestinations = true } }
                 Button("Not now", role: .cancel) { closePicker?() }
-            } message: { Text(store.arrivalVisit.passportNote) }
+            } message: { Text(message ?? store.arrivalVisit.passportNote) }
             .background { Color.clear.sheet(isPresented: $showDestinations) { DestinationPicker() } }
     }
 }
 
 extension View {
-    func arrivalAlert(_ city: Binding<City?>, closePicker: (() -> Void)? = nil) -> some View {
-        modifier(ArrivalAlert(city: city, closePicker: closePicker))
+    func arrivalAlert(_ city: Binding<City?>, message: String? = nil, closePicker: (() -> Void)? = nil) -> some View {
+        modifier(ArrivalAlert(city: city, message: message, closePicker: closePicker))
     }
 }

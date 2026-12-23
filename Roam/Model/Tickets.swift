@@ -26,6 +26,13 @@ struct RideReceipt {
         let stamps = newCities.isEmpty ? "" : " New in your passport: \(newCities.map(\.name).formatted())."
         return "\(moved)\(stamps) You have \(coinsLeft) coins left."
     }
+
+    /// For a ride that arrived: what it means for the passport, with any other cities it added.
+    func arrivalMessage(_ visit: CityVisit) -> String {
+        let others = newCities.filter { $0.name != ride.legTo }
+        return others.isEmpty ? visit.passportNote
+            : "\(visit.passportNote) Also new on the way: \(others.map(\.name).formatted())."
+    }
 }
 
 extension AppStore {

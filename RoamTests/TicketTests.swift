@@ -94,6 +94,18 @@ final class TicketTests: XCTestCase {
         XCTAssertTrue(receipt.message.contains("New in your passport: Guelph"), receipt.message)
     }
 
+    func testARideThatArrivesNamesTheOtherNewCities() async throws {
+        let store = app(coins: 10_000)
+        store.routeProvider = { a, b in RouteResult(path: [a, Cities.city(id: "guelph")!.coordinate, b], km: 70, mode: .road) }
+        await store.setDestination(Cities.city(id: "toronto")!)
+        let first = try XCTUnwrap(store.buy(.plane))
+        XCTAssertEqual(store.arrivedCity?.id, "toronto")
+        XCTAssertEqual(first.arrivalMessage(store.arrivalVisit), "New city added to your passport. Also new on the way: Guelph.")
+        await store.setDestination(Cities.waterloo)
+        let back = try XCTUnwrap(store.buy(.plane))
+        XCTAssertEqual(back.arrivalMessage(store.arrivalVisit), "Already in your passport.")
+    }
+
     func testShopRenders() async throws {
         let store = app(routeKm: 50, coins: 260)
         func shop(_ view: ShopView = ShopView()) -> some View { view.environment(store).tint(Theme.orange) }
