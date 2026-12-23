@@ -33,6 +33,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO
 
       - name: Run unit tests on a simulator
+        timeout-minutes: 30 # Shorter than the job's limit, so a slow run still leaves its log.
         run: |
           SIMULATOR_ID=$(xcrun simctl list devices available -j | python3 -c '
           import json
