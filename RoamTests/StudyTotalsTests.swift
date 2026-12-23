@@ -48,6 +48,14 @@ final class StudyTotalsTests: XCTestCase {
         XCTAssertEqual(minutes(runs, .day, "2027-03-15 20:00").suffix(2), [180, 0])
     }
 
+    func testCheatRunsNeverCount() {
+        var cheat = run("2026-12-23 09:00", minutes: 300)
+        cheat.cheated = true
+        let runs = [cheat, run("2026-12-23 15:00", minutes: 30)]
+        for period in StudyPeriod.allCases { XCTAssertEqual(minutes(runs, period, "2026-12-23 20:00").last, 30) }
+        XCTAssertEqual(StudyTotals.current([cheat], period: .day, now: date("2026-12-23 20:00"), calendar: calendar), 0)
+    }
+
     func testEmptyPeriodsReadAsMinutes() {
         XCTAssertEqual(StudyTotals.text(0), "0 min")
         XCTAssertEqual(StudyTotals.text(5_400), "1h 30m")

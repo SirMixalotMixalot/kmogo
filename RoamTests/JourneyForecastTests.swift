@@ -27,6 +27,13 @@ final class JourneyForecastTests: XCTestCase {
         XCTAssertNil(JourneyForecast.usualSession([]))
     }
 
+    func testUsualLengthIgnoresCheatRuns() {
+        var all = runs([240, 240, 240, 30, 30])
+        for i in 0..<3 { all[i].cheated = true }
+        XCTAssertEqual(JourneyForecast.usualSession(all), 1800)
+        XCTAssertNil(JourneyForecast.usualSession(Array(all.prefix(3))))
+    }
+
     func testTinyAndHugeDistancesReadAsStudyTime() {
         XCTAssertEqual(line(3.2, [60]), "3.2 km to Hamilton, about 20 min of study")
         XCTAssertEqual(line(0.06, [60]), "0.1 km to Hamilton, about 1 min of study")

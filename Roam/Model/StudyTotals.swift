@@ -20,13 +20,14 @@ struct StudyTotal: Identifiable, Equatable {
 
 enum StudyTotals {
     /// Logged study time per period, oldest first, with zeros for periods without any.
-    /// A session that crosses midnight counts towards both days.
+    /// A session that crosses midnight counts towards both days. Cheat runs never count.
     static func recent(_ runs: [RunRecord], period: StudyPeriod, now: Date, calendar: Calendar = .current) -> [StudyTotal] {
         guard let current = calendar.dateInterval(of: period.component, for: now) else { return [] }
+        let real = runs.filter { $0.cheated != true }
         return (0..<period.count).reversed().compactMap { back in
             guard let day = calendar.date(byAdding: period.component, value: -back, to: current.start),
                   let interval = calendar.dateInterval(of: period.component, for: day) else { return nil }
-            let seconds = runs.reduce(0.0) { total, run in
+            let seconds = real.reduce(0.0) { total, run in
                 total + max(0, min(run.endDate, interval.end).timeIntervalSince(max(run.startDate, interval.start)))
             }
             return StudyTotal(start: interval.start, seconds: seconds)
