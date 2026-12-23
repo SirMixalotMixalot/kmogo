@@ -136,6 +136,7 @@ struct DestinationPicker: View {
     @State private var query = ""
     @State var preview: RoutePreview?
     @State private var arrived: City?
+    @State private var lookup: Task<Void, Never>?
 
     private var origin: Coordinate { store.currentCoordinate }
 
@@ -153,7 +154,14 @@ struct DestinationPicker: View {
             List {
                 Section {
                     ForEach(options) { city in
-                        Button { Task { preview = await store.previewRoute(to: city) } } label: { row(city) }
+                        Button {
+                            lookup = Task {
+                                let found = await store.previewRoute(to: city)
+                                guard !Task.isCancelled else { return }
+                                lookup = nil
+                                preview = found
+                            }
+                        } label: { row(city) }
                             .tint(.primary)
                             .disabled(store.isRouting)
                     }
@@ -172,8 +180,10 @@ struct DestinationPicker: View {
             .alert(preview.map { "\($0.city.emoji) \($0.city.name)" } ?? "", isPresented: Binding(
                 get: { preview != nil }, set: { if !$0 { preview = nil } }), presenting: preview) { chosen in
                     Button("Go to \(chosen.city.name)") {
-                        Task {
+                        lookup = Task {
                             await store.changeDestination(chosen.city, preview: chosen)
+                            guard !Task.isCancelled else { return }
+                            lookup = nil
                             guard store.routeError == nil else { return }
                             // Distance left over from an earlier run can cover the whole route.
                             if store.state.currentLeg == nil, store.state.currentCity?.id == chosen.city.id {
@@ -188,8 +198,14 @@ struct DestinationPicker: View {
                 } message: { Text($0.message(pace: store.pace)) }
             .arrivalAlert($arrived) { dismiss() }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        stopLookup()
+                        dismiss()
+                    }
+                }
             }
+            .onDisappear(perform: stopLookup) // Swiping the sheet away cancels too.
             .overlay {
                 if store.isRouting {
                     VStack(spacing: 12) {
@@ -201,6 +217,14 @@ struct DestinationPicker: View {
                 }
             }
         }
+    }
+
+    /// Only stops what this picker started.
+    private func stopLookup() {
+        guard let lookup else { return }
+        lookup.cancel()
+        self.lookup = nil
+        store.cancelRouting()
     }
 
     private func row(_ city: City) -> some View {

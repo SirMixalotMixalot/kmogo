@@ -31,4 +31,23 @@ extension XCTestCase {
         add(attachment)
         return image
     }
+
+    /// The alert showing in a hosted screen, once its animation has settled.
+    @MainActor
+    func topAlert(in window: UIWindow) async throws -> UIAlertController {
+        try await Task.sleep(for: .seconds(1.5))
+        var top = window.rootViewController
+        while let next = top?.presentedViewController { top = next }
+        return try XCTUnwrap(top as? UIAlertController, "No alert is showing")
+    }
+}
+
+extension UIAlertController {
+    /// UIKit has no public way to press an alert's button from a test.
+    func press(_ title: String) throws {
+        typealias Handler = @convention(block) (UIAlertAction) -> Void
+        let action = try XCTUnwrap(actions.first { $0.title == title })
+        let handler = try XCTUnwrap(action.value(forKey: "handler").map { unsafeBitCast($0 as AnyObject, to: Handler.self) })
+        dismiss(animated: false) { handler(action) }
+    }
 }

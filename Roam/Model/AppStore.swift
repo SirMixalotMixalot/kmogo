@@ -55,6 +55,8 @@ final class AppStore {
     @ObservationIgnored private let guestFileURL: URL?
     @ObservationIgnored private var fileURL: URL?
     @ObservationIgnored private var journeyVersion = UUID()
+    /// The route lookup in progress. Its answer is ignored once this changes.
+    @ObservationIgnored private var routingRequest: UUID?
     @ObservationIgnored var routeProvider: (Coordinate, Coordinate) async -> RouteResult
     @ObservationIgnored var placeNamer: (Coordinate) async -> String?
     @ObservationIgnored var notificationsEnabled: Bool
@@ -138,7 +140,7 @@ final class AppStore {
         finishedRunID = nil
         runActivityCompletion = nil
         arrivedCity = nil
-        isRouting = false
+        cancelRouting()
         routeError = nil
         isStartingGroup = false
         studyGoalDraft = ""
@@ -210,7 +212,7 @@ final class AppStore {
         journeyVersion = UUID()
         pendingWork?.cancel()
         pendingWork = nil
-        isRouting = false
+        cancelRouting()
         isStartingGroup = false
         studyGoalDraft = ""
         if notificationsEnabled { Notifier.cancel(Notifier.runIDs) }
@@ -235,15 +237,27 @@ final class AppStore {
         return leg.mode == .greatCircle ? leg.from.coordinate : leg.currentCoordinate
     }
 
+    private func startRouting() -> UUID {
+        let request = UUID()
+        routingRequest = request
+        routeError = nil
+        isRouting = true
+        return request
+    }
+
+    /// Stops waiting for a route at once. A late answer or failure then changes nothing.
+    func cancelRouting() {
+        routingRequest = nil
+        isRouting = false
+    }
+
     /// Looks up the real route to a city without changing the journey.
     func previewRoute(to city: City) async -> RoutePreview? {
         guard !isRouting, state.activeRun == nil, let start = routeStart else { return nil }
-        let version = journeyVersion
-        routeError = nil
-        isRouting = true
-        defer { if journeyVersion == version { isRouting = false } }
+        let request = startRouting()
+        defer { if routingRequest == request { cancelRouting() } }
         let route = await routeProvider(start, city.coordinate)
-        guard journeyVersion == version, !Task.isCancelled, routeStart == start else { return nil }
+        guard routingRequest == request, !Task.isCancelled, routeStart == start else { return nil }
         guard route.isUsable else {
             routeError = "We couldn’t find a road to \(city.name). Check your connection or choose another city. Your current journey is unchanged."
             return nil
@@ -260,12 +274,10 @@ final class AppStore {
 
     func setDestination(_ city: City, preview: RoutePreview? = nil) async {
         guard state.currentLeg == nil, !isRouting, let origin = state.currentCity, origin.id != city.id else { return }
-        let version = journeyVersion
-        routeError = nil
-        isRouting = true
-        defer { if journeyVersion == version { isRouting = false } }
+        let request = startRouting()
+        defer { if routingRequest == request { cancelRouting() } }
         let route = await route(from: origin.coordinate, to: city, preview: preview)
-        guard journeyVersion == version, !Task.isCancelled, state.currentLeg == nil else { return }
+        guard routingRequest == request, !Task.isCancelled, state.currentLeg == nil else { return }
         guard route.isUsable else {
             routeError = "We couldn’t find a road to \(city.name). Check your connection or choose another city. Your progress is safe."
             return
@@ -289,20 +301,18 @@ final class AppStore {
         guard !isRouting, state.activeRun == nil else { return }
         guard let oldLeg = state.currentLeg else { await setDestination(city, preview: preview); return }
         guard oldLeg.to.id != city.id || oldLeg.mode == .greatCircle else { return }
-        let version = journeyVersion
-        routeError = nil
-        isRouting = true
-        defer { if journeyVersion == version { isRouting = false } }
+        let request = startRouting()
+        defer { if routingRequest == request { cancelRouting() } }
         let repairingLegacyRoute = oldLeg.mode == .greatCircle
         let start = repairingLegacyRoute ? oldLeg.from.coordinate : oldLeg.currentCoordinate
         let route = await route(from: start, to: city, preview: preview)
-        guard journeyVersion == version, !Task.isCancelled, state.currentLeg?.id == oldLeg.id else { return }
+        guard routingRequest == request, !Task.isCancelled, state.currentLeg?.id == oldLeg.id else { return }
         guard route.isUsable else {
             routeError = "We couldn’t find a road to \(city.name). Check your connection or choose another city. Your current journey is unchanged."
             return
         }
         let origin = !repairingLegacyRoute && oldLeg.progressKm > 0.01 ? await makeSpot(at: start) : oldLeg.from
-        guard journeyVersion == version, !Task.isCancelled, state.currentLeg?.id == oldLeg.id else { return }
+        guard routingRequest == request, !Task.isCancelled, state.currentLeg?.id == oldLeg.id else { return }
         state.currentCity = origin
         var replacement = Leg(from: origin, to: city, path: route.path, totalKm: route.km,
                               mode: route.mode, startedAt: clock())

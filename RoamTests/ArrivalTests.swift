@@ -124,21 +124,8 @@ final class ArrivalTests: XCTestCase {
         })
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
-        func alert() async throws -> UIAlertController {
-            try await Task.sleep(for: .seconds(1.5))
-            var top = window.rootViewController
-            while let next = top?.presentedViewController { top = next }
-            return try XCTUnwrap(top as? UIAlertController, "No alert is showing")
-        }
-        /// UIKit has no public way to press an alert's button from a test.
-        func press(_ title: String, in alert: UIAlertController) throws {
-            typealias Handler = @convention(block) (UIAlertAction) -> Void
-            let action = try XCTUnwrap(alert.actions.first { $0.title == title })
-            let handler = try XCTUnwrap(action.value(forKey: "handler").map { unsafeBitCast($0 as AnyObject, to: Handler.self) })
-            alert.dismiss(animated: false) { handler(action) }
-        }
-        try press("Go to Toronto", in: await alert())
-        let arrival = try await alert()
+        try await topAlert(in: window).press("Go to Toronto")
+        let arrival = try await topAlert(in: window)
         XCTAssertEqual(store.state.currentCity?.id, "toronto")
         XCTAssertEqual(arrival.title, "🏙️ You made it to Toronto!")
         XCTAssertEqual(arrival.message, "New city added to your passport.")
