@@ -227,13 +227,42 @@ final class AppStore {
 
     // MARK: - Journey
 
-    func setDestination(_ city: City) async {
+    /// Where a route to the next destination starts. An unsupported old route restarts from its last city.
+    private var routeStart: Coordinate? {
+        guard let leg = state.currentLeg else { return state.currentCity?.coordinate }
+        return leg.mode == .greatCircle ? leg.from.coordinate : leg.currentCoordinate
+    }
+
+    /// Looks up the real route to a city without changing the journey.
+    func previewRoute(to city: City) async -> RoutePreview? {
+        guard !isRouting, state.activeRun == nil, let start = routeStart else { return nil }
+        let version = journeyVersion
+        routeError = nil
+        isRouting = true
+        defer { if journeyVersion == version { isRouting = false } }
+        let route = await routeProvider(start, city.coordinate)
+        guard journeyVersion == version, !Task.isCancelled, routeStart == start else { return nil }
+        guard route.isUsable else {
+            routeError = "We couldn’t find a road to \(city.name). Check your connection or choose another city. Your current journey is unchanged."
+            return nil
+        }
+        let recovered = state.currentLeg.map { $0.mode == .greatCircle ? $0.progressKm : 0 } ?? 0
+        return RoutePreview(city: city, start: start, route: route, bankedKm: state.bankedKm + max(0, recovered))
+    }
+
+    /// Uses a route that was just previewed instead of asking Apple Maps for it twice.
+    private func route(from start: Coordinate, to city: City, preview: RoutePreview?) async -> RouteResult {
+        if let preview, preview.city.id == city.id, preview.start == start { return preview.route }
+        return await routeProvider(start, city.coordinate)
+    }
+
+    func setDestination(_ city: City, preview: RoutePreview? = nil) async {
         guard state.currentLeg == nil, !isRouting, let origin = state.currentCity, origin.id != city.id else { return }
         let version = journeyVersion
         routeError = nil
         isRouting = true
         defer { if journeyVersion == version { isRouting = false } }
-        let route = await routeProvider(origin.coordinate, city.coordinate)
+        let route = await route(from: origin.coordinate, to: city, preview: preview)
         guard journeyVersion == version, !Task.isCancelled, state.currentLeg == nil else { return }
         guard route.isUsable else {
             routeError = "We couldn’t find a road to \(city.name). Check your connection or choose another city. Your progress is safe."
@@ -254,9 +283,9 @@ final class AppStore {
     }
 
     /// Switch destination, even mid-route: the new route starts from where you are now.
-    func changeDestination(_ city: City) async {
+    func changeDestination(_ city: City, preview: RoutePreview? = nil) async {
         guard !isRouting, state.activeRun == nil else { return }
-        guard let oldLeg = state.currentLeg else { await setDestination(city); return }
+        guard let oldLeg = state.currentLeg else { await setDestination(city, preview: preview); return }
         guard oldLeg.to.id != city.id || oldLeg.mode == .greatCircle else { return }
         let version = journeyVersion
         routeError = nil
@@ -264,7 +293,7 @@ final class AppStore {
         defer { if journeyVersion == version { isRouting = false } }
         let repairingLegacyRoute = oldLeg.mode == .greatCircle
         let start = repairingLegacyRoute ? oldLeg.from.coordinate : oldLeg.currentCoordinate
-        let route = await routeProvider(start, city.coordinate)
+        let route = await route(from: start, to: city, preview: preview)
         guard journeyVersion == version, !Task.isCancelled, state.currentLeg?.id == oldLeg.id else { return }
         guard route.isUsable else {
             routeError = "We couldn’t find a road to \(city.name). Check your connection or choose another city. Your current journey is unchanged."
