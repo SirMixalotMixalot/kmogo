@@ -67,7 +67,7 @@ For people who use the app. This covers a large batch of work: what changed, and
 
 - Roam now says blocking is off until you allow Screen Time access and choose apps.
 - If you haven't set it up, Roam offers once when you tap Start, though not on your very first session.
-- Fixed in code: blocking could stop working after Roam was closed and reopened, or unblock apps after a pause and resume. See below about testing.
+- Fixed: blocking could stop working after Roam was closed and reopened, or unblock apps after a pause and resume. It now works on a real iPhone.
 
 ## Time-lapse (experimental)
 
@@ -81,7 +81,6 @@ For people who use the app. This covers a large batch of work: what changed, and
 
 ## What hasn't been tried on a real phone yet
 
-- **App blocking while Roam is fully closed.** Check that apps stay blocked after you reopen Roam mid-session, and unlock when the session ends with Roam closed. If apps ever stay locked, open Roam to unlock them.
 - **The time-lapse camera.** So far it has only run with a drawn demo picture in the simulator.
 - **The whole app on a Mac.**
 
