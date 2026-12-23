@@ -342,15 +342,18 @@ begin
     perform set_config('request.jwt.claim.sub', alice::text, true);
     perform pg_temp.expect('Still friends', (select status from public.roam_list_friend_profiles() where friend_id = bob), 'accepted');
     perform pg_temp.expect('Friends board untouched', pg_temp.standing(public.roam_weekly_board()), 'bob 1 120, alice 2 90');
-    -- The other person can report back, and leaving and rejoining doesn't undo any of it.
+    -- Bob can't tell being hidden by Alice from Alice having left, and leaving and rejoining
+    -- doesn't undo any of it.
     perform set_config('request.jwt.claim.sub', bob::text, true);
-    perform public.roam_hide_and_report(alice);
+    if not pg_temp.refused(format('select public.roam_hide_and_report(%L)', alice), '22023') then
+        raise exception 'A hidden person can find out who hid them';
+    end if;
     perform public.roam_set_weekly_board(bob, false);
     perform pg_temp.join_everyone(2);
     execute 'reset role';
     update public.roam_weekly_board_members set study_seconds = 7200 where user_id = bob;
-    perform pg_temp.expect('One report each', (select string_agg(r.username || ' ' || r.study_minutes, ', ' order by r.username)
-        from public.roam_weekly_everyone_reports r where r.reporter_id in (alice, bob)), 'zze_alice 90, zze_bob 120');
+    perform pg_temp.expect('Only the first report', (select string_agg(r.username || ' ' || r.study_minutes, ', ' order by r.username)
+        from public.roam_weekly_everyone_reports r where r.reporter_id in (alice, bob)), 'zze_bob 120');
     execute 'set local role authenticated';
     perform pg_temp.expect('Still hidden after rejoining', pg_temp.sees(1), 'true: cara 1 100, alice 2 90, hal 3 1');
 

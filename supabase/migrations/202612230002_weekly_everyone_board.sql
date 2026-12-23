@@ -154,7 +154,10 @@ begin
     end if;
     if not exists (select 1 from public.roam_weekly_everyone_reports
         where reporter_id = caller and reported_id = p_user_id) then
-        if not exists (select 1 from public.roam_weekly_everyone_people() e where e.user_id = p_user_id) then
+        -- The same answer for someone who hid the caller, so nobody can find out who reported them.
+        if not exists (select 1 from public.roam_weekly_everyone_people() e where e.user_id = p_user_id)
+            or exists (select 1 from public.roam_weekly_everyone_reports
+                where reporter_id = p_user_id and reported_id = caller) then
             raise exception 'Not on Everyone' using errcode = '22023';
         end if;
         if (select count(*) from public.roam_weekly_everyone_reports

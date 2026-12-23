@@ -75,8 +75,9 @@ struct EveryoneBoardSections: View {
                     WeeklyBoardEntryRow(entry: entry, isYou: false)
                         .contextMenu {
                             Button("Hide and report", systemImage: "hand.raised", role: .destructive) { askToReport(entry) }
+                                .disabled(account.isBusy)
                         }
-                        .accessibilityAction(named: "Hide and report") { askToReport(entry) }
+                        .accessibilityAction(named: "Hide and report") { if !account.isBusy { askToReport(entry) } }
                 }
             }
             if ranked.allSatisfy({ $0.id == myID }) {

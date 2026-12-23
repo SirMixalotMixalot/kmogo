@@ -56,7 +56,8 @@ insert into public.roam_weekly_everyone_removals(user_id) values ('<reported_id>
 ```
 
 They keep the friends board and can't rejoin Everyone until that row is deleted. After
-that they have to join again themselves. To undo a mistaken hide, delete its report row.
+that they have to join again themselves. Deleting an account deletes its reports and any
+removal with it, so someone who signs up again starts fresh. To undo a mistaken hide, delete its report row.
 
 ## The week and the ranking
 
