@@ -377,6 +377,8 @@ struct Profile: Codable, Equatable {
     var paceSecPerKm: Int
     var homeCityID: String
     var strictMode: Bool = false
+    /// A `RunnerIcon`. Missing, or unknown to this version, means the default runner.
+    var runnerIcon: String?
 }
 
 struct GameState: Codable {
