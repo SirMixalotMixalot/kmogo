@@ -235,3 +235,17 @@ struct ChoiceChip: View {
         .contentShape(.inset)
     }
 }
+
+// MARK: - Links
+
+/// Closes whatever sheet is open, so a link that arrives can show its own screen instead of waiting behind it.
+@MainActor
+enum OpenSheets {
+    static func close(in window: UIWindow? = nil) async {
+        let window = window ?? UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+        guard let root = window?.rootViewController, root.presentedViewController != nil else { return }
+        await withCheckedContinuation { done in root.dismiss(animated: true) { done.resume() } }
+        // SwiftUI marks the sheet closed just after UIKit finishes.
+        try? await Task.sleep(for: .milliseconds(100))
+    }
+}

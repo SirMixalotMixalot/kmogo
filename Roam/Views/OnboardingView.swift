@@ -40,10 +40,8 @@ struct OnboardingView: View {
                     Button {
                         guard let home else { return }
                         store.completeOnboarding(name: "Runner", home: home, pace: 360)
-                        Task {
-                            await store.chooseFirstDestination()
-                            await Notifier.requestAuthorization()
-                        }
+                        Task { await store.chooseFirstDestination() }
+                        Task { await Notifier.requestAuthorization() }
                     } label: {
                         Text("Start roaming")
                     }

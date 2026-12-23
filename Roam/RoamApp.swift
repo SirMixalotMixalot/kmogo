@@ -162,7 +162,7 @@ struct RootView: View {
         .modifier(BlockingErrorAlert(active: !showFlow.wrappedValue))
         .onOpenURL { url in
             if let profile = ProfileLink(url: url) {
-                pendingProfile = profile
+                open(profile)
                 return
             }
             if AccountRecovery.isCallback(url) {
@@ -172,11 +172,15 @@ struct RootView: View {
             if url.host == "group", GroupInvite(url: url) == nil { Diagnostics.record(.openLink, .invalidLink) }
             guard let invite = GroupInvite(url: url), store.state.activeRun == nil,
                   store.state.profile != nil else { return }
-            store.finishedRunID = nil
-            store.lobbyInvite = invite
+            Task {
+                if !showFlow.wrappedValue { await OpenSheets.close() }
+                guard store.state.activeRun == nil else { return }
+                store.finishedRunID = nil
+                store.lobbyInvite = invite
+            }
         }
         .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
-            if let url = activity.webpageURL, let profile = ProfileLink(url: url) { pendingProfile = profile }
+            if let url = activity.webpageURL, let profile = ProfileLink(url: url) { open(profile) }
         }
         .alert("Couldn’t open reset link", isPresented: Binding(
             get: { account.recoveryLinkError != nil },
@@ -222,6 +226,14 @@ struct RootView: View {
         }
         .onChange(of: store.state.runs.count) { _, _ in
             Task { await account.refresh(store: store) }
+        }
+    }
+
+    /// During a session the profile waits, and nothing closes.
+    private func open(_ profile: ProfileLink) {
+        Task {
+            if !showFlow.wrappedValue { await OpenSheets.close() }
+            pendingProfile = profile
         }
     }
 

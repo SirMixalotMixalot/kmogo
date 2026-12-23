@@ -13,6 +13,7 @@ struct StudyView: View {
     @State private var showDestinations = false
     @State private var showGroup = false
     @State private var showShop = StudyView.opensShop
+    @State private var isOnScreen = false
     @State private var pendingInvite: GroupInvite?
     @AppStorage(BlockingPreferences.setupOfferedKey) private var blockingOffered = false
     @State private var offerBlocking = false
@@ -59,7 +60,11 @@ struct StudyView: View {
                         .accessibilityHint("Opens tickets")
                 }
             }
-            .onAppear(perform: keepSavedLength)
+            .onAppear {
+                isOnScreen = true
+                keepSavedLength()
+            }
+            .onDisappear { isOnScreen = false }
             .onChange(of: preview, initial: true) { _, _ in
                 camera = .rect((preview.count >= 2 ? preview : [here]).boundingMapRect(padding: 0.3, minSize: 1_500))
             }
@@ -72,7 +77,8 @@ struct StudyView: View {
                 }
             }) { GroupRunCreateView(defaultKm: requestedKm) { pendingInvite = $0 } }
             .alert("Route unavailable", isPresented: Binding(
-                get: { store.routeError != nil && !showDestinations },
+                // The city picker shows its own, wherever it was opened from.
+                get: { store.routeError != nil && isOnScreen && !showDestinations && !showShop },
                 set: { if !$0 { store.routeError = nil } })) {
                     Button("OK", role: .cancel) { store.routeError = nil }
                 } message: { Text(store.routeError ?? "") }

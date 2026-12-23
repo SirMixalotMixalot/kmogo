@@ -38,8 +38,8 @@ final class EncouragementTests: XCTestCase {
     }
 
     func testTheSummaryAddsUpTodayTheTripAndTheCoins() throws {
-        func words(_ record: RunRecord, isNew: Bool = true, arrived: City? = nil) -> SummaryHighlights {
-            SummaryHighlights(record: record, isNew: isNew, arrivedCity: arrived, state: store.state, pace: store.pace, now: now)
+        func words(_ record: RunRecord, isNew: Bool = true, arrived: City? = nil, visit: CityVisit = .new) -> SummaryHighlights {
+            SummaryHighlights(record: record, isNew: isNew, arrivedCity: arrived, visit: visit, state: store.state, pace: store.pace, now: now)
         }
         now = Calendar.current.startOfDay(for: now) + 12 * 3600 // Never crosses midnight.
         let first = study(minutes: 25)
@@ -59,6 +59,9 @@ final class EncouragementTests: XCTestCase {
         XCTAssertEqual(words(finished).coins, "No coins this time")
         let reached = try XCTUnwrap(Cities.all.first { $0.name == first.legTo })
         XCTAssertTrue(words(finished, arrived: reached).distance.hasSuffix("km, all the way to \(first.legTo)"))
+
+        XCTAssertTrue(words(finished, arrived: reached, visit: .edge).distance.hasSuffix("km closer to \(first.legTo)"),
+                      "The edge of a city still has some way to go")
 
         now += 3 * 86_400
         XCTAssertNil(words(first, isNew: false).today, "An older session says nothing about today")

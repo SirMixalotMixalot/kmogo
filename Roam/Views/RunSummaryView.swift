@@ -117,7 +117,7 @@ struct RunSummaryView: View {
 
     /// What the session added up to: today, the trip and the coins, before anything about sharing.
     private var highlights: some View {
-        let text = SummaryHighlights(record: record, isNew: isNew, arrivedCity: arrivedCity, state: store.state, pace: store.pace, now: store.clock())
+        let text = SummaryHighlights(record: record, isNew: isNew, arrivedCity: arrivedCity, visit: store.arrivalVisit, state: store.state, pace: store.pace, now: store.clock())
         return VStack(alignment: .leading, spacing: 14) {
             if let today = text.today { highlight("clock.fill", Theme.accent, today) }
             highlight("flag.checkered", Theme.accent, text.distance, text.forecast)
@@ -272,14 +272,14 @@ struct SummaryHighlights {
     var coins: String
     var coinsNote: String?
 
-    init(record: RunRecord, isNew: Bool, arrivedCity: City?, state: GameState, pace: Int, now: Date) {
+    init(record: RunRecord, isNew: Bool, arrivedCity: City?, visit: CityVisit, state: GameState, pace: Int, now: Date) {
         let studied = StudyTotals.current(state.runs, period: .day, now: now)
         if studied >= 1, isNew || Calendar.current.isDate(record.endDate, inSameDayAs: now) {
             today = "Today: \(StudyTotals.text(studied))"
         }
         let km = "\(Fmt.km(record.distanceKm)) km"
         distance = record.explore ? "\(km) along your route"
-            : arrivedCity?.name == record.legTo ? "\(km), all the way to \(record.legTo)" : "\(km) closer to \(record.legTo)"
+            : arrivedCity?.name == record.legTo && visit != .edge ? "\(km), all the way to \(record.legTo)" : "\(km) closer to \(record.legTo)"
         if isNew, let leg = state.currentLeg {
             forecast = JourneyForecast.line(remainingKm: leg.remainingKm, to: leg.to.name, pace: pace, runs: state.runs)
         }
