@@ -544,7 +544,7 @@ final class AppStore {
     // MARK: - Finishing runs
 
     /// Ends the active run, crediting distance for the (study) time actually spent.
-    func finishRun(at end: Date? = nil, completed: Bool? = nil, cheated: Bool = false) {
+    func finishRun(at end: Date? = nil, completed: Bool? = nil, cheated: Bool = false, byStrictMode: Bool = false) {
         guard let run = state.activeRun else { return }
         let realEnd = min(end ?? clock(), run.realEndDate)
         let elapsed = run.elapsed(at: realEnd)
@@ -588,7 +588,8 @@ final class AppStore {
                                completed: didComplete, groupHost: run.group?.host, groupID: run.group?.id,
                                 distractions: run.distractions, coins: coins, explore: run.kind == .explore,
                                 studyGoal: run.studyGoal, pomodoro: run.pomodoro, breaksTaken: run.breaksTaken,
-                                cheated: cheated || run.warp > 1 ? true : nil)
+                                cheated: cheated || run.warp > 1 ? true : nil,
+                                endedByStrictMode: byStrictMode ? true : nil)
 
         runActivityCompletion = RunActivityCompletion(run: run, record: record, endedAt: realEnd)
 
@@ -739,7 +740,7 @@ final class AppStore {
             if leavingEndsRun(run, leftAt: leftAt) {
                 if clock() > leftAt.addingTimeInterval(Self.strictGrace) {
                     // Strict mode: you stopped running when you left the app.
-                    finishRun(at: leftAt, completed: false)
+                    finishRun(at: leftAt, completed: false, byStrictMode: true)
                     return
                 }
                 scheduleRunAlerts()

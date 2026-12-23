@@ -57,6 +57,7 @@ struct RunSummaryView: View {
         ScrollView {
             VStack(spacing: 20) {
                 header
+                highlights
                 if isNew, let id = record.groupID, let snapshot = crew.snapshot, snapshot.session.id == id {
                     CrewBoard(snapshot: snapshot, userID: crew.userID, now: crew.serverTime(.now))
                 }
@@ -96,10 +97,10 @@ struct RunSummaryView: View {
 
     private var header: some View {
         VStack(spacing: 6) {
-            Text(record.completed ? "🏁" : "🛑").font(.system(size: 52))
-            Text(record.completed ? "Run complete!" : (record.isGroup ? "Your group run ended early" : "Run ended early"))
+            Text(record.completed ? "🏁" : "🏃").font(.system(size: 52)).accessibilityHidden(true)
+            Text("You studied \(Fmt.duration(record.duration))")
                 .font(.largeTitle.bold())
-            Text("\(Fmt.km(record.distanceKm)) virtual km · \(Fmt.duration(record.duration)) logged study time")
+            Text("\(record.completed ? "Run complete" : "Ended early") · \(Fmt.km(record.distanceKm)) virtual km")
                 .font(.headline).foregroundStyle(onMap ? .primary : .secondary)
             Text(record.startDate.formatted(date: .abbreviated, time: .shortened))
                 .font(.subheadline).foregroundStyle(onMap ? .primary : .secondary)
@@ -108,6 +109,24 @@ struct RunSummaryView: View {
         .padding(.top, 8)
         // The map is always dark, so text placed straight on it is white in light mode too.
         .foregroundStyle(onMap ? .white : .primary)
+    }
+
+    /// What the session earned and what comes next, before anything about sharing.
+    private var highlights: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("+\(record.coins) \(record.coins == 1 ? "coin" : "coins")", systemImage: "circle.hexagongrid.fill")
+                .font(.headline)
+            if isNew, let leg = store.state.currentLeg {
+                Label("\(Fmt.km(leg.remainingKm, digits: 1)) km to \(leg.to.name)", systemImage: "flag.checkered")
+            }
+            if record.endedByStrictMode == true {
+                Label("Strict mode ended this run because you were away from Roam for over a minute. Your study time up to then is saved.",
+                      systemImage: "lock.fill")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .summaryPanel()
     }
 
     private func reflection(goal: String) -> some View {
@@ -214,7 +233,6 @@ struct RunSummaryView: View {
 
     private var details: some View {
         VStack(spacing: 12) {
-            row("Coins earned", "+\(record.coins)", "circle.hexagongrid.fill")
             row("Route", record.routeLabel, "map")
             if let place = record.endPlace { row("Finished near", place, "mappin") }
             if let pomodoro = record.pomodoro {

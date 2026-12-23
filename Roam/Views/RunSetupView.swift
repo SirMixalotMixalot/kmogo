@@ -30,6 +30,7 @@ struct RunSetupView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
+                    TimelineView(.everyMinute) { _ in StudyTimeLine(runs: store.state.runs, now: store.clock()) }
                     mapCard
                     destinationCard
                     if let leg, leg.mode != .greatCircle {

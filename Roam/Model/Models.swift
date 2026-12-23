@@ -119,6 +119,8 @@ struct RunRecord: Codable, Hashable, Identifiable {
     var breaksTaken: Int?
     /// Time-warped, instantly finished and sample runs. Missing on real runs and older saves.
     var cheated: Bool?
+    /// Set when strict mode ended the run, so the summary can say why.
+    var endedByStrictMode: Bool?
 
     var duration: TimeInterval { endDate.timeIntervalSince(startDate) }
     var isGroup: Bool { groupHost != nil }
