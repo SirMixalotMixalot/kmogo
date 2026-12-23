@@ -28,7 +28,7 @@ final class TicketTests: XCTestCase {
     }
 
     func testBestValueIsTheCheapestTicketThatArrivesWhenSeveralDo() async {
-        for (km, expected) in [(100.0, nil), (60.3, nil), (60.04, .train), (45, .train), (15, .bus), (3, .bus)] as [(Double, Transit?)] {
+        for (km, expected) in [(100.0, nil), (60.3, nil), (60.04, .train), (45.1, .train), (45, nil), (20, nil), (15, .bus), (3, .bus)] as [(Double, Transit?)] {
             let store = app(routeKm: km)
             XCTAssertNil(store.bestValueTicket)
             await store.setDestination(Cities.city(id: "toronto")!)
@@ -40,6 +40,33 @@ final class TicketTests: XCTestCase {
                 XCTAssertEqual(store.state.currentCity?.id, "toronto", "\(km) km")
             }
         }
+    }
+
+    /// Tries every mix of tickets at every distance, so the mark never sits on the dearer choice.
+    func testBestValueIsNeverBeatenByRepeatingCheaperTickets() async {
+        let store = app()
+        await store.setDestination(Cities.city(id: "toronto")!)
+        store.state.currentLeg?.totalKm = 200
+        var marked = Set<Transit>()
+        for tenth in 1...2_000 {
+            let km = Double(tenth) / 10
+            store.state.currentLeg?.progressKm = 200 - km
+            var cheapest = Int.max, single = [Transit: Int]()
+            for buses in 0...14 {
+                for trains in 0...4 {
+                    for planes in 0...1 where planes == 1 || km - Double(buses * 15 + trains * 60) < 0.049 {
+                        let cost = buses * 80 + trains * 300 + planes * 900
+                        if buses + trains + planes == 1 { single[buses == 1 ? .bus : trains == 1 ? .train : .plane] = cost }
+                        else { cheapest = min(cheapest, cost) }
+                    }
+                }
+            }
+            let best = single.min { $0.value < $1.value }
+            let expected = single.count > 1 && best!.value < cheapest ? best!.key : nil
+            XCTAssertEqual(store.bestValueTicket, expected, "\(km) km")
+            if let expected { marked.insert(expected) }
+        }
+        XCTAssertEqual(marked, [.bus, .train])
     }
 
     func testConfirmationShowsTheRealSavingAndReceiptShowsTheResult() async throws {
@@ -68,7 +95,7 @@ final class TicketTests: XCTestCase {
     }
 
     func testShopRenders() async throws {
-        let store = app(routeKm: 45, coins: 260)
+        let store = app(routeKm: 50, coins: 260)
         func shop(_ view: ShopView = ShopView()) -> some View { view.environment(store).tint(Theme.orange) }
         try await snapshot("shop-no-destination") { shop() }
         try await snapshot("shop-no-destination", .largest) { shop() }

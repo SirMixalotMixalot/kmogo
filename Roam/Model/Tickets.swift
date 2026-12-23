@@ -45,10 +45,21 @@ extension AppStore {
         return leg.remainingKm - km < Self.arrivalToleranceKm
     }
 
-    /// The cheapest ticket that gets to the city, when there's more than one to compare.
+    /// The cheapest way to the city, when several tickets get there. Nothing is marked when
+    /// repeating cheaper tickets would arrive for the same coins or fewer.
     var bestValueTicket: Transit? {
         let options = Transit.allCases.filter(reachesCity)
-        return options.count > 1 ? options.min { $0.price < $1.price } : nil
+        guard options.count > 1, let best = options.min(by: { $0.price < $1.price }),
+              let km = state.currentLeg?.remainingKm else { return nil }
+        let cheaper = Transit.allCases.filter { $0.price < best.price }
+        return Self.canArrive(km, with: cheaper, coins: best.price) ? nil : best
+    }
+
+    /// Whether any mix of these tickets, repeated as needed, covers the distance within the coins.
+    private static func canArrive(_ km: Double, with tickets: [Transit], coins: Int) -> Bool {
+        km < arrivalToleranceKm || tickets.contains {
+            $0.price <= coins && canArrive(km - ($0.km ?? km), with: tickets, coins: coins - $0.price)
+        }
     }
 
     /// What buying a ticket will really do on this route.
