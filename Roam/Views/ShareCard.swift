@@ -132,11 +132,21 @@ struct CityStamp: View {
         return record.explore ? ("EXPLORING", record.legFrom) : ("ON THE WAY TO", record.legTo)
     }
 
+    /// The collectable city on the stamp. Another town with the same name doesn't count.
+    static func city(for record: RunRecord) -> City? {
+        let name = text(for: record).place
+        return Cities.all.first { city in
+            guard city.name == name else { return false }
+            guard record.endPlace != nil, let end = record.path.last else { return true }
+            return Geo.distanceKm(end, city.coordinate) < 60
+        }
+    }
+
     var body: some View {
         let text = Self.text(for: record)
         VStack(spacing: 2) {
             Text(text.caption).font(.system(size: 7, weight: .bold, design: .rounded)).tracking(0.5)
-            if let city = Cities.all.first(where: { $0.name == text.place }) {
+            if let city = Self.city(for: record) {
                 Text(city.emoji).font(.system(size: 20))
             } else {
                 RouteMark().frame(width: 20, height: 20)
