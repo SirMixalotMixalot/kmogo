@@ -493,9 +493,11 @@ enum Fmt {
         return "\(s)s"
     }
 
-    /// "1 hour, 30 minutes", for VoiceOver.
+    /// The same length as `duration`, in words for VoiceOver: "1 hour, 30 minutes".
     static func spoken(_ t: TimeInterval) -> String {
-        Duration.seconds((t / 60).rounded() * 60).formatted(.units(allowed: [.hours, .minutes], width: .wide))
+        let s = max(0, Int(t.rounded()))
+        let units: Set<Duration.UnitsFormatStyle.Unit> = s < 60 ? [.seconds] : [.hours, .minutes]
+        return Duration.seconds(s < 60 ? s : s / 60 * 60).formatted(.units(allowed: units, width: .wide))
     }
 
     /// "6:00"
