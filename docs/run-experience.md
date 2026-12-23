@@ -14,7 +14,13 @@ early endings, reset, account changes and starting another run clear old cards.
 Unavailable or disabled Live Activities do not prevent a run from starting.
 
 Normal mode continues counting down when the phone locks. Strict Mode retains
-the existing one-minute-away rule, including when locking the phone. While away,
+the existing one-minute-away rule, except when the phone locks. For up to 25
+seconds after Roam leaves the screen, a background task checks whether iOS has made
+protected data unavailable, which happens about ten seconds after a phone with a
+passcode locks. If so, the run continues and nothing counts as leaving. Without a
+passcode, or if iOS ends the background time early, Roam can't tell and the minute
+applies. Someone who leaves Roam, locks the phone within those seconds, then unlocks
+it into another app isn't noticed. While away,
 its Live Activity displays the return deadline rather than claiming continued
 verified focus. Returning in time restores the normal countdown. At the scheduled
 finish, the system's stale-content transition switches the card to a large green
@@ -52,6 +58,12 @@ and opens the permission/picker flow, and the first solo Start offers setup once
 installed apps by their names. Existing scheduled unblocking remains unchanged.
 
 ## Validation
+
+Phone locking can't be proven in the simulator. On an iPhone with a passcode, start a
+strict run, lock it for two minutes and check that the run continues, the Lock Screen
+card drops its return deadline, no warning arrives and the finish alert still does.
+Then switch apps for two minutes and check that the run ends. Repeat without a passcode.
+
 
 The unit suite checks normal/background and Strict Mode timer deadlines, near-end
 grace clamping, warp deadlines, Explore labeling, and missing/saved blocking

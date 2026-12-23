@@ -161,6 +161,8 @@ struct ActiveRun: Codable, Equatable {
     var studyGoal: String?
     var distractions = 0
     var backgroundedAt: Date?
+    /// Set when the phone locked while Roam was in the background, which isn't leaving.
+    var lockedAt: Date?
     /// Wall-clock break time. Optional fields keep existing saved runs readable.
     var pausedAt: Date?
     var pausedDuration: TimeInterval?

@@ -11,8 +11,8 @@ finish time: late joins and breaks reduce personal credit, not the group duratio
 Reaching the group deadline completes the session even if personal distance is
 below the original target.
 
-Normal mode still counts while the phone is locked. Strict Mode still enforces
-its existing away rule while running; an explicit pause is an intentional break
+Normal mode still counts while the phone is locked. Strict Mode allows a
+locked phone with a passcode but still enforces its away rule for other apps; an explicit pause is an intentional break
 and does not count as a distraction. Paused state and accumulated breaks survive
 relaunch and account-specific journey restoration.
 

@@ -13,7 +13,7 @@ struct RunActivityPresentation: Equatable {
         runID = run.id
         title = run.kind == .journey ? "Toward \(destination ?? "your destination")" : "Explore run"
         distance = "\(Fmt.km(run.plannedKm, digits: 1)) virtual km"
-        var returnBy = strict && !run.isPaused ? run.backgroundedAt.map {
+        var returnBy = strict && !run.isPaused && run.lockedAt == nil ? run.backgroundedAt.map {
             min($0.addingTimeInterval(AppStore.strictGrace), run.realEndDate)
         } : nil
         // A break that starts first makes leaving fine.

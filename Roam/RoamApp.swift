@@ -52,6 +52,7 @@ enum IdentityGate: Equatable {
 struct RootView: View {
     @State private var blocker = AppBlocker.shared
     @State private var runActivity = RunLiveActivityController()
+    @State private var lockWatcher = PhoneLockWatcher()
     @State private var pendingProfile: ProfileLink?
     @Environment(AppStore.self) private var store
     @Environment(AccountStore.self) private var account
@@ -130,8 +131,17 @@ struct RootView: View {
         .journeyHaptics(store.hapticMoment)
         .onChange(of: scenePhase) { _, phase in
             switch phase {
-            case .background: store.appDidBackground()
-            case .active: store.appDidBecomeActive()
+            case .background:
+                store.appDidBackground()
+                if store.state.activeRun?.backgroundedAt != nil {
+                    lockWatcher.start {
+                        store.phoneDidLock()
+                        synchronizeRunActivity()
+                    }
+                }
+            case .active:
+                lockWatcher.stop()
+                store.appDidBecomeActive()
             default: break
             }
             synchronizeRunActivity()

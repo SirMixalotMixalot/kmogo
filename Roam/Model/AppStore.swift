@@ -725,19 +725,33 @@ final class AppStore {
         if notificationsEnabled, leavingEndsRun(run, leftAt: now) {
             // The run ends in a minute, so its later alerts would be wrong. Coming back restores them.
             Notifier.cancel(Notifier.runIDs)
-            Notifier.schedule(id: Notifier.strictID, at: now.addingTimeInterval(5),
-                              title: "Your runner stopped! 🛑",
-                              body: "Come back to Roam within a minute or your run ends.")
+            // Late enough that locking the phone, which cancels this, is noticed first.
+            Notifier.schedule(id: Notifier.strictID, at: now.addingTimeInterval(20),
+                              title: "Your runner is waiting",
+                              body: "Come back to Roam in the next 40 seconds or your run ends.")
         }
+    }
+
+    /// A locked phone is good studying, so it doesn't count as leaving. Called only when iOS confirms the
+    /// lock; when Roam can't tell, the ordinary minute still applies.
+    func phoneDidLock() {
+        guard var run = state.activeRun, let leftAt = run.backgroundedAt, run.lockedAt == nil,
+              clock().timeIntervalSince(leftAt) <= Self.strictGrace else { return }
+        run.lockedAt = clock()
+        run.distractions = max(0, run.distractions - 1)
+        state.activeRun = run
+        scheduleRunAlerts() // Drops the strict warning and restores the finish alert.
     }
 
     func appDidBecomeActive() {
         guard var run = state.activeRun else { return }
         if notificationsEnabled { Notifier.cancel([Notifier.strictID]) }
         if let leftAt = run.backgroundedAt {
+            let locked = run.lockedAt != nil
             run.backgroundedAt = nil
+            run.lockedAt = nil
             state.activeRun = run
-            if leavingEndsRun(run, leftAt: leftAt) {
+            if !locked, leavingEndsRun(run, leftAt: leftAt) {
                 if clock() > leftAt.addingTimeInterval(Self.strictGrace) {
                     // Strict mode: you stopped running when you left the app.
                     finishRun(at: leftAt, completed: false, byStrictMode: true)
