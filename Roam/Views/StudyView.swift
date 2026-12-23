@@ -135,6 +135,7 @@ struct StudyView: View {
             Annotation("You", coordinate: here.cl) { RunnerDot(size: 28) }.annotationTitles(.hidden)
         }
         .mapStyle(.standard(elevation: .realistic))
+        .keepsMapUntilSettled()
         .frame(height: 110)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(leg.map { "Map of your next stretch toward \($0.to.name)" } ?? "Map of where you are")

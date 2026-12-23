@@ -247,6 +247,7 @@ struct ActiveRunView: View {
             // Remember the user's pinch-zoom level while following.
             if follow { followDistance = min(max(ctx.camera.distance, 150), 5_000) }
         }
+        .keepsMapUntilSettled()
     }
 
     // MARK: - Overlays
