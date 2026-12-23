@@ -22,6 +22,8 @@ struct RunActivityAttributes: ActivityAttributes {
         var pausedAt: Date?
         var pausedFraction: Double?
         var breakEndsAt: Date?
+        /// When the current Pomodoro study block ends.
+        var breakStartsAt: Date?
         var groupEndsAt: Date?
         var progressStartedAt: Date?
         var progressEndsAt: Date?
@@ -34,7 +36,7 @@ struct RunActivityAttributes: ActivityAttributes {
 
         var staleDate: Date? {
             if outcome != nil { return nil }
-            return isPausedSolo ? breakEndsAt : (returnBy ?? endsAt)
+            return isPausedSolo ? breakEndsAt : (returnBy ?? breakStartsAt ?? endsAt)
         }
 
         /// The system marks the scheduled deadline stale even while the app is
@@ -43,12 +45,22 @@ struct RunActivityAttributes: ActivityAttributes {
             if let outcome { return outcome }
             guard isStale, !isPausedSolo else { return nil }
             if let returnBy, returnBy < endsAt { return .endedEarly }
+            if breakStartsAt != nil { return nil }
             return .completed
         }
 
         var countdown: ClosedRange<Date> {
-            let end = returnBy ?? endsAt
+            let end = returnBy ?? breakStartsAt ?? endsAt
             return min(startedAt, end)...end
+        }
+
+        /// Progress to hold still at: a pause, or a study block that ended while Roam was suspended.
+        func heldFraction(isStale: Bool) -> Double? {
+            if let pausedFraction { return pausedFraction }
+            guard isStale, let breakStartsAt else { return nil }
+            let interval = progressInterval
+            let length = interval.upperBound.timeIntervalSince(interval.lowerBound)
+            return length > 0 ? min(1, max(0, breakStartsAt.timeIntervalSince(interval.lowerBound) / length)) : nil
         }
 
         var progressInterval: ClosedRange<Date> {

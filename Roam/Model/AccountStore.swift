@@ -193,7 +193,7 @@ final class AccountStore {
             passwordUpdated = false
             isRecoveringPassword = true
         } catch {
-            Diagnostics.record(.openResetLink, error)
+            if journeyError == nil { Diagnostics.record(.openResetLink, error) }
             // SDK errors may include the callback URL; don't display codes or tokens in the UI.
             recoveryLinkError = "This reset link could not be verified. It may have expired, already been used, or been requested on another device. Request a new link in Roam and open it on the same iPhone."
         }
@@ -485,7 +485,8 @@ final class AccountStore {
             return true
         } catch {
             // Roam's own checks, such as a mistyped password confirmation, aren't failures.
-            if let operation, !(error is AccountError) { Diagnostics.record(operation, error) }
+            // An unreadable journey is already recorded as that, and isn't a sign-in problem.
+            if let operation, !(error is AccountError), journeyError == nil { Diagnostics.record(operation, error) }
             importGuestProgress = false
             let message = AccountMessages.message(for: error)
             needsEmailConfirmation = (error as? AuthError)?.errorCode == .emailNotConfirmed

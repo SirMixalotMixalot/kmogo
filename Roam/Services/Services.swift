@@ -101,8 +101,9 @@ enum Notifier {
     static let finishID = "roam.run.finish"
     static let strictID = "roam.run.strict"
     static let breakID = "roam.run.break"
+    static let breakStartID = "roam.run.break.start"
     /// Everything scheduled on behalf of the current run.
-    static let runIDs = [finishID, strictID, breakID]
+    static let runIDs = [finishID, strictID, breakID, breakStartID]
 
     static func requestAuthorization() async {
         _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
@@ -122,8 +123,8 @@ enum Notifier {
     static func cancel(_ ids: [String]) {
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: ids)
-        // "Break’s over" stops being true once you resume. A finished run's alert is worth keeping.
-        if ids.contains(breakID) { center.removeDeliveredNotifications(withIdentifiers: [breakID]) }
+        // Break alerts stop being true once you resume. A finished run's alert is worth keeping.
+        if ids.contains(breakID) { center.removeDeliveredNotifications(withIdentifiers: [breakID, breakStartID]) }
     }
 }
 

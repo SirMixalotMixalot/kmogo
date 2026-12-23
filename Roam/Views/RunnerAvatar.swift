@@ -158,13 +158,14 @@ struct RunnerAvatarPicker: View {
             } header: {
                 Text("Photo")
             } footer: {
-                Text("Only you see your photo. It stays on this device.")
+                Text("Only you see your photo. Roam doesn’t upload it.")
             }
 
             Section {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: tile), spacing: 12)], spacing: 16) {
                     ForEach(RunnerIcon.allCases) { icon in
                         Button {
+                            picked = nil // A photo still loading must not undo this choice.
                             store.updateProfile { $0.runnerIcon = icon.rawValue; $0.photo = nil }
                         } label: { choice(icon) }
                             .buttonStyle(.plain)
@@ -188,14 +189,14 @@ struct RunnerAvatarPicker: View {
     }
 
     private func usePicked() async {
-        guard let item = picked else { return }
+        guard let item = picked else { isLoading = false; return }
         let account = store.accountID
         isLoading = true
-        defer { isLoading = false }
         let original = try? await item.loadTransferable(type: Data.self)
         let photo = await Task.detached(priority: .userInitiated) { original.flatMap(AvatarPhoto.prepare) }.value
         // Never put one person's photo on another account, or a cancelled pick over a newer one.
         guard !Task.isCancelled, store.accountID == account else { return }
+        isLoading = false
         picked = nil
         if let photo { store.updateProfile { $0.photo = photo } } else { failed = true }
     }
