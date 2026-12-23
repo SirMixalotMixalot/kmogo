@@ -174,23 +174,23 @@ final class RoutePreviewTests: XCTestCase {
     func testDestinationScreensRender() async throws {
         let store = app()
         for look in SnapshotLook.allCases {
-            try await snapshot("destination-list", look) { DestinationPicker().environment(store).tint(Theme.orange) }
+            try await snapshot("destination-list", look) { DestinationPicker().environment(store).tint(Theme.accent) }
         }
         let found = await store.previewRoute(to: niagara)
         let preview = try XCTUnwrap(found)
         for look in [SnapshotLook.light, .largest] {
             try await snapshot("destination-confirm", look, wait: 1.5) {
-                DestinationPicker(preview: preview).environment(store).tint(Theme.orange)
+                DestinationPicker(preview: preview).environment(store).tint(Theme.accent)
             }
         }
         await store.changeDestination(niagara, preview: preview)
         for look in SnapshotLook.allCases {
             try await snapshot("setup-to-go", look, wait: 1) {
-                RunSetupView().environment(store).environment(AccountStore()).tint(Theme.orange)
+                RunSetupView().environment(store).environment(AccountStore()).tint(Theme.accent)
             }
         }
         try await snapshot("journey-to-go", wait: 1) {
-            JourneyView().environment(store).environment(AccountStore()).tint(Theme.orange)
+            JourneyView().environment(store).environment(AccountStore()).tint(Theme.accent)
         }
     }
 }

@@ -44,7 +44,7 @@ final class EncouragementTests: XCTestCase {
         for look in SnapshotLook.allCases {
             try await snapshot("summary-strict", look) {
                 RunSummaryView(record: strict, isNew: true, onDone: {}, exporter: RecapExportStore(map: { _ in nil }))
-                    .tint(Theme.orange).environment(store).environment(GroupRunStore())
+                    .tint(Theme.accent).environment(store).environment(GroupRunStore())
             }
             try await snapshot("study-line", look, size: CGSize(width: 393, height: 200)) {
                 StudyTimeLine(runs: store.state.runs, now: now).padding().frame(maxWidth: .infinity, alignment: .leading)

@@ -116,7 +116,7 @@ final class SummaryBackgroundTests: XCTestCase {
         window.overrideUserInterfaceStyle = scheme == .dark ? .dark : .light
         window.rootViewController = UIHostingController(rootView:
             RunSummaryView(record: record(), isNew: false, onDone: {}, exporter: RecapExportStore(map: { _ in map }))
-                .environment(store).environment(GroupRunStore()).tint(Theme.orange).dynamicTypeSize(type))
+                .environment(store).environment(GroupRunStore()).tint(Theme.accent).dynamicTypeSize(type))
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
         RunLoop.main.run(until: Date() + 1.5)

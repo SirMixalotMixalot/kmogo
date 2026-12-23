@@ -22,7 +22,7 @@ final class LargeTextTests: XCTestCase {
     }
 
     private func dress(_ view: some View) -> some View {
-        view.tint(Theme.orange).environment(store).environment(AccountStore()).environment(GroupRunStore())
+        view.tint(Theme.accent).environment(store).environment(AccountStore()).environment(GroupRunStore())
     }
 
     func testRunScreenRendering() async throws {

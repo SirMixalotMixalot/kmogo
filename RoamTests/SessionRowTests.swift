@@ -53,7 +53,7 @@ final class SessionRowTests: XCTestCase {
         for look in SnapshotLook.allCases {
             let height: CGFloat = look.type.isAccessibilitySize ? 2_600 : 1_000
             try await snapshot("history", look, size: CGSize(width: 393, height: height), wait: 0.8) {
-                NavigationStack { StudySessionsView() }.environment(store).environment(GroupRunStore()).tint(Theme.orange)
+                NavigationStack { StudySessionsView() }.environment(store).environment(GroupRunStore()).tint(Theme.accent)
             }
             try await snapshot("history-rows", look, size: CGSize(width: 393, height: look.type.isAccessibilitySize ? 1_700 : 500)) {
                 List(store.state.runs) { StudySessionRow(run: $0, showsGoal: true) }

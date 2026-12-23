@@ -383,7 +383,7 @@ final class WeeklyBoardTests: XCTestCase {
         let window = UIWindow(windowScene: scene)
         window.overrideUserInterfaceStyle = dark ? .dark : .light
         window.rootViewController = UIHostingController(rootView: NavigationStack { view }
-            .environment(store).environment(account).tint(Theme.orange))
+            .environment(store).environment(account).tint(Theme.accent))
         window.makeKeyAndVisible()
         // Long enough for the screen's own refresh to finish, so it can't overlap the next state.
         try await Task.sleep(for: .seconds(0.8))

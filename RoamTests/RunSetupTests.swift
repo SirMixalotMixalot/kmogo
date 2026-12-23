@@ -28,7 +28,7 @@ final class RunSetupTests: XCTestCase {
         TabView {
             RunSetupView().tabItem { Label("Run", systemImage: "figure.run") }
             Text("Journey").tabItem { Label("Journey", systemImage: "map.fill") }
-        }.tint(Theme.orange).environment(store).environment(AccountStore())
+        }.tint(Theme.accent).environment(store).environment(AccountStore())
     }
 
     func testFortyFiveMinutesFollowsYourPace() {

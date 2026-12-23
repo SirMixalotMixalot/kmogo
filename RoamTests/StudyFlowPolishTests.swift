@@ -81,7 +81,7 @@ final class StudyFlowPolishTests: XCTestCase {
             StudyGoalPromptContent(goal: .constant("Finish practice questions 1–3"), onFinish: { _ in })
             HStack { RunnerSprite(paused: true); Text("Avatar motion off · progress stays visible") }
                 .padding(.top)
-        }.padding(24).frame(width: 390).background(Color.white).tint(Theme.orange).environment(\.colorScheme, .light)
+        }.padding(24).frame(width: 390).background(Color.white).tint(Theme.accent).environment(\.colorScheme, .light)
         // ImageRenderer cannot draw UIKit-backed TextFields. Host the actual
         // view hierarchy so the proof includes the native input control.
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)

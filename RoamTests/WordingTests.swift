@@ -14,7 +14,7 @@ final class WordingTests: XCTestCase {
         let store = AppStore(fileURL: nil, notificationsEnabled: false)
         store.completeOnboarding(name: "Runner", home: Cities.waterloo, pace: 390)
         for look in SnapshotLook.allCases {
-            try await snapshot("settings", look) { SettingsView().tint(Theme.orange).environment(store).environment(AccountStore()) }
+            try await snapshot("settings", look) { SettingsView().tint(Theme.accent).environment(store).environment(AccountStore()) }
         }
     }
 }

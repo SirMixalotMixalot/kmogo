@@ -42,10 +42,10 @@ final class RunGoalTests: XCTestCase {
                 VStack(spacing: 20) {
                     RunGoalRow(goal: nil) {}
                     RunGoalRow(goal: secret) {}
-                }.padding(30).tint(Theme.orange)
+                }.padding(30).tint(Theme.accent)
             }
             try await snapshot("goal-editor", look) {
-                RunGoalEditor(runID: UUID(), goal: secret).tint(Theme.orange).environment(store)
+                RunGoalEditor(runID: UUID(), goal: secret).tint(Theme.accent).environment(store)
             }
         }
     }

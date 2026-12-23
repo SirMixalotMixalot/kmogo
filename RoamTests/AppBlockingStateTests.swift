@@ -70,11 +70,11 @@ final class AppBlockingStateTests: XCTestCase {
     func testBlockingControlRendering() async throws {
         let store = AppStore(fileURL: nil, notificationsEnabled: false)
         for look in SnapshotLook.allCases {
-            try await snapshot("blocking-off", look) { Form { AppBlockingView() }.tint(Theme.orange).environment(store) }
+            try await snapshot("blocking-off", look) { Form { AppBlockingView() }.tint(Theme.accent).environment(store) }
         }
         blocker.demoAuthorized = true
         blocker.demoApps = ["Reddit"]
-        try await snapshot("blocking-on") { Form { AppBlockingView() }.tint(Theme.orange).environment(store) }
+        try await snapshot("blocking-on") { Form { AppBlockingView() }.tint(Theme.accent).environment(store) }
     }
 }
 
