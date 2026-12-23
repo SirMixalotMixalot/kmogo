@@ -13,14 +13,17 @@ struct RunActivityPresentation: Equatable {
         runID = run.id
         title = run.kind == .journey ? "Toward \(destination ?? "your destination")" : "Explore run"
         distance = "\(Fmt.km(run.plannedKm, digits: 1)) virtual km"
-        let returnBy = strict && !run.isPaused ? run.backgroundedAt.map {
+        var returnBy = strict && !run.isPaused ? run.backgroundedAt.map {
             min($0.addingTimeInterval(AppStore.strictGrace), run.realEndDate)
         } : nil
+        // A break that starts first makes leaving fine.
+        if let deadline = returnBy, let breakStart = run.nextBreakDate, breakStart <= deadline { returnBy = nil }
         state = .init(startedAt: run.group == nil ? run.studyStartDate : run.startDate,
                       endsAt: run.realEndDate, returnBy: returnBy,
                       pausedAt: run.pausedAt,
                       pausedFraction: run.pausedAt.map { run.fraction(at: $0) },
                       breakEndsAt: run.breakEndsAt,
+                      breakStartsAt: run.nextBreakDate,
                       groupEndsAt: run.group?.end,
                       progressStartedAt: run.studyStartDate, progressEndsAt: run.studyEndDate)
     }
@@ -68,7 +71,8 @@ final class RunLiveActivityController {
             activities.append(retainedFinish)
         }
         guard let presentation,
-              presentation.state.isPausedSolo || presentation.state.endsAt > Date() else {
+              presentation.state.isPausedSolo || presentation.state.breakStartsAt != nil
+                || presentation.state.endsAt > Date() else {
             for activity in activities {
                 if let completion, completion.runID == activity.attributes.runID,
                    completion.state.outcome == .completed {

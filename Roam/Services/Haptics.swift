@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The few moments worth feeling. Everything else stays silent on purpose.
 enum HapticCue: Equatable {
-    case started, paused, resumed, kilometre, completed, endedEarly, destinationSet, rideTaken, breakOver
+    case started, paused, resumed, kilometre, completed, endedEarly, destinationSet, rideTaken, breakStarted, breakOver
 
     /// Played directly rather than with `sensoryFeedback`: its start and stop styles are silent
     /// on iPhone, and these also need to work while a run covers the rest of the app.
@@ -15,7 +15,7 @@ enum HapticCue: Equatable {
         case .rideTaken: UIImpactFeedbackGenerator(style: .light).impactOccurred()
         case .destinationSet: UISelectionFeedbackGenerator().selectionChanged()
         case .completed: UINotificationFeedbackGenerator().notificationOccurred(.success)
-        case .breakOver: UINotificationFeedbackGenerator().notificationOccurred(.warning)
+        case .breakStarted, .breakOver: UINotificationFeedbackGenerator().notificationOccurred(.warning)
         }
     }
 }
@@ -30,6 +30,7 @@ struct HapticMoment: Equatable {
     var account: UUID?
     var runID: UUID?
     var isPaused = false
+    var breakJustStarted = false
     var legID: UUID?
     var rides = 0
     var finishedRunID: UUID?
@@ -44,7 +45,9 @@ struct HapticMoment: Equatable {
         }
         if let run = new.runID {
             if run != old.runID { return .started }
-            if new.isPaused != old.isPaused { return new.isPaused ? .paused : .resumed }
+            // A scheduled break starts by itself, so it needs a cue that's hard to miss. Opening Roam
+            // long afterwards doesn't, because the notification already said so.
+            if new.isPaused != old.isPaused { return !new.isPaused ? .resumed : new.breakJustStarted ? .breakStarted : .paused }
             return nil
         }
         if new.rides > old.rides { return .rideTaken }
@@ -56,6 +59,9 @@ struct HapticMoment: Equatable {
 extension AppStore {
     var hapticMoment: HapticMoment {
         HapticMoment(account: accountID, runID: state.activeRun?.id, isPaused: state.activeRun?.isPaused == true,
+                     breakJustStarted: state.activeRun.map {
+                         $0.isOnScheduledBreak && clock().timeIntervalSince($0.pausedAt ?? .distantPast) < 5
+                     } == true,
                      legID: state.currentLeg?.id, rides: state.transits.count, finishedRunID: finishedRunID,
                      finishedCompleted: finishedRunID.flatMap(run(id:))?.completed == true)
     }

@@ -387,7 +387,7 @@ final class AppStore {
 
     // MARK: - Starting runs
 
-    func startRun(km: Double, studyGoal: String? = nil) {
+    func startRun(km: Double, studyGoal: String? = nil, pomodoro: Pomodoro? = nil) {
         guard state.activeRun == nil, km > 0, let leg = state.currentLeg,
               leg.mode != .greatCircle, let plan = journeyRoute(km: km) else {
             if state.currentLeg?.mode == .greatCircle {
@@ -398,7 +398,7 @@ final class AppStore {
         begin(ActiveRun(kind: .journey, startDate: clock(), duration: durationFor(km: km), warp: warp,
                         plannedKm: km, paceSecPerKm: pace, route: plan.route, routeKm: plan.routeKm,
                         legID: leg.id, startProgressKm: leg.progressKm,
-                        studyGoal: StudyGoal.normalized(studyGoal)))
+                        studyGoal: StudyGoal.normalized(studyGoal), pomodoro: pomodoro))
         studyGoalDraft = ""
         if StudyGoal.normalized(studyGoal) == nil { goalPromptRunID = state.activeRun?.id }
     }
@@ -458,12 +458,16 @@ final class AppStore {
 
     var blockingEndDate: Date? {
         guard let run = state.activeRun, !run.isPaused else { return nil }
-        return run.realEndDate
+        return run.nextBreakDate ?? run.realEndDate
     }
 
     /// Reconcile services on start/resume and after restoring a session.
     func synchronizeRunServices() {
         appBlocker?.synchronize(until: blockingEndDate)
+        scheduleRunAlerts()
+    }
+
+    private func scheduleRunAlerts() {
         guard notificationsEnabled else { return }
         Notifier.cancel(Notifier.runIDs)
         guard let run = state.activeRun else { return }
@@ -471,17 +475,43 @@ final class AppStore {
             Notifier.schedule(id: Notifier.breakID, at: breakEnd, title: "Break’s over",
                               body: "Ready to keep studying? Open Roam and tap Resume. No study time is logged until you do.")
         }
+        // Roam may be suspended when a block ends, so its whole break is scheduled ahead.
+        if let start = run.nextBreakDate, let rest = run.pomodoro?.rest {
+            Notifier.schedule(id: Notifier.breakStartID, at: start, title: "Time for a break",
+                              body: "That’s one study block done. Take a breather.")
+            Notifier.schedule(id: Notifier.breakID, at: start.addingTimeInterval(rest), title: "Break’s over",
+                              body: "Open Roam and tap Resume for your next study block.")
+            return
+        }
         guard !run.isPaused || run.group != nil else { return }
         Notifier.schedule(id: Notifier.finishID, at: run.realEndDate,
                           title: run.group == nil ? "🏁 Run complete!" : "🏁 Group session finished!",
                           body: "Open Roam to see your logged study time and virtual distance.")
     }
 
+    /// Starts a scheduled break at the moment its study block ended, however late Roam notices.
+    private func startDueBreak() {
+        guard var run = state.activeRun, run.backgroundedAt == nil,
+              let start = run.nextBreakDate, clock() >= start else { return }
+        beginBreak(&run, at: start)
+    }
+
+    private func beginBreak(_ run: inout ActiveRun, at start: Date) {
+        run.pausedAt = start
+        run.breakLength = run.pomodoro?.rest
+        run.breaksTaken = (run.breaksTaken ?? 0) + 1
+        run.breakIsScheduled = true
+        state.activeRun = run
+        synchronizeRunServices()
+    }
+
     func pauseRun() {
+        startDueBreak()
         guard var run = state.activeRun, !run.isPaused, run.backgroundedAt == nil else { return }
         let now = clock()
         guard now < run.realEndDate else { tick(); return }
         guard now >= run.startDate else { return }
+        if run.isDueForBreak(at: now) { beginBreak(&run, at: now); return }
         run.pausedAt = now
         run.breakLength = nil
         state.activeRun = run
@@ -506,6 +536,7 @@ final class AppStore {
         run.pausedDuration = run.totalPausedDuration + max(0, now.timeIntervalSince(pausedAt))
         run.pausedAt = nil
         run.breakLength = nil
+        run.breakIsScheduled = nil
         state.activeRun = run
         synchronizeRunServices()
     }
@@ -556,7 +587,7 @@ final class AppStore {
                                path: path, legFrom: from, legTo: to,
                                completed: didComplete, groupHost: run.group?.host, groupID: run.group?.id,
                                 distractions: run.distractions, coins: coins, explore: run.kind == .explore,
-                                studyGoal: run.studyGoal)
+                                studyGoal: run.studyGoal, pomodoro: run.pomodoro, breaksTaken: run.breaksTaken)
 
         runActivityCompletion = RunActivityCompletion(run: run, record: record, endedAt: realEnd)
 
@@ -666,6 +697,7 @@ final class AppStore {
 
     /// Called every second while running, and on launch.
     func tick() {
+        startDueBreak()
         guard let run = state.activeRun, run.backgroundedAt == nil else { return }
         guard !run.isPaused || run.group != nil else { return }
         if clock() >= run.realEndDate { finishRun(at: run.realEndDate, completed: true) }
@@ -673,14 +705,24 @@ final class AppStore {
 
     // MARK: - Focus / strict mode
 
+    /// Whether strict mode ends the run if the person who left at `leftAt` stays away.
+    /// It doesn't when a break or the finish comes first.
+    func leavingEndsRun(_ run: ActiveRun, leftAt: Date) -> Bool {
+        state.profile?.strictMode == true
+            && leftAt.addingTimeInterval(Self.strictGrace) < run.nextBreakDate ?? run.realEndDate
+    }
+
     func appDidBackground() {
+        startDueBreak()
         guard var run = state.activeRun, !run.isPaused, run.backgroundedAt == nil else { return }
         let now = clock()
         guard now < run.realEndDate else { return }
         run.backgroundedAt = now
         run.distractions += 1
         state.activeRun = run
-        if notificationsEnabled, state.profile?.strictMode == true {
+        if notificationsEnabled, leavingEndsRun(run, leftAt: now) {
+            // The run ends in a minute, so its later alerts would be wrong. Coming back restores them.
+            Notifier.cancel(Notifier.runIDs)
             Notifier.schedule(id: Notifier.strictID, at: now.addingTimeInterval(5),
                               title: "Your runner stopped! 🛑",
                               body: "Come back to Roam within a minute or your run ends.")
@@ -693,11 +735,13 @@ final class AppStore {
         if let leftAt = run.backgroundedAt {
             run.backgroundedAt = nil
             state.activeRun = run
-            let failAt = leftAt.addingTimeInterval(Self.strictGrace)
-            if state.profile?.strictMode == true, clock() > failAt, failAt < run.realEndDate {
-                // Strict mode: you stopped running when you left the app.
-                finishRun(at: leftAt, completed: false)
-                return
+            if leavingEndsRun(run, leftAt: leftAt) {
+                if clock() > leftAt.addingTimeInterval(Self.strictGrace) {
+                    // Strict mode: you stopped running when you left the app.
+                    finishRun(at: leftAt, completed: false)
+                    return
+                }
+                scheduleRunAlerts()
             }
         }
         tick()
@@ -732,7 +776,10 @@ final class AppStore {
 
     /// Instantly completes the active run as if the full time was studied.
     func cheatFinishRun() {
-        guard cheatsActive, let run = state.activeRun else { return }
+        guard cheatsActive, var run = state.activeRun else { return }
+        run.pomodoro = nil // Skips the remaining breaks too.
+        run.pausedAt = nil
+        state.activeRun = run
         finishRun(at: run.realEndDate, completed: true)
     }
 

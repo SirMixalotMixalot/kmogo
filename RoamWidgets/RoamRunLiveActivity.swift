@@ -46,7 +46,7 @@ struct RoamRunLiveActivity: Widget {
                             Text(context.state.returnBy == nil ? context.attributes.title : "Return to Roam")
                                 .font(.headline).lineLimit(1)
                             Text(status(context)).font(.caption).foregroundStyle(.secondary)
-                            progress(context.state).tint(roamOrange)
+                            progress(context).tint(roamOrange)
                         }
                     }
                 }
@@ -68,7 +68,8 @@ struct RoamRunLiveActivity: Widget {
 
     private func symbol(_ context: ActivityViewContext<RunActivityAttributes>, minimal: Bool = false) -> String {
         if let outcome = context.state.displayedOutcome(isStale: context.isStale) { return outcome.symbol }
-        return context.state.isPaused ? "pause.fill" : (minimal ? "timer" : "figure.run")
+        let onBreak = context.isStale && context.state.returnBy == nil && context.state.breakStartsAt != nil
+        return context.state.isPaused || onBreak ? "pause.fill" : (minimal ? "timer" : "figure.run")
     }
 
     private func accent(_ context: ActivityViewContext<RunActivityAttributes>) -> Color {
@@ -93,7 +94,7 @@ struct RoamRunLiveActivity: Widget {
                     .font(.system(size: 32, weight: .bold, design: .rounded))
                     .frame(width: 150, alignment: .trailing)
             }
-            progress(context.state).tint(roamOrange)
+            progress(context).tint(roamOrange)
         }
     }
 
@@ -105,11 +106,11 @@ struct RoamRunLiveActivity: Widget {
     }
 
     @ViewBuilder
-    private func progress(_ state: RunActivityAttributes.ContentState) -> some View {
-        if let fraction = state.pausedFraction {
+    private func progress(_ context: ActivityViewContext<RunActivityAttributes>) -> some View {
+        if let fraction = context.state.heldFraction(isStale: context.isStale) {
             ProgressView(value: fraction)
         } else {
-            ProgressView(timerInterval: state.progressInterval, countsDown: false)
+            ProgressView(timerInterval: context.state.progressInterval, countsDown: false)
         }
     }
 
@@ -124,6 +125,9 @@ struct RoamRunLiveActivity: Widget {
         }
         if context.state.returnBy != nil {
             return context.isStale ? "Open Roam to check your run" : "Strict mode · return within"
+        }
+        if context.state.breakStartsAt != nil {
+            return context.isStale ? "Break time · open Roam to resume after" : "Until your next break"
         }
         return context.isStale ? "Timer finished · open Roam"
             : (context.state.groupEndsAt == nil ? "Study time remaining" : "Group session remaining")

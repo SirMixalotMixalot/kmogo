@@ -311,7 +311,8 @@ struct ActiveRunView: View {
         let left = run.breakEndsAt.map { $0.timeIntervalSince(now) } ?? 0
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Label(left > 0 ? "Break: \(Fmt.clock(left.rounded(.up))) left" : "Break’s over",
+                let name = run.isOnScheduledBreak ? "Break \(run.breaksTaken ?? 1) of \(run.plannedBreaks)" : "Break"
+                Label(left > 0 ? "\(name): \(Fmt.clock(left.rounded(.up))) left" : "Break’s over",
                       systemImage: left > 0 ? "cup.and.saucer.fill" : "bell.fill")
                     .font(.subheadline.bold()).monospacedDigit()
                 Text(left > 0 ? "Your selected apps are available." : "Tap Resume when you’re ready to study.")
@@ -326,7 +327,8 @@ struct ActiveRunView: View {
         }
         // iOS hides notifications while Roam is open, so a finished break is felt instead.
         // A break that lasts until the group's finish ends in the finish, not a warning.
-        .onChange(of: left <= 0) { _, over in if over, run.canExtendBreak { HapticCue.breakOver.play() } }
+        // Coming back later is silent, because the notification has already said so.
+        .onChange(of: left <= 0) { _, over in if over, left > -3, run.canExtendBreak { HapticCue.breakOver.play() } }
     }
 
     private func panel(now: Date) -> some View {
@@ -360,6 +362,12 @@ struct ActiveRunView: View {
                 Text("Shared finish time. Only your active study time earns distance.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            if run.plannedBreaks > 0, !run.isPaused {
+                Label(run.nextBreakDate.map {
+                    "Study block \((run.breaksTaken ?? 0) + 1) of \(run.plannedBreaks + 1) · break at \($0.formatted(date: .omitted, time: .shortened))"
+                } ?? "Last study block", systemImage: "timer")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             if run.isPaused {
                 breakStatus(now: now)
             } else if store.state.profile?.strictMode == true {
@@ -374,6 +382,7 @@ struct ActiveRunView: View {
                     if run.isPaused { store.resumeRun() } else { store.pauseRun() }
                 } label: {
                     Label(run.isPaused ? "Resume" : "Pause", systemImage: run.isPaused ? "play.fill" : "pause.fill")
+                        .lineLimit(1).minimumScaleFactor(0.7)
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)

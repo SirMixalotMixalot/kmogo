@@ -6,6 +6,9 @@ struct RunSetupView: View {
     @Environment(AppStore.self) private var store
     @Environment(AccountStore.self) private var account
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(PomodoroPreferences.enabledKey) private var pomodoroOn = false
+    @AppStorage(PomodoroPreferences.workKey) private var pomodoroWork = 25
+    @AppStorage(PomodoroPreferences.breakKey) private var pomodoroBreak = 5
     @State private var preset: RunPreset = .fiveK
     @State private var customMinutes: Double = 60
     @State private var camera: MapCameraPosition = .automatic
@@ -37,6 +40,7 @@ struct RunSetupView: View {
                             Label("This session finishes the remaining \(Fmt.km(km, digits: 1)) km to \(leg.to.name). Choose a new city afterward to keep going.", systemImage: "flag.checkered")
                                 .font(.callout).foregroundStyle(.secondary)
                         }
+                        PomodoroOptions(duration: store.durationFor(km: km))
                         AppBlockingView()
                         startButtons
                     }
@@ -174,7 +178,7 @@ struct RunSetupView: View {
 
     private var startButtons: some View {
         VStack(spacing: 12) {
-            Button { store.startRun(km: km) } label: {
+            Button { store.startRun(km: km, pomodoro: pomodoroOn ? Pomodoro(workMinutes: pomodoroWork, breakMinutes: pomodoroBreak) : nil) } label: {
                 VStack(spacing: 4) {
                     Text("Start study run")
                     Text("\(Fmt.duration(store.durationFor(km: km))) of study · \(Fmt.km(km, digits: 1)) virtual km")

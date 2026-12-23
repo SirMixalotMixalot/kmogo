@@ -115,6 +115,8 @@ struct RunRecord: Codable, Hashable, Identifiable {
     /// Private, optional self-reflection; independent of timer completion.
     var studyGoal: String?
     var goalOutcome: StudyGoalOutcome?
+    var pomodoro: Pomodoro?
+    var breaksTaken: Int?
 
     var duration: TimeInterval { endDate.timeIntervalSince(startDate) }
     var isGroup: Bool { groupHost != nil }
@@ -160,6 +162,11 @@ struct ActiveRun: Codable, Equatable {
     var pausedDuration: TimeInterval?
     /// How long the current break was meant to last. Missing means the usual five minutes.
     var breakLength: TimeInterval?
+    /// Solo runs only. Blocks already followed by a break are counted in `breaksTaken`.
+    var pomodoro: Pomodoro?
+    var breaksTaken: Int?
+    /// Set while on a break that Pomodoro scheduled, rather than one the person chose.
+    var breakIsScheduled: Bool?
 
     static let defaultBreak: TimeInterval = 5 * 60
     /// When the current break is due to end. The run stays paused until the person resumes it,
@@ -185,7 +192,7 @@ struct ActiveRun: Codable, Equatable {
 
     func elapsed(at now: Date) -> TimeInterval {
         let end = min(now, group?.end ?? now)
-        let creditedThrough = min(pausedAt ?? end, end)
+        let creditedThrough = min(pausedAt ?? nextBreakDate ?? end, end)
         return min(duration, max(0, (creditedThrough.timeIntervalSince(startDate) - totalPausedDuration) * max(warp, 1)))
     }
 
