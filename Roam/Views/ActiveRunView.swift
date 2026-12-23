@@ -311,7 +311,8 @@ struct ActiveRunView: View {
         let left = run.breakEndsAt.map { $0.timeIntervalSince(now) } ?? 0
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Label(left > 0 ? "Break: \(Fmt.clock(left.rounded(.up))) left" : "Break’s over",
+                let name = run.isOnScheduledBreak ? "Break \(run.breaksTaken ?? 1) of \(run.plannedBreaks)" : "Break"
+                Label(left > 0 ? "\(name): \(Fmt.clock(left.rounded(.up))) left" : "Break’s over",
                       systemImage: left > 0 ? "cup.and.saucer.fill" : "bell.fill")
                     .font(.subheadline.bold()).monospacedDigit()
                 Text(left > 0 ? "Your selected apps are available." : "Tap Resume when you’re ready to study.")
@@ -358,6 +359,12 @@ struct ActiveRunView: View {
             }
             if let group = run.group, !group.isSocial {
                 Text("Shared finish time. Only your active study time earns distance.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if run.plannedBreaks > 0, !run.isPaused {
+                Label(run.nextBreakDate.map {
+                    "Study block \((run.breaksTaken ?? 0) + 1) of \(run.plannedBreaks + 1) · break at \($0.formatted(date: .omitted, time: .shortened))"
+                } ?? "Last study block", systemImage: "timer")
                     .font(.caption).foregroundStyle(.secondary)
             }
             if run.isPaused {
