@@ -67,6 +67,11 @@ struct FriendsView: View {
                             Text("Shares your virtual map position, study time, virtual distance and collected-city passport with accepted friends. Your session history and study goals stay private. Updates while Roam is open.")
                         }
                     }
+                    if account.weeklyBoardProblem != .unavailable {
+                        Section {
+                            NavigationLink { WeeklyBoardView() } label: { WeeklyBoardRow(board: account.weeklyBoard) }
+                        }
+                    }
                     if let onOpenJourney {
                         Section {
                             Button(action: onOpenJourney) {
@@ -100,8 +105,8 @@ struct FriendsView: View {
                     }
                 }
             }
-            .refreshable { await account.refresh(store: store) }
-            .task { await account.refresh(store: store) }
+            .refreshable { await refresh() }
+            .task { await refresh() }
             .sheet(isPresented: $showUsernameEditor) { UsernameEditorView() }
             .confirmationDialog("Remove this friend or request?", isPresented: $confirmRemoval,
                                 titleVisibility: .visible) {
@@ -112,6 +117,11 @@ struct FriendsView: View {
                 }
             }
         }
+    }
+
+    private func refresh() async {
+        await account.refresh(store: store)
+        await account.refreshWeeklyBoard(store: store, reload: true)
     }
 
     private func friendRow(_ friend: RoamFriend) -> some View {

@@ -278,24 +278,7 @@ final class PasswordRecoveryTests: XCTestCase {
         XCTAssertFalse((try body(of: request)["code_verifier"] as? String ?? "").isEmpty)
     }
 
-    private func body(of request: URLRequest) throws -> [String: Any] {
-        var data = request.httpBody
-        if data == nil, let stream = request.httpBodyStream {
-            stream.open()
-            defer { stream.close() }
-            var bytes = [UInt8](repeating: 0, count: 1024)
-            var result = Data()
-            while stream.hasBytesAvailable {
-                let count = stream.read(&bytes, maxLength: bytes.count)
-                guard count > 0 else { break }
-                result.append(contentsOf: bytes.prefix(count))
-            }
-            data = result
-        }
-        return try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(data)) as? [String: Any])
-    }
-
-    private static let user: [String: Any] = [
+    static let user: [String: Any] = [
         "id": "00000000-0000-4000-8000-000000000123", "aud": "authenticated",
         "role": "authenticated", "email": "runner@example.com", "app_metadata": [:],
         "user_metadata": [:], "created_at": "2026-01-01T00:00:00Z",
@@ -303,7 +286,7 @@ final class PasswordRecoveryTests: XCTestCase {
     ]
 }
 
-private final class RecoveryMemoryStorage: AuthLocalStorage, @unchecked Sendable {
+final class RecoveryMemoryStorage: AuthLocalStorage, @unchecked Sendable {
     private let lock = NSLock()
     private var values: [String: Data] = [:]
     func store(key: String, value: Data) throws { lock.withLock { values[key] = value } }
@@ -311,7 +294,7 @@ private final class RecoveryMemoryStorage: AuthLocalStorage, @unchecked Sendable
     func remove(key: String) throws { lock.withLock { values[key] = nil } }
 }
 
-private final class RecoveryHTTPStub: URLProtocol, @unchecked Sendable {
+final class RecoveryHTTPStub: URLProtocol, @unchecked Sendable {
     static let state = State()
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -343,4 +326,21 @@ private final class RecoveryHTTPStub: URLProtocol, @unchecked Sendable {
             }
         }
     }
+}
+
+func body(of request: URLRequest) throws -> [String: Any] {
+    var data = request.httpBody
+    if data == nil, let stream = request.httpBodyStream {
+        stream.open()
+        defer { stream.close() }
+        var bytes = [UInt8](repeating: 0, count: 1024)
+        var result = Data()
+        while stream.hasBytesAvailable {
+            let count = stream.read(&bytes, maxLength: bytes.count)
+            guard count > 0 else { break }
+            result.append(contentsOf: bytes.prefix(count))
+        }
+        data = result
+    }
+    return try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(data)) as? [String: Any])
 }
