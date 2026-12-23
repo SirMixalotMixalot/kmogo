@@ -12,6 +12,10 @@ final class AccountStore {
     private(set) var weeklyBoard: WeeklyBoard?
     /// Kept apart from `errorMessage`: the board must never get in the way of friends or progress.
     private(set) var weeklyBoardProblem: WeeklyBoardProblem?
+    /// The board of everyone in Roam who chose to join it. Loaded only while it's on screen, and not
+    /// kept in step with `weeklyBoard`: either can fail without affecting the other.
+    private(set) var everyoneBoard: WeeklyBoard?
+    private(set) var everyoneProblem: WeeklyBoardProblem?
     private(set) var isRestoring = true
     private(set) var isBusy = false
     private(set) var isOpeningRecoveryLink = false
@@ -34,6 +38,8 @@ final class AccountStore {
     @ObservationIgnored private var boardNeedsReload = false
     /// Changes when someone joins, leaves or switches account, so an older response is dropped.
     @ObservationIgnored private var boardVersion = 0
+    /// The same for Everyone, and also changed by each load, so only the latest answer is shown.
+    @ObservationIgnored private var everyoneVersion = 0
     /// The last study time sent, and the minutes the server showed for this person afterwards. Those can
     /// be higher (another device) or lower (trimmed), so they're compared with the board, not with ours.
     @ObservationIgnored private var lastReport: (sent: WeeklyStudyReport, shown: Int)?
@@ -76,6 +82,7 @@ final class AccountStore {
                 profile = nil
                 friends = []
                 replaceWeeklyBoard(nil)
+                replaceEveryoneBoard(nil)
                 journeyError = error.localizedDescription
                 isRestoring = false
                 throw error
@@ -85,6 +92,7 @@ final class AccountStore {
             friends = []
             lastSnapshot = nil
             replaceWeeklyBoard(nil)
+            replaceEveryoneBoard(nil)
         }
         session = nextSession
         if nextSession == nil {
@@ -361,6 +369,8 @@ final class AccountStore {
             }
             guard session?.user.id == userID else { return }
             replaceWeeklyBoard(board)
+            // Leaving this board leaves Everyone too, so the same empty answer describes both.
+            if !joined { replaceEveryoneBoard(board) }
             await refreshWeeklyBoard(store: store)
         }
     }
@@ -370,6 +380,95 @@ final class AccountStore {
         weeklyBoard = board
         weeklyBoardProblem = nil
         lastReport = nil
+    }
+
+    /// Call only when Everyone is on screen or pulled to refresh.
+    func refreshEveryoneBoard(store: AppStore) async {
+        // Its own task, so a screen closing or redrawing can't leave it half loaded.
+        await Task {
+            // Study time is reported through the friends board. Send any that is waiting first.
+            await refreshWeeklyBoard(store: store)
+            await loadEveryoneBoard()
+        }.value
+    }
+
+    private func loadEveryoneBoard() async {
+        guard session != nil else { return }
+        everyoneVersion += 1
+        let version = everyoneVersion
+        do {
+            let latest: WeeklyBoard = try await client.rpc("roam_weekly_everyone").execute().value
+            guard version == everyoneVersion else { return }
+            everyoneBoard = latest
+            everyoneProblem = nil
+        } catch {
+            guard version == everyoneVersion else { return }
+            Diagnostics.record(.weeklyBoard, error)
+            everyoneProblem = DiagnosticReason(error) == .backendMismatch ? .unavailable : .failed
+        }
+    }
+
+    /// Joining Everyone also joins the friends board. Leaving it doesn't leave that one.
+    @discardableResult
+    func setEveryoneBoard(joined: Bool, store: AppStore) async -> Bool {
+        await changeEveryoneBoard(store: store) { userID in
+            try await client.rpc("roam_set_weekly_everyone",
+                params: WeeklyBoardChoice(p_user_id: userID, p_joined: joined)).execute().value
+        } refused: { $0.code == "P0001" ? .removedFromEveryone : .weeklyBoardFailed }
+        done: {
+            guard joined else { return }
+            // Reports this week's time, which Everyone then shows.
+            await refreshWeeklyBoard(store: store, reload: true)
+            await loadEveryoneBoard()
+        }
+    }
+
+    /// Hides this person and the signed-in one from each other on Everyone. Friendship isn't affected.
+    @discardableResult
+    func hideAndReport(_ entry: WeeklyBoard.Entry, store: AppStore) async -> Bool {
+        await changeEveryoneBoard(store: store) { _ in
+            try await client.rpc("roam_hide_and_report", params: ["p_user_id": entry.id.uuidString]).execute().value
+        } refused: {
+            switch $0.code {
+            case "P0001": .tooManyReports
+            case "22023": .notOnEveryone
+            default: .weeklyBoardFailed
+            }
+        } done: {
+            notice = "Reported. You and \(entry.publicName) no longer see each other on Everyone."
+        }
+    }
+
+    private func changeEveryoneBoard(store: AppStore, _ change: (UUID) async throws -> WeeklyBoard,
+                                     refused: (PostgrestError) -> AccountError, done: () async -> Void) async -> Bool {
+        await perform(.weeklyBoard) {
+            guard let userID = session?.user.id else { throw AccountError.signInRequired }
+            everyoneVersion += 1
+            let board: WeeklyBoard
+            do {
+                board = try await change(userID)
+            } catch {
+                guard session?.user.id == userID else { throw error }
+                guard let refusal = error as? PostgrestError else {
+                    // The answer was lost, so nobody here knows which way it went. Ask again
+                    // instead of still showing the old choice.
+                    replaceEveryoneBoard(nil)
+                    everyoneProblem = .failed
+                    throw error
+                }
+                Diagnostics.record(.weeklyBoard, refusal)
+                throw refused(refusal)
+            }
+            guard session?.user.id == userID else { return }
+            replaceEveryoneBoard(board)
+            await done()
+        }
+    }
+
+    private func replaceEveryoneBoard(_ board: WeeklyBoard?) {
+        everyoneVersion += 1
+        everyoneBoard = board
+        everyoneProblem = nil
     }
 
     func setSharing(_ enabled: Bool, store: AppStore) async {
@@ -532,6 +631,7 @@ final class AccountStore {
         case profileUnavailable, invalidInvite, requestChanged
         case emailRequired, recoveryRequired, passwordTooShort, passwordMismatch
         case signInRequired, invalidUsername, usernameTaken, weeklyBoardFailed
+        case removedFromEveryone, notOnEveryone, tooManyReports
 
         var errorDescription: String? {
             switch self {
@@ -546,6 +646,9 @@ final class AccountStore {
             case .invalidUsername: "Use 3–20 lowercase letters, numbers, or underscores. Start with a letter or number."
             case .usernameTaken: "That username is already taken. Try another one."
             case .weeklyBoardFailed: "Couldn’t update the weekly board. Please try again."
+            case .removedFromEveryone: "This account can’t join Everyone. The friends board still works."
+            case .notOnEveryone: "They’re no longer on Everyone. Pull down to refresh."
+            case .tooManyReports: "You’ve reported a lot of people today. Try again tomorrow."
             }
         }
     }

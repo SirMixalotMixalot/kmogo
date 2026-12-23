@@ -8,6 +8,7 @@ RPC. The function runs as its owner, so the app never ships an admin key. It onl
 touches the caller's own rows:
 
 - every friendship where the caller is the requester or recipient
+- the weekly board entry, reports by or about the caller on Everyone, and any removal from it
 - their `roam_progress` and `roam_profiles` rows (including the username)
 - their `auth.users` row, which cascades identities, sessions and refresh tokens
 

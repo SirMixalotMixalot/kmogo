@@ -22,7 +22,7 @@ Roam is an iOS study timer where each study session is a virtual run on a real m
 - **Runner icons and photo.** Settings → Your runner offers eight icons or a photo. Roam does not upload the photo.
 - **Five-minute breaks.** Pause starts a five-minute break, and **+5 min** extends it. No study time is logged until you tap Resume. See [pause and resume](docs/pause-resume.md).
 - **Pomodoro.** Optional automatic breaks for solo runs, 25/5 by default. Study blocks are 10 to 90 minutes and breaks 5 to 30. Tap Resume after each break. Pausing in the last minute of a block starts its break.
-- **Weekly board.** An opt-in ranking of this week's study time among friends who joined. See [weekly board](docs/weekly-board.md).
+- **Weekly board.** An opt-in ranking of this week's study time among friends who joined, and a separate opt-in one for everyone in Roam. See [weekly board](docs/weekly-board.md).
 - **Diagnostics.** Failures and crash notes are kept on the device. Account → Share diagnostics shows them. See [diagnostics](docs/diagnostics.md).
 - **Share cards.** 1080×1920 PNGs that lead with study time, then virtual distance and a city stamp. Styles are Route, Map and Sticker (transparent). Share, copy or save to Files.
 - **Run summary.** A map of the session's route sits behind it when the map can be loaded.
