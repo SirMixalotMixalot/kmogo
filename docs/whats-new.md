@@ -79,11 +79,12 @@ For people who use the app. This covers a large batch of work: what changed, and
 
 - The iPhone app crashed as soon as it opened on a Mac. The cause was the system's plus/minus control, so on a Mac Roam now draws its own.
 
+## Crash fix
+
+- Fixed a crash in Apple's map code when a map closed just after it appeared. It could happen on the timer screen.
+
 ## What hasn't been tried on a real phone yet
 
 - **The time-lapse camera.** So far it has only run with a drawn demo picture in the simulator.
 - **The whole app on a Mac.**
 
-## Needs switching on
-
-The **Everyone** board needs database migration `202612230002` applied. Until then the app shows the friends board only. See [weekly board](weekly-board.md).

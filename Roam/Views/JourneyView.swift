@@ -71,6 +71,7 @@ struct JourneyView: View {
             }
         }
         .mapStyle(.standard(elevation: .realistic, pointsOfInterest: .excludingAll))
+        .keepsMapUntilSettled()
         .id(store.state.currentLeg?.id) // re-fit the camera when the leg changes
     }
 
