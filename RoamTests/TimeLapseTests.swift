@@ -498,7 +498,7 @@ final class TimeLapseTests: XCTestCase {
         await recorder.start()
         await study(seconds: 300)
         recorder.scenePhaseChanged(to: .inactive)
-        try await Task.sleep(for: .milliseconds(500))
+        try await Task.sleep(for: .seconds(2)) // Time to save what there is.
         source = Source()
         makeRecorder()
         follow()
@@ -518,7 +518,7 @@ final class TimeLapseTests: XCTestCase {
         await recorder.start()
         await study(seconds: 300)
         recorder.scenePhaseChanged(to: .inactive)
-        try await Task.sleep(for: .milliseconds(500))
+        try await Task.sleep(for: .seconds(2)) // Time to save what there is.
         makeRecorder()
         now += 7200
         store.tick()
@@ -749,7 +749,7 @@ final class TimeLapseTests: XCTestCase {
         let original = TimeLapseRecorder.shared
         TimeLapseRecorder.shared = recorder
         defer { TimeLapseRecorder.shared = original }
-        store.startRun(km: 5, studyGoal: "Finish chapter four") // 15 seconds of real time.
+        store.startRun(km: 40, studyGoal: "Finish chapter four") // Two minutes of real time, so it can't end early.
         follow()
         let run = try XCTUnwrap(store.state.activeRun)
         try await attach("intro", TimeLapseIntro(recorder: recorder))

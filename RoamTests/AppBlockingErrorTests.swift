@@ -19,13 +19,12 @@ final class AppBlockingErrorTests: XCTestCase {
         let host = try show(store)
         store.startExplore(route: [Cities.waterloo.coordinate, Cities.all[1].coordinate], km: 5)
         store.goalPromptRunID = nil
-        try await Task.sleep(for: .seconds(2))
+        try await eventually("the run opens") { host.presentedViewController?.isBeingPresented == false }
         let run = try XCTUnwrap(host.presentedViewController)
 
         AppBlocker.shared.errorMessage = "Test"
-        try await Task.sleep(for: .milliseconds(1500))
+        try await eventually("the error shows over the run") { alertTitle(over: run) == "App blocking" }
         XCTAssertTrue(host.presentedViewController === run)
-        XCTAssertEqual((run.presentedViewController as? UIAlertController)?.title, "App blocking")
     }
 
     func testAnErrorAtTheStartWaitsForTheGoalQuestion() async throws {
@@ -35,15 +34,17 @@ final class AppBlockingErrorTests: XCTestCase {
         store.startExplore(route: [Cities.waterloo.coordinate, Cities.all[1].coordinate], km: 5)
         store.goalPromptRunID = store.state.activeRun?.id
         AppBlocker.shared.errorMessage = "Test"
-        try await Task.sleep(for: .seconds(3))
+        try await eventually("the goal question shows") {
+            host.presentedViewController?.presentedViewController?.isBeingPresented == false
+        }
         let run = try XCTUnwrap(host.presentedViewController)
-        XCTAssertNotNil(run.presentedViewController)
         XCTAssertFalse(run.presentedViewController is UIAlertController)
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertFalse(run.presentedViewController is UIAlertController, "The error waits its turn")
 
         store.goalPromptRunID = nil
-        try await Task.sleep(for: .seconds(2))
+        try await eventually("the error shows after the goal question") { alertTitle(over: run) == "App blocking" }
         XCTAssertTrue(host.presentedViewController === run)
-        XCTAssertEqual((run.presentedViewController as? UIAlertController)?.title, "App blocking")
     }
 
     func testAnErrorWithNoRunStillShows() async throws {
@@ -53,8 +54,11 @@ final class AppBlockingErrorTests: XCTestCase {
         let host = try show(store)
         try await Task.sleep(for: .seconds(1))
         AppBlocker.shared.errorMessage = "Test"
-        try await Task.sleep(for: .milliseconds(1500))
-        XCTAssertEqual((host.presentedViewController as? UIAlertController)?.title, "App blocking")
+        try await eventually("the error shows") { alertTitle(over: host) == "App blocking" }
+    }
+
+    private func alertTitle(over screen: UIViewController) -> String? {
+        (screen.presentedViewController as? UIAlertController)?.title
     }
 
     private func show(_ store: AppStore) throws -> UIViewController {

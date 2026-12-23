@@ -123,15 +123,14 @@ final class RoutePreviewTests: XCTestCase {
             window.makeKeyAndVisible()
             defer { window.isHidden = true }
             try await topAlert(in: window).press("Go to Niagara Falls")
-            await fulfillment(of: [started], timeout: 3)
+            await fulfillment(of: [started], timeout: 20)
             XCTAssertTrue(store.isRouting)
             if swiped {
                 window.rootViewController?.dismiss(animated: false)
-                try await Task.sleep(for: .seconds(0.3))
             } else {
                 try pressCancel(in: XCTUnwrap(window.rootViewController?.presentedViewController?.view))
             }
-            XCTAssertFalse(store.isRouting, "Start and the city list work again without waiting for the answer")
+            try await eventually("Start and the city list work again without waiting for the answer") { !store.isRouting }
             answer?.resume(returning: .unavailable)
             try await Task.sleep(for: .seconds(0.3))
             XCTAssertNil(store.routeError, "A late failure doesn't interrupt another screen")

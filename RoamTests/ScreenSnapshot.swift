@@ -32,13 +32,26 @@ extension XCTestCase {
         return image
     }
 
+    /// Waits for a screen to change. Slow machines can take many seconds, so a fixed wait isn't reliable.
+    @MainActor
+    func eventually(_ what: String, timeout: TimeInterval = 20, file: StaticString = #filePath, line: UInt = #line,
+                    _ isTrue: () -> Bool) async throws {
+        let limit = Date().addingTimeInterval(timeout)
+        while !isTrue(), Date() < limit { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertTrue(isTrue(), "Never happened: \(what)", file: file, line: line)
+    }
+
     /// The alert showing in a hosted screen, once its animation has settled.
     @MainActor
     func topAlert(in window: UIWindow) async throws -> UIAlertController {
-        try await Task.sleep(for: .seconds(1.5))
-        var top = window.rootViewController
-        while let next = top?.presentedViewController { top = next }
-        return try XCTUnwrap(top as? UIAlertController, "No alert is showing")
+        func top() -> UIViewController? {
+            var top = window.rootViewController
+            while let next = top?.presentedViewController { top = next }
+            return top
+        }
+        try await Task.sleep(for: .seconds(1.5)) // An alert that was just answered needs time to go.
+        try await eventually("an alert is showing") { (top() as? UIAlertController)?.isBeingPresented == false }
+        return try XCTUnwrap(top() as? UIAlertController, "No alert is showing")
     }
 }
 

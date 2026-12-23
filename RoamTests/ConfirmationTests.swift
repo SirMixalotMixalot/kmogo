@@ -21,7 +21,7 @@ final class ConfirmationTests: XCTestCase {
         window.rootViewController = host
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
-        for _ in 0..<30 {
+        for _ in 0..<200 {
             var shown: UIViewController? = host
             while let current = shown {
                 if let alert = current as? UIAlertController {

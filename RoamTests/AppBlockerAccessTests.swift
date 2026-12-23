@@ -106,7 +106,7 @@ final class AppBlockerAccessTests: XCTestCase {
     }
 
     private func settle(until done: () -> Bool) async throws {
-        for _ in 0..<200 where !done() { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<2000 where !done() { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertTrue(done())
     }
 
@@ -243,11 +243,11 @@ final class AppBlockerAccessTests: XCTestCase {
     func testRunThatRunsOutBeforeTheAnswerLeavesNothingBlocked() async throws {
         let blocker = launch()
         let task = try await restore(blocker)
-        let soon = Date().addingTimeInterval(0.2)
+        let soon = Date().addingTimeInterval(1)
         screenTime.alreadyBlocking(until: soon)
         blocker.synchronize(until: soon)
         XCTAssertNotNil(screenTime.blockedUntil)
-        try await Task.sleep(for: .milliseconds(300))
+        try await Task.sleep(for: .milliseconds(1100))
         screenTime.approve()
         await task.value
         XCTAssertNil(screenTime.blockedUntil)
@@ -275,7 +275,7 @@ final class AppBlockerAccessTests: XCTestCase {
         let updated = expectation(description: "Screens reading isOn are told")
         withObservationTracking { _ = blocker.isOn } onChange: { updated.fulfill() }
         screenTime.isApproved = false
-        await fulfillment(of: [updated], timeout: 1)
+        await fulfillment(of: [updated], timeout: 10)
         XCTAssertFalse(blocker.isOn)
         XCTAssertNil(screenTime.blockedUntil)
     }

@@ -54,12 +54,16 @@ final class AppBlockingStateTests: XCTestCase {
         defer { window.isHidden = true }
         try await Task.sleep(for: .milliseconds(300))
         request.offering = true
-        try await Task.sleep(for: .milliseconds(800))
-        XCTAssertEqual((host.presentedViewController as? UIAlertController)?.title, "Offer")
+        // Nobody can press a button before its alert has finished opening.
+        try await eventually("the offer shows") {
+            guard let alert = host.presentedViewController as? UIAlertController else { return false }
+            return alert.title == "Offer" && !alert.isBeingPresented
+        }
         request.offering = false
         request.requested = true
-        try await Task.sleep(for: .milliseconds(1500))
-        XCTAssertEqual((host.presentedViewController as? UIAlertController)?.title, "Allow demo Screen Time access?")
+        try await eventually("the setup opens") {
+            (host.presentedViewController as? UIAlertController)?.title == "Allow demo Screen Time access?"
+        }
         XCTAssertFalse(request.requested)
     }
 
