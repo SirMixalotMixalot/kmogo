@@ -92,6 +92,7 @@ struct PassportView: View {
 
 struct SettingsView: View {
     @AppStorage(MotionPreferences.avatarMotionKey) private var avatarMotion = true
+    @AppStorage(HapticPreferences.enabledKey) private var haptics = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -191,6 +192,11 @@ struct SettingsView: View {
                     Text("Motion")
                 } footer: {
                     Text(reduceMotion ? "iOS Reduce Motion is on, so your avatar stays still. Your timer and journey progress normally." : "Turn off to stop your avatar bobbing and tilting during runs. iOS Reduce Motion also turns this animation off.")
+                }
+                Section {
+                    Toggle("Haptic feedback", isOn: $haptics)
+                } footer: {
+                    Text("Small taps when you start, pause, pass a kilometre or finish a run, when a break ends, and when you set a destination or take a ride.")
                 }
                 if store.cheatsAllowed { cheatSection }
                 Section {
