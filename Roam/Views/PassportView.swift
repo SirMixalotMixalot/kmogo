@@ -24,11 +24,21 @@ struct PassportView: View {
                 }
 
                 Section("Study sessions") {
+                    if !store.state.runs.isEmpty {
+                        HStack(alignment: .top) {
+                            ForEach(StudyPeriod.allCases) { period in
+                                StatTile(label: period.current,
+                                         value: StudyTotals.text(StudyTotals.current(store.state.runs, period: period, now: store.clock())))
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .accessibilityElement(children: .combine)
+                            }
+                        }
+                    }
                     NavigationLink { StudySessionsView() } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Label("View all \(store.state.runs.count) sessions", systemImage: "clock.arrow.circlepath")
                                 .font(.headline)
-                            Text("Review your history and export PNG recaps").font(.caption).foregroundStyle(.secondary)
+                            Text("Study time by day, week and month, and PNG recaps").font(.caption).foregroundStyle(.secondary)
                         }
                     }
                     ForEach(store.state.runs.sorted { $0.startDate > $1.startDate }.prefix(3)) { run in

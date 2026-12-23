@@ -16,6 +16,7 @@ struct StudySessionsView: View {
                 ContentUnavailableView("Your story starts with a session", systemImage: "clock.arrow.circlepath",
                     description: Text("Finished and ended-early study runs will appear here. Open any session to export its recap as a PNG."))
             } else {
+                Section("Study time") { StudyTotalsView(runs: store.state.runs, now: store.clock()) }
                 Section {
                     HStack {
                         StatTile(label: "Sessions", value: "\(store.state.runs.count)")
