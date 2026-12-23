@@ -50,6 +50,7 @@ struct ShareCardView: View {
             if let mapImage {
                 Image(uiImage: mapImage).resizable().scaledToFill()
                     .frame(width: Self.size.width, height: Self.size.height).clipped()
+                    .overlay(softenedLowerMap(mapImage))
                     .overlay(LinearGradient(colors: [.black.opacity(0.55), .clear, .clear, .black.opacity(0.85)],
                                             startPoint: .top, endPoint: .bottom))
             } else {
@@ -63,6 +64,25 @@ struct ShareCardView: View {
             }
         }
     }
+
+    /// Softens map labels behind the stats so they don't collide with the text. The strip along
+    /// the bottom edge stays sharp because Apple's map attribution is there and must stay readable.
+    private func softenedLowerMap(_ image: UIImage) -> some View {
+        Image(uiImage: image).resizable().scaledToFill()
+            .frame(width: Self.size.width, height: Self.size.height)
+            .blur(radius: 5, opaque: true)
+            .mask {
+                VStack(spacing: 0) {
+                    Color.clear
+                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 36)
+                    Color.black.frame(height: Self.softenedHeight - 36)
+                    Color.clear.frame(height: Self.attributionHeight)
+                }
+            }
+    }
+
+    static let softenedHeight: CGFloat = 180
+    static let attributionHeight: CGFloat = 30
 
     private var topBar: some View {
         HStack {
