@@ -122,6 +122,7 @@ struct RootView: View {
                     }
             }
         }
+        .journeyHaptics(store.hapticMoment)
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .background: store.appDidBackground()

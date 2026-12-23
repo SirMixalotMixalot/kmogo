@@ -68,7 +68,7 @@ struct ActiveRunView: View {
                 try? await Task.sleep(for: .seconds(1))
             }
         }
-        .sensoryFeedback(.impact(weight: .medium), trigger: lastWholeKm)
+        .kilometreHaptics(lastWholeKm)
         .onAppear { UIApplication.shared.isIdleTimerDisabled = !run.isPaused }
         .onChange(of: run.isPaused) { _, paused in UIApplication.shared.isIdleTimerDisabled = !paused }
         .onDisappear {
