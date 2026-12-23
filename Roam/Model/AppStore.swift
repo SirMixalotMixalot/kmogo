@@ -780,18 +780,21 @@ final class AppStore {
     // MARK: - Shop
 
     func canBuy(_ item: Transit) -> Bool {
-        guard state.activeRun == nil, let leg = state.currentLeg, !leg.isComplete else { return false }
-        return state.coins >= item.price
+        ticketBlock(item) == nil
     }
 
-    func buy(_ item: Transit) {
-        guard canBuy(item), let leg = state.currentLeg else { return }
+    @discardableResult
+    func buy(_ item: Transit) -> RideReceipt? {
+        guard canBuy(item), let leg = state.currentLeg else { return nil }
+        let stamps = state.cities.count
         let km = min(item.km ?? leg.remainingKm, leg.remainingKm)
         state.coins -= item.price
-        state.transits.insert(TransitRecord(date: clock(), kind: item, km: km, legFrom: leg.from.name,
-                                            legTo: leg.to.name,
-                                            path: leg.slice(fromKm: leg.progressKm, toKm: leg.progressKm + km)), at: 0)
+        let ride = TransitRecord(date: clock(), kind: item, km: km, legFrom: leg.from.name, legTo: leg.to.name,
+                                 path: leg.slice(fromKm: leg.progressKm, toKm: leg.progressKm + km))
+        state.transits.insert(ride, at: 0)
         advance(by: km)
+        return RideReceipt(ride: ride, newCities: state.cities.dropFirst(stamps).map(\.city),
+                           remainingKm: state.currentLeg?.remainingKm ?? 0, coinsLeft: state.coins)
     }
 
     // MARK: - Cheats 🕹️
