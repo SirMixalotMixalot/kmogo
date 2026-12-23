@@ -116,8 +116,9 @@ struct RunSummaryView: View {
         VStack(alignment: .leading, spacing: 10) {
             Label("+\(record.coins) \(record.coins == 1 ? "coin" : "coins")", systemImage: "circle.hexagongrid.fill")
                 .font(.headline)
-            if isNew, let leg = store.state.currentLeg {
-                Label("\(Fmt.km(leg.remainingKm, digits: 1)) km to \(leg.to.name)", systemImage: "flag.checkered")
+            if isNew, let leg = store.state.currentLeg,
+               let forecast = JourneyForecast.line(remainingKm: leg.remainingKm, to: leg.to.name, pace: store.pace, runs: store.state.runs) {
+                Label(forecast, systemImage: "flag.checkered")
             }
             if record.endedByStrictMode == true {
                 Label("Strict mode ended this run because you were away from Roam for over a minute. Your study time up to then is saved.",
