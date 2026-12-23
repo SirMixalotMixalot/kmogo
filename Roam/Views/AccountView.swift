@@ -145,6 +145,11 @@ struct AccountView: View {
             }
             AccountFeedback()
             if account.isBusy { ProgressView().frame(maxWidth: .infinity) }
+            Section {
+                DiagnosticsButton()
+            } footer: {
+                Text("Something not working? Review a short list of recent problems and send it to the Roam team yourself.")
+            }
         }
         .navigationTitle("Account")
         .navigationBarTitleDisplayMode(.inline)

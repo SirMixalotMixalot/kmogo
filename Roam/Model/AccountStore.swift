@@ -37,6 +37,8 @@ final class AccountStore {
         defer { observing = false }
         for await (event, currentSession) in client.auth.authStateChanges {
             guard !Task.isCancelled else { return }
+            // Signed out by the server, not by this person.
+            if event == .signedOut, session != nil, !isBusy { Diagnostics.record(.session, .sessionEnded) }
             do {
                 if event == .passwordRecovery, currentSession != nil {
                     isRecoveringPassword = true
@@ -58,6 +60,7 @@ final class AccountStore {
             do {
                 try store.useAccount(nextSession?.user.id, importGuestProgress: importGuestProgress)
             } catch {
+                Diagnostics.record(.openJourney, error)
                 session = nextSession
                 profile = nil
                 friends = []
@@ -88,7 +91,7 @@ final class AccountStore {
 
     @discardableResult
     func signIn(email: String, password: String, importJourney: Bool, store: AppStore) async -> Bool {
-        await perform(failureTitle: "Couldn’t sign in") {
+        await perform(.signIn, failureTitle: "Couldn’t sign in") {
             importGuestProgress = importJourney
             let result = try await client.auth.signIn(email: email, password: password)
             try apply(result, store: store)
@@ -98,7 +101,7 @@ final class AccountStore {
 
     @discardableResult
     func signUp(email: String, password: String, username: String, importJourney: Bool, store: AppStore) async -> Bool {
-        await perform(failureTitle: "Couldn’t create account") {
+        await perform(.signUp, failureTitle: "Couldn’t create account") {
             let handle = RoamUsername.normalized(username)
             guard RoamUsername.isValid(handle) else { throw AccountError.invalidUsername }
             let available: Bool = try await client.rpc("roam_username_available", params: ["p_username": handle]).execute().value
@@ -121,7 +124,7 @@ final class AccountStore {
     @discardableResult
     func resendConfirmation(email: String) async -> Bool {
         let wasNeeded = needsEmailConfirmation
-        let sent = await perform {
+        let sent = await perform(.resendConfirmation) {
             let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !address.isEmpty else { throw AccountError.emailRequired }
             try await client.auth.resend(email: address, type: .signup)
@@ -134,7 +137,7 @@ final class AccountStore {
     }
 
     func signOut(store: AppStore) async {
-        await perform {
+        await perform(.signOut) {
             try await client.auth.signOut(scope: .local)
             try apply(nil, store: store)
         }
@@ -144,7 +147,7 @@ final class AccountStore {
     /// that account's journey from this device. The guest journey is left untouched.
     @discardableResult
     func deleteAccount(store: AppStore) async -> Bool {
-        await perform {
+        await perform(.deleteAccount) {
             guard let userID = session?.user.id else { throw AccountError.signInRequired }
             try await client.rpc("roam_delete_account").execute()
             // The server already revoked every session; a failed logout call must not block cleanup.
@@ -157,7 +160,7 @@ final class AccountStore {
 
     @discardableResult
     func requestPasswordReset(email: String) async -> Bool {
-        await perform {
+        await perform(.requestPasswordReset) {
             let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !address.isEmpty else { throw AccountError.emailRequired }
             try await client.auth.resetPasswordForEmail(address, redirectTo: AccountRecovery.redirectURL)
@@ -180,6 +183,7 @@ final class AccountStore {
             passwordUpdated = false
             isRecoveringPassword = true
         } catch {
+            Diagnostics.record(.openResetLink, error)
             // SDK errors may include the callback URL; don't display codes or tokens in the UI.
             recoveryLinkError = "This reset link could not be verified. It may have expired, already been used, or been requested on another device. Request a new link in Roam and open it on the same iPhone."
         }
@@ -187,7 +191,7 @@ final class AccountStore {
 
     @discardableResult
     func updateRecoveredPassword(_ password: String, confirmation: String) async -> Bool {
-        await perform {
+        await perform(.updatePassword) {
             guard isRecoveringPassword, session != nil, !passwordUpdated else {
                 throw AccountError.recoveryRequired
             }
@@ -252,12 +256,13 @@ final class AccountStore {
             return
         } catch {
             guard session?.user.id == user.id else { return }
+            Diagnostics.record(.refreshAccount, error)
             errorMessage = error.localizedDescription
         }
     }
 
     func setSharing(_ enabled: Bool, store: AppStore) async {
-        await perform {
+        await perform(.updateSharing) {
             guard let userID = session?.user.id else { return }
             let updated: CloudProfile = try await client.from("roam_profiles")
                 .update(["share_progress": enabled]).eq("user_id", value: userID.uuidString)
@@ -269,7 +274,7 @@ final class AccountStore {
     }
 
     func requestFriend(code: String, store: AppStore) async {
-        await perform {
+        await perform(.friendRequest) {
             guard let inviteCode = UUID(uuidString: code.trimmingCharacters(in: .whitespacesAndNewlines)) else {
                 throw AccountError.invalidInvite
             }
@@ -281,7 +286,7 @@ final class AccountStore {
 
     @discardableResult
     func setUsername(_ value: String, store: AppStore) async -> Bool {
-        await perform {
+        await perform(.setUsername) {
             guard session != nil else { throw AccountError.signInRequired }
             let username = RoamUsername.normalized(value)
             guard RoamUsername.isValid(username) else { throw AccountError.invalidUsername }
@@ -336,7 +341,7 @@ final class AccountStore {
 
     @discardableResult
     func requestFriend(username: String, store: AppStore) async -> Bool {
-        await perform {
+        await perform(.friendRequest) {
             guard session != nil else { throw AccountError.signInRequired }
             let username = RoamUsername.normalized(username)
             guard RoamUsername.isValid(username) else { throw AccountError.invalidUsername }
@@ -353,7 +358,7 @@ final class AccountStore {
 
     @discardableResult
     func acceptFriendship(_ id: UUID, store: AppStore) async -> Bool {
-        await perform {
+        await perform(.friendRequest) {
             let accepted: Bool = try await client.rpc(
                 "roam_accept_friend", params: ["p_friendship_id": id.uuidString]
             ).execute().value
@@ -369,7 +374,7 @@ final class AccountStore {
 
     @discardableResult
     func removeFriendship(_ id: UUID, store: AppStore) async -> Bool {
-        await perform {
+        await perform(.friendRequest) {
             let removed: Bool = try await client.rpc(
                 "roam_remove_friend", params: ["p_friendship_id": id.uuidString]
             ).execute().value
@@ -380,7 +385,8 @@ final class AccountStore {
     }
 
     @discardableResult
-    private func perform(failureTitle: String? = nil, _ action: () async throws -> Void) async -> Bool {
+    private func perform(_ operation: DiagnosticOperation? = nil, failureTitle: String? = nil,
+                         _ action: () async throws -> Void) async -> Bool {
         guard !isBusy else { return false }
         isBusy = true
         errorMessage = nil
@@ -392,6 +398,8 @@ final class AccountStore {
             try await action()
             return true
         } catch {
+            // Roam's own checks, such as a mistyped password confirmation, aren't failures.
+            if let operation, !(error is AccountError) { Diagnostics.record(operation, error) }
             importGuestProgress = false
             let message = AccountMessages.message(for: error)
             needsEmailConfirmation = (error as? AuthError)?.errorCode == .emailNotConfirmed
