@@ -5,7 +5,7 @@ App Store Connect Admin access to an Individual membership does not supply devel
 ## Fastest path: Patrick signs a development build
 
 1. Open this working copy’s `Roam.xcodeproj` on Patrick’s development Mac. Check out `MP3-Roam`, which contains the app-blocking implementation.
-2. Select Patrick’s paid team for BOTH the Roam and RoamMonitor targets. Keep automatic signing enabled.
+2. Select Patrick’s paid team for the Roam, RoamMonitor and RoamWidgets targets. Keep automatic signing enabled.
 3. Enable Family Controls (development) for both identifiers:
    - `com.roamstudy.Roam`
    - `com.roamstudy.Roam.Monitor`

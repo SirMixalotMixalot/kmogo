@@ -77,4 +77,4 @@ Submit for App Review. Choose a manual or phased public release after approval i
 
 ## Deferred deliberately
 
-Observability dashboard/retention analytics, recap artwork redesign, leaderboards, NFC mode, Pomodoro phases and custom icons remain backlog work. See [the per-feature research and priority matrix](next-update-decisions.md). They are not prerequisites for correcting this release's core journey, identity and accessibility problems.
+Observability dashboard/retention analytics and NFC mode remain backlog work. Recap artwork, a friends weekly board, Pomodoro breaks and runner icons were deferred from this release and have since been added to the code. See [the per-feature research and priority matrix](next-update-decisions.md). They are not prerequisites for correcting this release's core journey, identity and accessibility problems.
