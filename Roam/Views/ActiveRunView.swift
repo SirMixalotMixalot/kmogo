@@ -468,12 +468,13 @@ struct GroupRunCreateView: View {
                                 }
                             }
                         } label: {
-                            Text(crew.isBusy ? "Creating…" : "Create group run").font(.headline).frame(maxWidth: .infinity)
+                            Text(crew.isBusy ? "Creating…" : "Create group run")
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.primaryAction).primaryActionRow()
                         .disabled(crew.isBusy)
                     } else {
                         Button("Sign in to create a crew") { showAccount = true }
+                            .buttonStyle(.primaryAction).primaryActionRow()
                         Text("Accounts give each crew member a name and their own progress.").font(.caption)
                     }
                     if let error = crew.errorMessage { Text(error).font(.caption).foregroundStyle(.secondary) }
@@ -553,8 +554,14 @@ struct LobbyView: View {
                             Text("Choose where your runner is heading").font(.headline)
                             Text("The crew shares a timer. Everyone keeps their own city journey.")
                                 .font(.subheadline).foregroundStyle(.secondary)
-                            Button("Choose my destination") { showDestination = true }
-                                .buttonStyle(.borderedProminent)
+                            // Joining comes first; this becomes the main action once that's done.
+                            if canStart {
+                                Button("Choose my destination") { showDestination = true }.buttonStyle(.primaryAction)
+                            } else {
+                                Button { showDestination = true } label: {
+                                    Text("Choose my destination").frame(maxWidth: .infinity)
+                                }.buttonStyle(.bordered).controlSize(.large)
+                            }
                         }
                     }
                     if invite.isSocial {
@@ -598,12 +605,12 @@ struct LobbyView: View {
             if let userID = account.session?.user.id {
                 Button(crew.isBusy ? "Joining…" : "Join crew") {
                     Task { await crew.join(invite, userID: userID, origin: store.crewOrigin, destination: store.crewDestination) }
-                }.buttonStyle(.borderedProminent).disabled(crew.isBusy || Date() >= invite.end)
+                }.buttonStyle(.primaryAction).disabled(crew.isBusy || Date() >= invite.end)
             } else {
                 Button("Sign in to join") {
                     crew.signInInvite = invite
                     showAccount = true
-                }.buttonStyle(.borderedProminent)
+                }.buttonStyle(.primaryAction)
             }
             if let error = crew.errorMessage { Text(error).font(.caption).foregroundStyle(.secondary) }
         }

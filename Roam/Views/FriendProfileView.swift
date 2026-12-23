@@ -49,9 +49,8 @@ struct UsernameEditorView: View {
                 if account.isBusy { ProgressView().frame(maxWidth: .infinity) }
                 Section {
                     Button(isRequired ? "Continue" : "Save username") { Task { await save() } }
-                        .font(.headline).frame(maxWidth: .infinity, minHeight: 44)
-                        .buttonStyle(.borderedProminent).disabled(!canSave)
-                        .listRowBackground(Color.clear)
+                        .buttonStyle(.primaryAction).disabled(!canSave)
+                        .primaryActionRow()
                     if isRequired {
                         Button("Sign out") { Task { await account.signOut(store: store) } }
                             .disabled(account.isBusy)
@@ -93,6 +92,7 @@ struct UsernameEditorView: View {
 struct FriendSearchView: View {
     @Environment(AccountStore.self) private var account
     @State private var search = ""
+    @State private var showAccount = false
     @State private var results: [RoamPublicProfile] = []
     @State private var loading = false
     @State private var failure: String?
@@ -102,7 +102,8 @@ struct FriendSearchView: View {
         List {
             if account.session == nil {
                 ContentUnavailableView("Sign in to find friends", systemImage: "person.crop.circle")
-                NavigationLink("Sign in or create an account") { AccountView() }
+                Button("Sign in or create an account") { showAccount = true }
+                    .buttonStyle(.primaryAction).primaryActionRow()
             } else if !RoamUsername.canSearch(query) {
                 ContentUnavailableView("Find your people", systemImage: "person.2",
                     description: Text("Enter at least 2 letters of a username. You can also open a friend’s profile link."))
@@ -132,6 +133,7 @@ struct FriendSearchView: View {
             }
         }
         .navigationTitle("Find friends")
+        .navigationDestination(isPresented: $showAccount) { AccountView() }
         .searchable(text: $search, prompt: "Search usernames")
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
@@ -163,6 +165,7 @@ struct FriendProfileView: View {
     @Environment(AppStore.self) private var store
     @Environment(AccountStore.self) private var account
     @State private var profile: RoamPublicProfile?
+    @State private var showAccount = false
     @State private var passport: FriendPassport?
     @State private var passportFailure: String?
     @State private var loadingPassport = false
@@ -177,7 +180,8 @@ struct FriendProfileView: View {
             if account.session == nil {
                 ContentUnavailableView("Meet @\(username)", systemImage: "person.crop.circle",
                     description: Text("Sign in to view this profile and add them as a friend."))
-                NavigationLink("Sign in or create an account") { AccountView() }
+                Button("Sign in or create an account") { showAccount = true }
+                    .buttonStyle(.primaryAction).primaryActionRow()
             } else if loading {
                 ProgressView("Loading profile…").frame(maxWidth: .infinity)
             } else if let failure {
@@ -232,6 +236,7 @@ struct FriendProfileView: View {
             }
         }
         .navigationTitle("Profile")
+        .navigationDestination(isPresented: $showAccount) { AccountView() }
         .navigationBarTitleDisplayMode(.inline)
         .task(id: account.session?.user.id) { await load() }
         .refreshable { await load() }
@@ -255,11 +260,13 @@ struct FriendProfileView: View {
             Button {
                 Task { await act { await account.requestFriend(username: profile.username, store: store) } }
             } label: { Label("Add friend", systemImage: "person.badge.plus") }
+            .buttonStyle(.primaryAction).listRowSeparator(.hidden)
             .disabled(account.isBusy)
         case .incoming:
             Text("Sent you a friend request").foregroundStyle(.secondary)
             if let id = profile.friendshipID {
                 Button("Accept request") { Task { await act { await account.acceptFriendship(id, store: store) } } }
+                    .buttonStyle(.primaryAction).listRowSeparator(.hidden)
                     .disabled(account.isBusy)
                 Button("Decline request", role: .destructive) { confirmRemoval = true }.disabled(account.isBusy)
             }

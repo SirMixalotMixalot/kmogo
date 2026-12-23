@@ -22,6 +22,9 @@ struct RoamApp: App {
 
 enum Theme {
     static let orange = Color(red: 1.0, green: 0.42, blue: 0.17)
+    /// Deeper orange for filled buttons, so white text on it meets the 4.5:1 contrast guideline.
+    static let action = Color(uiColor: uiAction)
+    static let uiAction = UIColor(red: 0.80, green: 0.26, blue: 0.03, alpha: 1)
     static let uiOrange = UIColor(red: 1.0, green: 0.42, blue: 0.17, alpha: 1)
     static let night = Color(red: 0.05, green: 0.06, blue: 0.09)
     static let dusk = Color(red: 0.13, green: 0.10, blue: 0.20)

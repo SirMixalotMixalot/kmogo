@@ -6,6 +6,7 @@ struct FriendsView: View {
     @Environment(AppStore.self) private var store
     @Environment(AccountStore.self) private var account
     @State private var showUsernameEditor = false
+    @State private var showAccount = false
     @State private var selectedFriend: RoamFriend?
     @State private var confirmRemoval = false
 
@@ -19,8 +20,10 @@ struct FriendsView: View {
                     Section {
                         ContentUnavailableView("Study with friends", systemImage: "person.2",
                             description: Text("Find friends by username and share your virtual journey."))
-                        NavigationLink("Sign in or create an account") { AccountView() }
-                            .font(.headline).buttonStyle(.borderedProminent)
+                    }
+                    Section {
+                        Button("Sign in or create an account") { showAccount = true }
+                            .buttonStyle(.primaryAction).primaryActionRow()
                     }
                 } else {
                     if let profile = account.profile {
@@ -35,8 +38,11 @@ struct FriendsView: View {
                                     }
                                 }
                             }
-                            Button(profile.username == nil ? "Choose a username" : "Edit username") {
-                                showUsernameEditor = true
+                            if profile.username == nil {
+                                Button("Choose a username") { showUsernameEditor = true }
+                                    .buttonStyle(.primaryAction).listRowSeparator(.hidden)
+                            } else {
+                                Button("Edit username") { showUsernameEditor = true }
                             }
                             if let username = profile.username, let link = ProfileLink(username: username) {
                                 ShareLink("Share your profile", item: link.url)
@@ -86,6 +92,7 @@ struct FriendsView: View {
                 }
             }
             .navigationTitle("Friends")
+            .navigationDestination(isPresented: $showAccount) { AccountView() }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink { AccountView() } label: {

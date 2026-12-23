@@ -47,10 +47,10 @@ struct OnboardingView: View {
                         store.completeOnboarding(name: "Runner", home: home, pace: pace)
                         Task { await Notifier.requestAuthorization() }
                     } label: {
-                        Text("Start roaming").font(.headline).frame(maxWidth: .infinity)
+                        Text("Start roaming")
                     }
-                    .buttonStyle(.borderedProminent)
-                    .listRowBackground(Color.clear)
+                    .buttonStyle(.primaryAction)
+                    .primaryActionRow()
                 }
             }
         }

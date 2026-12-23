@@ -117,10 +117,8 @@ struct AccountView: View {
                     Button(creatingAccount ? "Create account" : "Sign in") {
                         Task { await submit() }
                     }
-                    .font(.headline)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .buttonStyle(.borderedProminent)
-                    .listRowBackground(Color.clear)
+                    .buttonStyle(.primaryAction)
+                    .primaryActionRow()
                     .disabled(!canSubmit || account.isBusy || store.state.activeRun != nil)
                     if !creatingAccount, account.needsEmailConfirmation {
                         Button("Resend confirmation email") {

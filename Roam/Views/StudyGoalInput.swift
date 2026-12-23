@@ -78,8 +78,8 @@ struct StudyGoalPromptContent: View {
             Text("Want to set a goal for this session?").font(.headline)
             StudyGoalInput(text: $goal)
             Button { onFinish(goal) } label: {
-                Text("Save goal").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
-            }.buttonStyle(.borderedProminent).disabled(StudyGoal.normalized(goal) == nil)
+                Text("Save goal")
+            }.buttonStyle(.primaryAction).disabled(StudyGoal.normalized(goal) == nil)
             Button("Skip for now") { onFinish(nil) }.frame(maxWidth: .infinity, minHeight: 44)
             Text("Your timer is running. This is optional; your study time counts either way.")
                 .font(.caption).foregroundStyle(.secondary)
