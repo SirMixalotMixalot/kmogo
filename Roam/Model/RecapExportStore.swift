@@ -29,8 +29,11 @@ final class RecapExportStore {
     private(set) var isLoading = false
     private(set) var errorMessage: String?
     @ObservationIgnored private var generation = 0
-    @ObservationIgnored private var cachedMap: UIImage?
-    @ObservationIgnored private var cachedPath: [Coordinate]?
+    /// The session's map, shown behind the summary and on the Map card.
+    /// Nil while loading, when offline, or without a saved route.
+    private(set) var routeMap: UIImage?
+    @ObservationIgnored private var mapPath: [Coordinate]?
+    @ObservationIgnored private var mapTask: Task<UIImage?, Never>?
     @ObservationIgnored private let map: @MainActor ([Coordinate]) async -> UIImage?
     @ObservationIgnored private let render: @MainActor (RunRecord, ShareStyle, UIImage?) -> UIImage?
 
@@ -41,6 +44,31 @@ final class RecapExportStore {
     }) {
         self.map = map
         self.render = render
+    }
+
+    /// Returns the saved snapshot, or joins the one in progress, so the summary and the card share a single request.
+    @discardableResult
+    func loadMap(_ path: [Coordinate]) async -> UIImage? {
+        guard path.count >= 2 else { return nil }
+        if mapPath != path { clearMap() }
+        if let routeMap { return routeMap }
+        let task = mapTask ?? Task {
+            let image = await map(path)
+            guard !Task.isCancelled else { return nil }
+            routeMap = image
+            mapTask = nil
+            return image
+        }
+        mapPath = path
+        mapTask = task
+        return await task.value
+    }
+
+    private func clearMap() {
+        mapTask?.cancel()
+        mapTask = nil
+        mapPath = nil
+        routeMap = nil
     }
 
     func load(_ request: RecapRenderRequest) async {
@@ -56,15 +84,12 @@ final class RecapExportStore {
                 errorMessage = "This session has no saved route. Choose Route or Sticker to export its stats."
                 return
             }
-            mapImage = cachedPath == request.record.path ? cachedMap : nil
-            if mapImage == nil { mapImage = await map(request.record.path) }
+            mapImage = await loadMap(request.record.path)
             guard requested == generation, !Task.isCancelled else { return }
-            guard let mapImage else {
+            guard mapImage != nil else {
                 errorMessage = "The map couldn’t load. Try again, or choose Route or Sticker to export offline."
                 return
             }
-            cachedMap = mapImage
-            cachedPath = request.record.path
         }
         guard requested == generation, !Task.isCancelled else { return }
         guard let image = render(request.record, request.style, mapImage), let data = image.pngData() else {
@@ -78,8 +103,7 @@ final class RecapExportStore {
         generation += 1
         isLoading = false
         result = nil
-        cachedMap = nil
-        cachedPath = nil
+        clearMap()
     }
 
     static func filename(_ request: RecapRenderRequest) -> String {
