@@ -154,6 +154,7 @@ struct FriendSearchView: View {
             loading = false
         } catch {
             guard !Task.isCancelled, requestedQuery == query else { return }
+            Diagnostics.record(.friendSearch, error)
             failure = AccountMessages.message(for: error)
             loading = false
         }
@@ -294,6 +295,7 @@ struct FriendProfileView: View {
             if result?.relationship == .accepted { await loadPassport() }
         } catch {
             guard !Task.isCancelled else { return }
+            Diagnostics.record(.friendProfile, error)
             failure = AccountMessages.message(for: error)
             loading = false
         }
@@ -310,7 +312,10 @@ struct FriendProfileView: View {
             guard !Task.isCancelled, viewer == account.session?.user.id else { return }
             passport = result
         } catch is CancellationError { return }
-        catch { passportFailure = "Couldn’t load collected cities. Please try again." }
+        catch {
+            Diagnostics.record(.friendPassport, error)
+            passportFailure = "Couldn’t load collected cities. Please try again."
+        }
     }
 
     private func act(_ operation: () async -> Bool) async {

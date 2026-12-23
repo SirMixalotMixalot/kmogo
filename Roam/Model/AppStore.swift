@@ -79,6 +79,7 @@ final class AppStore {
            let decoded = try? JSONDecoder().decode(GameState.self, from: data) {
             state = decoded
         } else {
+            if let fileURL, FileManager.default.fileExists(atPath: fileURL.path) { Diagnostics.record(.openJourney, .unreadableData) }
             state = GameState()
         }
         reconcilePassport()
@@ -89,7 +90,7 @@ final class AppStore {
         do {
             try JSONEncoder().encode(state).write(to: fileURL, options: .atomic)
         } catch {
-            print("Roam: failed to save state: \(error)")
+            Diagnostics.record(.saveJourney, error)
         }
     }
 

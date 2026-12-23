@@ -7,7 +7,11 @@ struct RoamApp: App {
     @State private var account = AccountStore()
     @State private var crew = GroupRunStore()
 
-    static var isTesting: Bool { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil }
+    init() {
+        if !RoamApp.isTesting { Diagnostics.shared.start() }
+    }
+
+    nonisolated static var isTesting: Bool { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil }
 
     var body: some Scene {
         WindowGroup {
@@ -95,6 +99,7 @@ struct RootView: View {
                     Text(message)
                 } actions: {
                     Button("Try again") { Task { await account.retryJourney(store: store) } }
+                    DiagnosticsButton()
                 }
             } else if account.isRestoring && !RoamApp.isTesting {
                 ProgressView("Opening Roam…")
@@ -164,6 +169,7 @@ struct RootView: View {
                 Task { await account.openPasswordRecovery(url, store: store) }
                 return
             }
+            if url.host == "group", GroupInvite(url: url) == nil { Diagnostics.record(.openLink, .invalidLink) }
             guard let invite = GroupInvite(url: url), store.state.activeRun == nil,
                   store.state.profile != nil else { return }
             store.finishedRunID = nil
