@@ -9,7 +9,8 @@ enum ShareStyle: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-/// A 9:16 Strava-style card, rendered at 1080×1920 for Instagram stories.
+/// A 9:16 study recap, rendered at 1080×1920 for Instagram stories. Study time leads; the virtual
+/// journey supports it. Private goals and reflections must never be drawn here.
 struct ShareCardView: View {
     let record: RunRecord
     let style: ShareStyle
@@ -26,10 +27,9 @@ struct ShareCardView: View {
                 if !isSticker { topBar }
                 Spacer(minLength: 0)
                 if style != .map {
-                    RouteShape(points: record.path)
-                        .stroke(Theme.orange, style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
+                    RouteLine(points: record.path)
                         .shadow(color: .black.opacity(isSticker ? 0.5 : 0.3), radius: 4)
-                        .frame(height: isSticker ? 230 : 260)
+                        .frame(height: 210)
                         .padding(.horizontal, 12)
                     Spacer(minLength: 0)
                 }
@@ -50,8 +50,8 @@ struct ShareCardView: View {
             if let mapImage {
                 Image(uiImage: mapImage).resizable().scaledToFill()
                     .frame(width: Self.size.width, height: Self.size.height).clipped()
-                    .overlay(softenedLowerMap(mapImage))
-                    .overlay(LinearGradient(colors: [.black.opacity(0.55), .clear, .clear, .black.opacity(0.85)],
+                    .overlay(softenedMap(mapImage))
+                    .overlay(LinearGradient(colors: [.black.opacity(0.55), .clear, .clear, .black.opacity(0.7)],
                                             startPoint: .top, endPoint: .bottom))
             } else {
                 LinearGradient(colors: [Theme.dusk, Theme.night], startPoint: .top, endPoint: .bottom)
@@ -65,14 +65,15 @@ struct ShareCardView: View {
         }
     }
 
-    /// Softens map labels behind the stats so they don't collide with the text. The strip along
+    /// Softens map labels behind the top bar and stats so they don't collide with the text. The strip along
     /// the bottom edge stays sharp because Apple's map attribution is there and must stay readable.
-    private func softenedLowerMap(_ image: UIImage) -> some View {
+    private func softenedMap(_ image: UIImage) -> some View {
         Image(uiImage: image).resizable().scaledToFill()
             .frame(width: Self.size.width, height: Self.size.height)
-            .blur(radius: 5, opaque: true)
+            .blur(radius: 6, opaque: true)
             .mask {
                 VStack(spacing: 0) {
+                    LinearGradient(colors: [.black, .black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 76)
                     Color.clear
                     LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 36)
                     Color.black.frame(height: Self.softenedHeight - 36)
@@ -81,7 +82,7 @@ struct ShareCardView: View {
             }
     }
 
-    static let softenedHeight: CGFloat = 200
+    static let softenedHeight: CGFloat = 230
     static let attributionHeight: CGFloat = 30
 
     private var topBar: some View {
@@ -95,52 +96,114 @@ struct ShareCardView: View {
     }
 
     private var stats: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(record.isGroup ? "VIRTUAL GROUP STUDY RUN" : "VIRTUAL STUDY RUN")
-                    .font(.system(size: 12, weight: .bold)).tracking(2)
-                    .foregroundStyle(Theme.orange)
-                Text(record.routeLabel)
-                    .font(.system(size: 20, weight: .bold, design: .rounded))
-                    .lineLimit(1).minimumScaleFactor(0.6)
-                if let place = record.endPlace {
-                    Text("Now near \(place)").font(.system(size: 13, weight: .medium)).opacity(0.8)
+        VStack(alignment: .leading, spacing: 0) {
+            Text(record.isGroup ? "VIRTUAL GROUP STUDY RUN" : "VIRTUAL STUDY RUN")
+                .font(.system(size: 12, weight: .heavy, design: .rounded)).tracking(1.5)
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .background(Theme.action, in: Capsule())
+            Text(Fmt.duration(record.duration))
+                .font(.system(size: 68, weight: .black, design: .rounded))
+                .lineLimit(1).minimumScaleFactor(0.5)
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("logged study time").font(.system(size: 17, weight: .bold, design: .rounded))
+                    Text("\(Fmt.km(record.distanceKm)) virtual km")
+                        .font(.system(size: 20, weight: .heavy, design: .rounded)).padding(.top, 12)
+                    Text(record.routeLabel)
+                        .font(.system(size: 15, weight: .semibold, design: .rounded)).opacity(0.85)
+                        .lineLimit(2).minimumScaleFactor(0.7)
                 }
+                Spacer(minLength: 0)
+                CityStamp(record: record)
             }
-            HStack(alignment: .top, spacing: 18) {
-                stat("Virtual distance", Fmt.km(record.distanceKm), "km")
-                stat("Logged study time", Fmt.duration(record.duration), nil)
-                stat("Pace", Fmt.pace(record.paceSecPerKm), "/km")
-            }
-            if isSticker {
-                Wordmark(size: 15)
-            } else if record.isGroup {
-                Text("Studied together with a crew").font(.system(size: 12, weight: .medium)).opacity(0.75)
-            }
+            if isSticker { Wordmark(size: 15).padding(.top, 14) }
         }
         .shadow(color: .black.opacity(isSticker ? 0.6 : 0), radius: 3)
     }
+}
 
-    private func stat(_ label: String, _ value: String, _ unit: String?) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label.uppercased()).font(.system(size: 10, weight: .bold)).tracking(1).opacity(0.7)
-                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-            HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text(value).font(.system(size: 28, weight: .heavy, design: .rounded)).minimumScaleFactor(0.5)
-                if let unit { Text(unit).font(.system(size: 13, weight: .semibold)).opacity(0.8) }
-            }
+/// A passport-style stamp for where the virtual journey stands. It says "near" or "toward", because
+/// finishing a session doesn't always collect a city.
+struct CityStamp: View {
+    let record: RunRecord
+
+    static func text(for record: RunRecord) -> (caption: String, place: String) {
+        if let place = record.endPlace { return ("VIRTUALLY NEAR", place) }
+        return record.explore ? ("EXPLORING", record.legFrom) : ("ON THE WAY TO", record.legTo)
+    }
+
+    /// The collectable city on the stamp. Another town with the same name doesn't count.
+    static func city(for record: RunRecord) -> City? {
+        let name = text(for: record).place
+        return Cities.all.first { city in
+            guard city.name == name else { return false }
+            guard record.endPlace != nil, let end = record.path.last else { return true }
+            return Geo.distanceKm(end, city.coordinate) < 60
         }
-        .lineLimit(1)
+    }
+
+    var body: some View {
+        let text = Self.text(for: record)
+        VStack(spacing: 2) {
+            Text(text.caption).font(.system(size: 7, weight: .bold, design: .rounded)).tracking(0.5)
+            if let city = Self.city(for: record) {
+                Text(city.emoji).font(.system(size: 20))
+            } else {
+                RouteMark().frame(width: 20, height: 20)
+            }
+            Text(text.place.uppercased()).font(.system(size: 12, weight: .black, design: .rounded))
+                .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.6)
+        }
+        .padding(12)
+        .frame(width: 106, height: 106)
+        .overlay(Circle().inset(by: 5).stroke(.white.opacity(0.7), lineWidth: 1))
+        .overlay(Circle().stroke(.white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [1, 5])))
+        .rotationEffect(.degrees(-9))
     }
 }
 
 struct Wordmark: View {
     var size: CGFloat = 20
     var body: some View {
-        HStack(spacing: 5) {
-            Image(systemName: "figure.run").font(.system(size: size * 0.9, weight: .heavy))
-                .foregroundStyle(Theme.orange)
+        HStack(spacing: 6) {
+            RouteMark().frame(width: size * 1.2, height: size * 1.2)
             Text("ROAM").font(.system(size: size, weight: .black, design: .rounded)).tracking(1.5)
+        }
+    }
+}
+
+/// The winding route from the app icon.
+struct RouteMark: View {
+    var body: some View {
+        GeometryReader { proxy in
+            let side = min(proxy.size.width, proxy.size.height)
+            let start = CGPoint(x: side * 0.1, y: side * 0.88), end = CGPoint(x: side * 0.88, y: side * 0.14)
+            Path { path in
+                path.move(to: start)
+                path.addCurve(to: CGPoint(x: side * 0.5, y: side * 0.52),
+                              control1: CGPoint(x: side * 0.5, y: side * 0.92), control2: CGPoint(x: side * 0.16, y: side * 0.54))
+                path.addCurve(to: end, control1: CGPoint(x: side * 0.86, y: side * 0.5), control2: CGPoint(x: side * 0.5, y: side * 0.14))
+            }
+            .stroke(Theme.orange, style: StrokeStyle(lineWidth: side * 0.15, lineCap: .round))
+            Circle().fill(.white).frame(width: side * 0.2).position(start)
+            Circle().fill(Theme.orange).frame(width: side * 0.28).position(end)
+        }
+    }
+}
+
+/// The session's route drawn like the logo: a white start and an orange finish.
+private struct RouteLine: View {
+    let points: [Coordinate]
+
+    var body: some View {
+        GeometryReader { proxy in
+            let shape = RouteShape(points: points)
+            let line = shape.fitted(in: CGRect(origin: .zero, size: proxy.size))
+            shape.stroke(Theme.orange, style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
+            if let start = line.first, let end = line.last {
+                Circle().fill(.white).frame(width: 15).position(start)
+                Circle().fill(Theme.orange).stroke(.white, lineWidth: 3).frame(width: 20).position(end)
+            }
         }
     }
 }
@@ -151,7 +214,12 @@ struct RouteShape: Shape {
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        guard points.count >= 2 else { return path }
+        path.addLines(fitted(in: rect))
+        return path
+    }
+
+    func fitted(in rect: CGRect) -> [CGPoint] {
+        guard points.count >= 2 else { return [] }
         let mp = points.map(\.mapPoint)
         let minX = mp.map(\.x).min()!, maxX = mp.map(\.x).max()!
         let minY = mp.map(\.y).min()!, maxY = mp.map(\.y).max()!
@@ -159,9 +227,7 @@ struct RouteShape: Shape {
         let scale = min(rect.width / w, rect.height / h)
         let ox = rect.midX - (minX + w / 2 - minX) * scale
         let oy = rect.midY - (minY + h / 2 - minY) * scale
-        let cg = mp.map { CGPoint(x: ox + ($0.x - minX) * scale, y: oy + ($0.y - minY) * scale) }
-        path.addLines(cg)
-        return path
+        return mp.map { CGPoint(x: ox + ($0.x - minX) * scale, y: oy + ($0.y - minY) * scale) }
     }
 }
 

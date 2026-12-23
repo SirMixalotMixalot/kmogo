@@ -579,6 +579,8 @@ final class AppStore {
         switch run.kind {
         case .journey:
             advance(by: km)
+            // Known without a lookup, so an arrival still counts as one offline.
+            if let leg, state.currentLeg == nil { state.runs[0].endPlace = leg.to.name }
             pendingWork = Task { _ = await self.nameRun(record.id, start: nil, end: endCoordinate) }
         case .explore:
             let start = run.route.first

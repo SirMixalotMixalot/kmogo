@@ -27,6 +27,11 @@ Files get a session/date/style name. No image database, Storage bucket, upload o
 pre-rendered PNG per session is needed. A future backup can store structured
 RunRecords under owner-only access rather than storing rendered cards.
 
+Cards lead with logged study time, then virtual distance and the journey. Pace is
+left off so they don't read as fitness results. The stamp says "virtually near" or
+"on the way to" a place, never that a city was collected. Every style carries a
+"virtual study run" label, and private goals and reflections are never drawn.
+
 Map style requests a fresh [MKMapSnapshotter](https://developer.apple.com/documentation/mapkit/mkmapsnapshotter)
 image for the saved route, keeping Apple's built-in attribution. Snapshot failure
 offers retry or an offline style; it never silently shares a background without a
