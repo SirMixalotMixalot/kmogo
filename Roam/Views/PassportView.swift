@@ -167,6 +167,15 @@ struct SettingsView: View {
                         get: { store.pace },
                         set: { v in store.updateProfile { $0.paceSecPerKm = v } }))
                 }
+                Section {
+                    NavigationLink { RunnerAvatarPicker() } label: {
+                        HStack {
+                            Text("Your runner")
+                            Spacer()
+                            RunnerDot(size: 32).accessibilityHidden(true)
+                        }
+                    }
+                }
                 if store.canChangeStartCity, let start = store.state.currentCity {
                     Section {
                         NavigationLink {
