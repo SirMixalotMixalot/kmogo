@@ -38,6 +38,19 @@ final class LargeTextTests: XCTestCase {
         }
     }
 
+    func testRunScreenWithoutAGoalAndWithCheatsRendering() async throws {
+        now = Date().addingTimeInterval(-620)
+        store.redeem(code: AppStore.cheatCode)
+        store.state.cheats.warp = 1
+        store.startRun(km: 5)
+        now = Date()
+        let run = store.state.activeRun!
+        for look in SnapshotLook.allCases {
+            try await snapshot("run-no-goal", look, wait: 1.5) { dress(ActiveRunView(run: run)) }
+        }
+        try await snapshot("run-no-goal-small", size: CGSize(width: 375, height: 667), wait: 1.5) { dress(ActiveRunView(run: run)) }
+    }
+
     func testJourneyAndPassportRendering() async throws {
         for look in SnapshotLook.allCases {
             try await snapshot("journey", look, wait: 1) { dress(JourneyView()) }

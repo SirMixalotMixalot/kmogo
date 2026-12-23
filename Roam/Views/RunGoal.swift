@@ -6,24 +6,26 @@ struct RunGoalRow: View {
     let onEdit: () -> Void
 
     var body: some View {
-        Button(action: onEdit) {
-            HStack(spacing: 8) {
-                Label(goal ?? "Add goal", systemImage: "target")
-                    .lineLimit(3).multilineTextAlignment(.leading)
-                    .foregroundStyle(goal == nil ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
-                if goal != nil { Image(systemName: "pencil").foregroundStyle(.tint) }
+        if let goal {
+            Button(action: onEdit) {
+                HStack(spacing: 8) {
+                    Label(goal, systemImage: "target").lineLimit(3).multilineTextAlignment(.leading)
+                    Image(systemName: "pencil").foregroundStyle(Theme.accent)
+                }
+                .font(.subheadline)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
-            .font(.subheadline)
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            .accessibilityLabel("Goal: \(goal)")
+            .accessibilityHint("Edit your goal")
+        } else {
+            Button(action: onEdit) { Label("Add goal", systemImage: "target") }.buttonStyle(.smallAction)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(goal.map { "Goal: \($0)" } ?? "Add goal")
-        .accessibilityHint(goal == nil ? "" : "Edit your goal")
     }
 }
 
-/// Adds, changes or removes the goal of the run in progress. The timer keeps going.
+/// Adds, changes or removes the goal of the session in progress. The timer keeps going.
 struct RunGoalEditor: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -46,11 +48,12 @@ struct RunGoalEditor: View {
                         .buttonStyle(.primaryAction)
                         .disabled(StudyGoal.normalized(goal) == nil || StudyGoal.normalized(goal) == original)
                     if original != nil {
-                        Button("Remove goal", role: .destructive) { save(nil) }.frame(maxWidth: .infinity, minHeight: 44)
+                        Button("Remove goal", role: .destructive) { save(nil) }.buttonStyle(.secondaryAction)
                     }
                 }
                 .padding(24)
             }
+            .roamPage()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(original == nil ? "Add goal" : "Edit goal")
             .navigationBarTitleDisplayMode(.inline)

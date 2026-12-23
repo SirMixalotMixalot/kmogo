@@ -57,7 +57,7 @@ struct RunTimer: View {
             HStack(spacing: 6) {
                 Text(clock.caption)
                 if run.warp > 1, showsWarp {
-                    Text("⏩ \(Int(run.warp))× warp").font(.caption.bold()).foregroundStyle(Theme.orange)
+                    Text("⏩ \(Int(run.warp))× warp").font(.caption.bold()).foregroundStyle(Theme.accent)
                 }
             }
             .font(.subheadline).foregroundStyle(.secondary)

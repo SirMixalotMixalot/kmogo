@@ -16,13 +16,13 @@ struct InteractiveStreetView: View {
         NavigationStack {
             StreetViewController(scene: scene)
                 .safeAreaInset(edge: .bottom) {
-                    Text("Drag to look around. Browsing doesn’t change your run or virtual position.")
+                    Text("Drag to look around. Your timer keeps going, and you stay where you are on your route.")
                         .font(.callout).foregroundStyle(.secondary)
-                        .padding().frame(maxWidth: .infinity).background(.regularMaterial)
+                        .padding().frame(maxWidth: .infinity).background(Theme.card)
                 }
                 .navigationTitle("Look around")
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Back to run") { dismiss() } } }
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Back to session") { dismiss() } } }
         }
     }
 }
