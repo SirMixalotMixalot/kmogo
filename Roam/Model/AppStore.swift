@@ -612,7 +612,7 @@ final class AppStore {
         let stamps = collectCities(along: path, at: realEnd)
         if let stamp = stamps.last {
             arrivedCity = stamp
-            arrivalVisit = .edge
+            arrivalVisit = stamp.id == state.currentLeg?.to.id ? .edge : .onTheWay
         }
         let endCoordinate = run.coordinate(at: realEnd, track: track)
         let leg = state.currentLeg

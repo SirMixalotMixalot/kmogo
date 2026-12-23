@@ -96,6 +96,8 @@ enum CityVisit {
     case new
     /// Added to the passport from its outskirts, without arriving yet.
     case edge
+    /// Added to the passport on the way to somewhere else.
+    case onTheWay
     /// Home, or somewhere the runner has arrived before.
     case returning
     /// In the passport with no earlier arrival, usually from passing the outskirts.
@@ -105,12 +107,14 @@ enum CityVisit {
         switch self {
         case .new, .alreadyStamped: "You made it to \(city.name)!"
         case .edge: "You reached the edge of \(city.name)!"
+        case .onTheWay: "New city on your route: \(city.name)!"
         case .returning: "Welcome back to \(city.name)!"
         }
     }
 
     var passportNote: String {
         switch self {
+        case .onTheWay: "Added to your passport."
         case .new, .edge: "New city added to your passport."
         case .returning, .alreadyStamped: "Already in your passport."
         }

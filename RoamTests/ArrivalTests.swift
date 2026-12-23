@@ -68,6 +68,18 @@ final class ArrivalTests: XCTestCase {
         XCTAssertEqual(store.arrivalVisit.passportNote, "Already in your passport.")
     }
 
+    func testRunningThroughACityOnTheWayDoesNotCallItTheEdge() async {
+        let store = app()
+        let guelph = Cities.city(id: "guelph")!
+        store.routeProvider = { a, b in RouteResult(path: [a, guelph.coordinate, b], km: 100, mode: .foot) }
+        await store.setDestination(toronto)
+        run(store, km: 60)
+        XCTAssertEqual(store.arrivedCity?.id, "guelph")
+        XCTAssertEqual(store.arrivalVisit.title(guelph), "New city on your route: Guelph!")
+        XCTAssertEqual(store.arrivalVisit.passportNote, "Added to your passport.")
+        XCTAssertNotNil(store.state.currentLeg)
+    }
+
     func testAStampFromTheOutskirtsIsNotAnEarlierVisitAfterADetour() async {
         let store = app()
         await store.setDestination(toronto)
