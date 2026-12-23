@@ -221,6 +221,11 @@ struct RunFlowView: View {
             }
         }
         .animation(.default, value: store.state.activeRun == nil)
+        .sheet(isPresented: Binding(
+            get: { store.goalPromptRunID != nil && store.goalPromptRunID == store.state.activeRun?.id },
+            set: { if !$0 { store.goalPromptRunID = nil } })) {
+                if let id = store.goalPromptRunID { StudyGoalPrompt(runID: id) }
+            }
     }
 }
 
@@ -244,7 +249,7 @@ struct MainTabs: View {
                 .tabItem { Label("Shop", systemImage: "ticket.fill") }.tag(2)
             PassportView()
                 .tabItem { Label("Passport", systemImage: "person.crop.square.filled.and.at.rectangle") }.tag(3)
-            FriendsView()
+            FriendsView(onOpenJourney: { tab = 1 })
                 .tabItem { Label("Friends", systemImage: "person.2.fill") }.tag(4)
         }
     }

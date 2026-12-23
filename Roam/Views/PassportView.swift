@@ -95,6 +95,8 @@ struct PassportView: View {
 }
 
 struct SettingsView: View {
+    @AppStorage(MotionPreferences.avatarMotionKey) private var avatarMotion = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var confirmReset = false
@@ -176,6 +178,13 @@ struct SettingsView: View {
                     Text("If you leave Roam for more than a minute during a run, your runner stops and the run ends.")
                 }
                 Section("App blocking") { AppBlockingView() }
+                Section {
+                    Toggle("Animate running avatar", isOn: $avatarMotion)
+                } header: {
+                    Text("Motion")
+                } footer: {
+                    Text(reduceMotion ? "iOS Reduce Motion is on, so your avatar stays still. Your timer and journey progress normally." : "Turn off to stop your avatar bobbing and tilting during runs. iOS Reduce Motion also turns this animation off.")
+                }
                 if store.cheatsAllowed { cheatSection }
                 Section {
                     Button("Reset all progress", role: .destructive) { confirmReset = true }
