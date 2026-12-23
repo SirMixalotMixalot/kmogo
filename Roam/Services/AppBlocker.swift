@@ -47,6 +47,22 @@ final class AppBlocker {
         #endif
     }
 
+    /// Screen Time access is allowed and something is chosen. Until then nothing can be blocked.
+    var isSetUp: Bool { authorized && hasSelection }
+    /// Whether runs really block apps.
+    var isOn: Bool { enabled && isSetUp }
+    var selectionSummary: String {
+        func count(_ n: Int, _ one: String, _ many: String) -> String? { n == 0 ? nil : "\(n) \(n == 1 ? one : many)" }
+        #if targetEnvironment(simulator)
+        let parts = [count(demoApps.count, "sample app", "sample apps")]
+        #else
+        let parts = [count(selection.applicationTokens.count, "app", "apps"),
+                     count(selection.categoryTokens.count, "category", "categories"),
+                     count(selection.webDomainTokens.count, "website", "websites")]
+        #endif
+        return parts.compactMap { $0 }.joined(separator: " · ") + " selected"
+    }
+
     private init() {
         enabled = BlockingPreferences.isEnabled()
         selection = UserDefaults.standard.data(forKey: "blocking.selection")

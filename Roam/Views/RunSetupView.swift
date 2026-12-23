@@ -17,6 +17,9 @@ struct RunSetupView: View {
     @State private var showDestinations = false
     @State private var showGroup = false
     @State private var pendingInvite: GroupInvite?
+    @AppStorage(BlockingPreferences.setupOfferedKey) private var blockingOffered = false
+    @State private var offerBlocking = false
+    @State private var setUpBlocking = false
 
     private var requestedKm: Double { preset.km(pace: store.pace, customMinutes: customMinutes) }
     private var leg: Leg? { store.state.currentLeg }
@@ -42,7 +45,7 @@ struct RunSetupView: View {
                                 .font(.callout).foregroundStyle(.secondary)
                         }
                         PomodoroOptions(duration: store.durationFor(km: km))
-                        AppBlockingView()
+                        AppBlockingView(setupRequested: $setUpBlocking)
                         groupButton
                     }
                 }
@@ -67,6 +70,12 @@ struct RunSetupView: View {
                 set: { if !$0 { store.routeError = nil } })) {
                     Button("OK", role: .cancel) { store.routeError = nil }
                 } message: { Text(store.routeError ?? "") }
+            .alert("App blocking is off", isPresented: $offerBlocking) {
+                Button("Start without blocking") { startNow() }
+                Button("Set up") { setUpBlocking = true }
+            } message: {
+                Text("Choose apps to block while you study, or start now. You can set it up later here or in Settings.")
+            }
         }
     }
 
@@ -185,9 +194,23 @@ struct RunSetupView: View {
             .accessibilityValue(p == preset ? "Selected" : "")
     }
 
+    private func start() {
+        let blocker = AppBlocker.shared
+        if BlockingPreferences.offersSetup(enabled: blocker.enabled, isSetUp: blocker.isSetUp, alreadyOffered: blockingOffered) {
+            blockingOffered = true
+            offerBlocking = true
+        } else {
+            startNow()
+        }
+    }
+
+    private func startNow() {
+        store.startRun(km: km, pomodoro: pomodoroOn ? Pomodoro(workMinutes: pomodoroWork, breakMinutes: pomodoroBreak) : nil)
+    }
+
     /// Always on screen above the tab bar, so starting never needs a scroll.
     private var startBar: some View {
-        Button { store.startRun(km: km, pomodoro: pomodoroOn ? Pomodoro(workMinutes: pomodoroWork, breakMinutes: pomodoroBreak) : nil) } label: {
+        Button { start() } label: {
             VStack(spacing: 4) {
                 Text("Start study run")
                 Text("\(Fmt.duration(store.durationFor(km: km))) of study · \(Fmt.km(km, digits: 1)) virtual km")

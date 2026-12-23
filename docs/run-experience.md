@@ -47,8 +47,8 @@ MapKit images remain visible, preserving any built-in attribution.
 
 App blocking defaults to enabled when the preference is absent. Explicit saved
 opt-outs remain respected. Apple Screen Time permission and an opaque app/category
-selection are still required; the setup control clearly reports this state and
-opens the permission/picker flow. Roam cannot silently grant permission or select
+selection are still required. Until both are done the control says blocking is off
+and opens the permission/picker flow, and the first solo Start offers setup once. Roam cannot silently grant permission or select
 installed apps by their names. Existing scheduled unblocking remains unchanged.
 
 ## Validation

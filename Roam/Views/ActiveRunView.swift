@@ -311,7 +311,7 @@ struct ActiveRunView: View {
     @ViewBuilder private func breakStatus(now: Date) -> some View {
         let left = run.breakEndsAt.map { $0.timeIntervalSince(now) } ?? 0
         HStack(spacing: 10) {
-            Text(left > 0 ? "Your selected apps are available." : "No study time is logged until you resume.")
+            Text(left > 0 && store.appBlocker?.isOn == true ? "Your selected apps are available." : "No study time is logged until you resume.")
                 .font(.caption).foregroundStyle(.secondary)
             Spacer(minLength: 0)
             if run.canExtendBreak {
