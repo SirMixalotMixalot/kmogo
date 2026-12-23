@@ -100,6 +100,7 @@ final class AppStore {
     func removeAccountCache(for id: UUID) {
         guard accountID != id, let url = accountFileURL(for: id) else { return }
         try? FileManager.default.removeItem(at: url)
+        TimeLapseLibrary.beside(url).removeAll(for: id)
     }
 
     private func accountFileURL(for id: UUID) -> URL? {
@@ -114,10 +115,12 @@ final class AppStore {
         let destination = id.flatMap(accountFileURL(for:)) ?? guestFileURL
 
         let nextState: GameState
+        var importedGuest: UUID?
         if let destination, FileManager.default.fileExists(atPath: destination.path) {
             nextState = try JSONDecoder().decode(GameState.self, from: Data(contentsOf: destination))
         } else if id != nil && accountID == nil && importGuestProgress {
             nextState = state
+            importedGuest = id
         } else {
             nextState = GameState()
         }
@@ -126,6 +129,7 @@ final class AppStore {
         if let destination {
             try JSONEncoder().encode(nextState).write(to: destination, options: .atomic)
         }
+        if let importedGuest, let guestFileURL { TimeLapseLibrary.beside(guestFileURL).move(from: nil, to: importedGuest) }
         pendingWork?.cancel()
         pendingWork = nil
         if notificationsEnabled { Notifier.cancel(Notifier.runIDs) }

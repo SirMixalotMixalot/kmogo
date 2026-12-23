@@ -9,7 +9,7 @@ import Supabase
 enum DiagnosticOperation: String, Codable, CaseIterable {
     case session, signIn, signUp, resendConfirmation, signOut, deleteAccount
     case requestPasswordReset, openResetLink, updatePassword
-    case openJourney, saveJourney
+    case openJourney, saveJourney, timeLapse
     case refreshAccount, updateSharing, setUsername, friendRequest, friendSearch, friendProfile, friendPassport, weeklyBoard
     case crewCreate, crewJoin, crewUpdate, crewLeave, crewHistory
     case findRoute, openLink
@@ -20,7 +20,7 @@ enum DiagnosticOperation: String, Codable, CaseIterable {
         switch self {
         case .session, .signIn, .signUp, .resendConfirmation, .signOut, .deleteAccount,
              .requestPasswordReset, .openResetLink, .updatePassword: .auth
-        case .openJourney, .saveJourney: .storage
+        case .openJourney, .saveJourney, .timeLapse: .storage
         case .refreshAccount, .updateSharing, .setUsername, .friendRequest, .friendSearch,
              .friendProfile, .friendPassport, .weeklyBoard: .sync
         case .crewCreate, .crewJoin, .crewUpdate, .crewLeave, .crewHistory: .crew

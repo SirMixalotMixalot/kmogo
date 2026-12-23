@@ -129,6 +129,7 @@ struct RootView: View {
             }
         }
         .journeyHaptics(store.hapticMoment)
+        .recordsTimeLapses(of: store)
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .background:
