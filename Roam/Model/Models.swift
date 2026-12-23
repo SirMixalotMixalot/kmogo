@@ -117,6 +117,8 @@ struct RunRecord: Codable, Hashable, Identifiable {
     var goalOutcome: StudyGoalOutcome?
     var pomodoro: Pomodoro?
     var breaksTaken: Int?
+    /// Time-warped, instantly finished and sample runs. Missing on real runs and older saves.
+    var cheated: Bool?
 
     var duration: TimeInterval { endDate.timeIntervalSince(startDate) }
     var isGroup: Bool { groupHost != nil }
@@ -165,6 +167,8 @@ struct ActiveRun: Codable, Equatable {
     /// Solo runs only. Blocks already followed by a break are counted in `breaksTaken`.
     var pomodoro: Pomodoro?
     var breaksTaken: Int?
+    /// Set while on a break that Pomodoro scheduled, rather than one the person chose.
+    var breakIsScheduled: Bool?
 
     static let defaultBreak: TimeInterval = 5 * 60
     /// When the current break is due to end. The run stays paused until the person resumes it,

@@ -37,9 +37,15 @@ extension ActiveRun {
         return startDate.addingTimeInterval(Double(taken + 1) * pomodoro.work / max(warp, 1) + totalPausedDuration)
     }
 
-    /// On the break between two blocks, rather than one the person chose to take.
-    var isOnScheduledBreak: Bool {
-        guard let pomodoro, let pausedAt, let taken = breaksTaken, taken > 0 else { return false }
-        return abs(elapsed(at: pausedAt) - Double(taken) * pomodoro.work) < 1
+    /// Study time left in the block when a pause is close enough to its end to be its break.
+    static let earlyBreak: TimeInterval = 60
+
+    /// Pausing in a block's last minute starts its break, so resuming doesn't lead straight into another.
+    func isDueForBreak(at now: Date) -> Bool {
+        guard let pomodoro, nextBreakDate != nil else { return false }
+        return Double((breaksTaken ?? 0) + 1) * pomodoro.work - elapsed(at: now) <= Self.earlyBreak
     }
+
+    /// On the break between two blocks, rather than one the person chose to take.
+    var isOnScheduledBreak: Bool { isPaused && breakIsScheduled == true }
 }

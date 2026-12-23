@@ -49,23 +49,22 @@ end;
 $$;
 
 -- Limits, at fixed times so the result doesn't depend on when this runs.
-do $$
+create function pg_temp.check_limits() returns void language plpgsql as $$
 declare
-    monday timestamptz := '2026-12-21 00:00+00';
+    monday date := '2026-12-21';
     noon timestamptz := '2026-12-21 12:00+00';
     bad text;
 begin
-    perform pg_temp.expect('Monday starts a week', public.roam_week_start(monday)::text, '2026-12-21');
+    perform pg_temp.expect('Monday starts a week', public.roam_week_start('2026-12-21 00:00+00')::text, '2026-12-21');
     perform pg_temp.expect('Sunday ends a week', public.roam_week_start('2026-12-27 23:59:59+00')::text, '2026-12-21');
     perform pg_temp.expect('Weeks follow UTC', public.roam_week_start('2026-12-20 20:00-05')::text, '2026-12-21');
     perform pg_temp.expect('Weeks cross years', public.roam_week_start('2027-01-01 12:00+00')::text, '2026-12-28');
     perform pg_temp.expect('Plausible time', public.roam_weekly_seconds(monday, 3600, noon)::text, '3600');
-    perform pg_temp.expect('Zero', public.roam_weekly_seconds(monday, 0, monday)::text, '0');
+    perform pg_temp.expect('Zero', public.roam_weekly_seconds(monday, 0, '2026-12-21 00:00+00')::text, '0');
     perform pg_temp.expect('Fast clock is trimmed', public.roam_weekly_seconds(monday, 43800, noon)::text, '43200');
     foreach bad in array array[
-        '''2026-12-21 00:00+00'', 43801', '''2026-12-21 00:00+00'', 9223372036854775807',
-        '''2026-12-21 00:00+00'', -1', '''2026-12-21 00:00+00'', null',
-        '''2026-12-14 00:00+00'', 60', '''2026-12-28 00:00+00'', 60', '''2026-12-21 01:00+00'', 60', 'null, 60'] loop
+        '''2026-12-21'', 43801', '''2026-12-21'', 9223372036854775807', '''2026-12-21'', -1', '''2026-12-21'', null',
+        '''2026-12-14'', 60', '''2026-12-28'', 60', '''2026-12-22'', 60', 'null, 60'] loop
         if not pg_temp.refused(format('select public.roam_weekly_seconds(%s, ''2026-12-21 12:00+00'')', bad), '22023') then
             raise exception 'Impossible report accepted: %', bad;
         end if;
@@ -73,7 +72,7 @@ begin
 end;
 $$;
 
-do $$
+create function pg_temp.check_board() returns void language plpgsql as $$
 declare
     alice uuid := '60000000-0000-4000-8000-000000000001';
     bob uuid := '60000000-0000-4000-8000-000000000002';
@@ -81,18 +80,17 @@ declare
     dan uuid := '60000000-0000-4000-8000-000000000004';
     eve uuid := '60000000-0000-4000-8000-000000000005';
     this_week date := public.roam_week_start(now());
-    week_starts_at timestamptz := this_week::timestamp at time zone 'UTC';
-    elapsed integer := floor(extract(epoch from now() - week_starts_at));
+    elapsed integer := floor(extract(epoch from (now() at time zone 'UTC') - this_week::timestamp));
     board jsonb;
     person uuid;
     call text;
 begin
-    foreach call in array array['public.roam_weekly_board()', 'public.roam_set_weekly_board(boolean)',
-        'public.roam_report_weekly_study(timestamptz,bigint)', 'public.roam_week_start(timestamptz)',
-        'public.roam_weekly_seconds(timestamptz,bigint,timestamptz)'] loop
+    foreach call in array array['public.roam_weekly_board()', 'public.roam_set_weekly_board(uuid,boolean)',
+        'public.roam_report_weekly_study(uuid,date,bigint)', 'public.roam_week_start(timestamptz)',
+        'public.roam_weekly_seconds(date,bigint,timestamptz)'] loop
         if has_function_privilege('anon', call, 'execute') then raise exception 'Anonymous access to %', call; end if;
     end loop;
-    if has_function_privilege('authenticated', 'public.roam_weekly_seconds(timestamptz,bigint,timestamptz)', 'execute') then
+    if has_function_privilege('authenticated', 'public.roam_weekly_seconds(date,bigint,timestamptz)', 'execute') then
         raise exception 'Internal check is callable';
     end if;
 
@@ -100,8 +98,8 @@ begin
     execute 'set local role authenticated';
     perform set_config('request.jwt.claim.sub', '', true);
     if not pg_temp.refused('select public.roam_weekly_board()', '42501')
-        or not pg_temp.refused('select public.roam_set_weekly_board(true)', '42501')
-        or not pg_temp.refused('select public.roam_report_weekly_study(now(), 0)', '42501') then
+        or not pg_temp.refused('select public.roam_set_weekly_board(null, true)', '42501')
+        or not pg_temp.refused(format('select public.roam_report_weekly_study(null, %L, 0)', this_week), '42501') then
         raise exception 'Signed-out access allowed';
     end if;
 
@@ -109,11 +107,10 @@ begin
     perform set_config('request.jwt.claim.sub', alice::text, true);
     board := public.roam_weekly_board();
     perform pg_temp.expect('Off by default', board ->> 'joined', 'false');
-    if (board ->> 'week_starts_at')::timestamptz <> week_starts_at
-        or (board ->> 'resets_at')::timestamptz <> week_starts_at + interval '7 days' then
-        raise exception 'Wrong period: %', board;
-    end if;
-    board := public.roam_report_weekly_study(week_starts_at, elapsed);
+    -- The app reads these as UTC and ignores any offset, so the text itself must be UTC.
+    perform pg_temp.expect('Start', board ->> 'week_starts_at', to_char(this_week, 'YYYY-MM-DD') || 'T00:00:00+00:00');
+    perform pg_temp.expect('Reset', board ->> 'resets_at', to_char(this_week + 7, 'YYYY-MM-DD') || 'T00:00:00+00:00');
+    board := public.roam_report_weekly_study(alice, this_week, elapsed);
     perform pg_temp.expect('A report does not join', board ->> 'joined', 'false');
 
     -- Clients can't touch the table directly.
@@ -123,29 +120,39 @@ begin
     end if;
 
     -- Joining shows yourself, unranked until you have a minute. Joining twice is harmless.
-    board := public.roam_set_weekly_board(true);
-    board := public.roam_set_weekly_board(true);
+    board := public.roam_set_weekly_board(alice, true);
+    board := public.roam_set_weekly_board(alice, true);
     perform pg_temp.expect('Just joined', pg_temp.standing(board), 'alice - 0');
 
     -- The report RPC applies the limits and keeps the highest value this week.
-    board := public.roam_report_weekly_study(week_starts_at, elapsed + 300);
-    board := public.roam_report_weekly_study(week_starts_at, 0);
+    board := public.roam_report_weekly_study(alice, this_week, elapsed + 300);
+    board := public.roam_report_weekly_study(alice, this_week, 0);
     if (board #>> '{entries,0,study_minutes}')::integer <> elapsed / 60 then raise exception 'Report not kept: %', board; end if;
-    if not pg_temp.refused(format('select public.roam_report_weekly_study(%L, 604800 + 601)', week_starts_at), '22023')
-        or not pg_temp.refused(format('select public.roam_report_weekly_study(%L, -1)', week_starts_at), '22023')
-        or not pg_temp.refused(format('select public.roam_report_weekly_study(%L, 0)', week_starts_at - interval '7 days'), '22023')
-        or not pg_temp.refused(format('select public.roam_report_weekly_study(%L, 0)', week_starts_at + interval '7 days'), '22023') then
+    if not pg_temp.refused(format('select public.roam_report_weekly_study(%L, %L, 604800 + 601)', alice, this_week), '22023')
+        or not pg_temp.refused(format('select public.roam_report_weekly_study(%L, %L, -1)', alice, this_week), '22023')
+        or not pg_temp.refused(format('select public.roam_report_weekly_study(%L, %L, 0)', alice, this_week - 7), '22023')
+        or not pg_temp.refused(format('select public.roam_report_weekly_study(%L, %L, 0)', alice, this_week + 7), '22023') then
         raise exception 'Impossible report accepted';
     end if;
+
+    -- A request meant for another account is refused and changes nobody.
+    if not pg_temp.refused(format('select public.roam_report_weekly_study(%L, %L, 0)', bob, this_week), '42501')
+        or not pg_temp.refused(format('select public.roam_report_weekly_study(null, %L, 0)', this_week), '42501')
+        or not pg_temp.refused(format('select public.roam_set_weekly_board(%L, false)', bob), '42501')
+        or not pg_temp.refused('select public.roam_set_weekly_board(null, false)', '42501') then
+        raise exception 'Request for another account accepted';
+    end if;
+    perform pg_temp.expect('Still joined', public.roam_weekly_board() ->> 'joined', 'true');
 
     -- Everyone else joins; only accepted friends appear.
     foreach person in array array[bob, cara, dan, eve] loop
         perform set_config('request.jwt.claim.sub', person::text, true);
-        perform public.roam_set_weekly_board(true);
+        perform public.roam_set_weekly_board(person, true);
     end loop;
     execute 'reset role';
     update public.roam_weekly_board_members set study_seconds = case user_id
-        when alice then 5400 when bob then 7259 when cara then 7200 when dan then 9000 else 9600 end;
+        when alice then 5400 when bob then 7259 when cara then 7200 when dan then 9000 else 9600 end
+        where user_id in (alice, bob, cara, dan, eve);
     execute 'set local role authenticated';
     perform set_config('request.jwt.claim.sub', alice::text, true);
     perform pg_temp.expect('Same minutes share a rank and the next is skipped',
@@ -166,12 +173,12 @@ begin
 
     -- Leaving is immediate both ways, and discards the reported time.
     perform set_config('request.jwt.claim.sub', cara::text, true);
-    board := public.roam_set_weekly_board(false);
+    board := public.roam_set_weekly_board(cara, false);
     perform pg_temp.expect('Left', (board ->> 'joined') || pg_temp.standing(board), 'false');
     perform set_config('request.jwt.claim.sub', alice::text, true);
     perform pg_temp.expect('A friend who left is gone', pg_temp.standing(public.roam_weekly_board()), 'alice 1 90');
     perform set_config('request.jwt.claim.sub', cara::text, true);
-    perform pg_temp.expect('Rejoining starts at zero', pg_temp.standing(public.roam_set_weekly_board(true)), 'alice 1 90, cara - 0');
+    perform pg_temp.expect('Rejoining starts at zero', pg_temp.standing(public.roam_set_weekly_board(cara, true)), 'alice 1 90, cara - 0');
 
     -- Last week's time counts as zero, and a new report replaces it.
     execute 'reset role';
@@ -179,8 +186,20 @@ begin
     execute 'set local role authenticated';
     perform set_config('request.jwt.claim.sub', alice::text, true);
     perform pg_temp.expect('The week resets', pg_temp.standing(public.roam_weekly_board()), 'alice - 0, cara - 0');
-    board := public.roam_report_weekly_study(week_starts_at, 0);
+    board := public.roam_report_weekly_study(alice, this_week, 0);
     perform pg_temp.expect('Last week is not carried over', pg_temp.standing(board), 'alice - 0, cara - 0');
+
+    -- A report that was held up until after the reset leaves the newer week alone.
+    execute 'reset role';
+    update public.roam_weekly_board_members set week_start = this_week + 7, study_seconds = 60 where user_id = alice;
+    execute 'set local role authenticated';
+    board := public.roam_report_weekly_study(alice, this_week, elapsed);
+    execute 'reset role';
+    if not exists (select 1 from public.roam_weekly_board_members
+        where user_id = alice and week_start = this_week + 7 and study_seconds = 60) then
+        raise exception 'A late report replaced a newer week';
+    end if;
+    execute 'set local role authenticated';
 
     -- Removing a friend hides them; deleting an account removes the entry.
     perform public.roam_remove_friend((select f.friendship_id from public.roam_list_friend_profiles() f where f.friend_id = cara));
@@ -192,5 +211,17 @@ begin
     end if;
 end;
 $$;
-select 'PASS: weekly board opt-in, leaving, friendship and sharing rules, ties, weekly reset, impossible reports and account deletion; fixtures rolled back' as result;
+
+-- Repeat in time zones either side of UTC, where a date can differ from the UTC one.
+savepoint fixtures;
+set local time zone 'UTC';
+select pg_temp.check_limits(), pg_temp.check_board();
+rollback to fixtures;
+set local time zone 'Pacific/Kiritimati';
+select pg_temp.check_limits(), pg_temp.check_board();
+rollback to fixtures;
+set local time zone 'America/Los_Angeles';
+select pg_temp.check_limits(), pg_temp.check_board();
+rollback to fixtures;
+select 'PASS: weekly board opt-in, leaving, friendship and sharing rules, ties, weekly reset, impossible, late and misdirected reports, session time zones and account deletion; fixtures rolled back' as result;
 rollback;

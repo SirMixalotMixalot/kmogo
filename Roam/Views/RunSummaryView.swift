@@ -259,6 +259,7 @@ private struct SummaryMapBackground: View {
                 .clipped()
         }
         .ignoresSafeArea()
+        .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 }
@@ -271,10 +272,12 @@ private struct SummaryMapAttribution: View {
     var body: some View {
         Color.clear
             .aspectRatio(ShareCardView.size.width / ShareCardView.attributionHeight, contentMode: .fit)
-            .overlay(alignment: .bottom) { Image(uiImage: map).resizable().scaledToFill() }
-            .overlay(.black.opacity(0.3))
-            .clipped()
             .accessibilityElement()
             .accessibilityLabel("Map from Apple Maps")
+            .overlay(alignment: .bottom) { Image(uiImage: map).resizable().scaledToFill().accessibilityHidden(true) }
+            .overlay(.black.opacity(0.3))
+            .clipped()
+            // Clipping hides the rest of the map, but it would still catch touches meant for the summary.
+            .allowsHitTesting(false)
     }
 }
