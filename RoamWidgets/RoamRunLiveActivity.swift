@@ -7,7 +7,10 @@ struct RoamWidgets: WidgetBundle {
     var body: some Widget { RoamRunLiveActivity() }
 }
 
-private let roamOrange = Color(red: 1, green: 0.42, blue: 0.17)
+// The app's dark appearance, since a Live Activity always sits on black.
+private let trailOrange = Color(red: 1, green: 0.42, blue: 0.17)
+private let accentText = Color(red: 1, green: 0.58, blue: 0.40)
+private let successText = Color(red: 0.48, green: 0.83, blue: 0.61)
 
 struct RoamRunLiveActivity: Widget {
     var body: some WidgetConfiguration {
@@ -46,7 +49,7 @@ struct RoamRunLiveActivity: Widget {
                             Text(context.state.returnBy == nil ? context.attributes.title : "Return to Roam")
                                 .font(.headline).lineLimit(1)
                             Text(status(context)).font(.caption).foregroundStyle(.secondary)
-                            progress(context).tint(roamOrange)
+                            progress(context).tint(trailOrange)
                         }
                     }
                 }
@@ -73,13 +76,13 @@ struct RoamRunLiveActivity: Widget {
     }
 
     private func accent(_ context: ActivityViewContext<RunActivityAttributes>) -> Color {
-        context.state.displayedOutcome(isStale: context.isStale) == .completed ? .green : roamOrange
+        context.state.displayedOutcome(isStale: context.isStale) == .completed ? successText : accentText
     }
 
     private func runningCard(_ context: ActivityViewContext<RunActivityAttributes>) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("Roam focus", systemImage: "figure.run").font(.headline)
+                Label("Roam session", systemImage: "figure.run").font(.headline)
                 Spacer()
                 Text(context.attributes.distance).font(.caption)
             }
@@ -94,7 +97,7 @@ struct RoamRunLiveActivity: Widget {
                     .font(.system(size: 32, weight: .bold, design: .rounded))
                     .frame(width: 150, alignment: .trailing)
             }
-            progress(context).tint(roamOrange)
+            progress(context).tint(trailOrange)
         }
     }
 
@@ -124,7 +127,7 @@ struct RoamRunLiveActivity: Widget {
                 : "Break until \(breakEnd.formatted(date: .omitted, time: .shortened))"
         }
         if context.state.returnBy != nil {
-            return context.isStale ? "Open Roam to check your run" : "Strict mode · return within"
+            return context.isStale ? "Open Roam to check your session" : "Strict mode · return within"
         }
         if context.state.breakStartsAt != nil {
             return context.isStale ? "Break time · open Roam to resume after" : "Until your next break"
