@@ -2,11 +2,12 @@ import Foundation
 
 /// Why a ticket can't be bought right now.
 enum TicketBlock: Equatable {
-    case studying, noDestination, coins(short: Int)
+    case studying, routing, noDestination, coins(short: Int)
 
     var reason: String {
         switch self {
         case .studying: "Finish your run first"
+        case .routing: "Wait for your new route"
         case .noDestination: "Choose a destination first"
         case .coins(let short): "Need \(short) more \(short == 1 ? "coin" : "coins")"
         }
@@ -38,6 +39,8 @@ struct RideReceipt {
 extension AppStore {
     func ticketBlock(_ item: Transit) -> TicketBlock? {
         if state.activeRun != nil { return .studying }
+        // A ride taken now would be lost when the new route replaces this one.
+        if isRouting { return .routing }
         guard let leg = state.currentLeg, !leg.isComplete else { return .noDestination }
         return state.coins < item.price ? .coins(short: item.price - state.coins) : nil
     }

@@ -84,6 +84,33 @@ final class TicketTests: XCTestCase {
         XCTAssertEqual(store.state.transits.count, 1)
     }
 
+    /// Partway along a route, a confirmed change still waits for the name of the spot it starts from.
+    func testNoRideIsLostToADestinationChangeInFlight() async throws {
+        for cancelled in [false, true] {
+            let store = app(coins: 1_000)
+            await store.setDestination(Cities.city(id: "toronto")!)
+            store.state.currentLeg?.progressKm = 20
+            let naming = expectation(description: "Naming the spot")
+            var answer: CheckedContinuation<String?, Never>?
+            store.placeNamer = { _ in await withCheckedContinuation { answer = $0; naming.fulfill() } }
+            let change = Task { await store.changeDestination(Cities.city(id: "ottawa")!) }
+            await fulfillment(of: [naming], timeout: 2)
+            XCTAssertNil(store.buy(.bus))
+            XCTAssertEqual(store.ticketBlock(.bus), .routing)
+            XCTAssertEqual(store.state.coins, 1_000)
+            if cancelled {
+                store.cancelRouting()
+                XCTAssertNotNil(store.buy(.bus))
+            }
+            answer?.resume(returning: "Grafton")
+            await change.value
+            let leg = try XCTUnwrap(store.state.currentLeg)
+            XCTAssertEqual(leg.to.id, cancelled ? "toronto" : "ottawa")
+            XCTAssertEqual(leg.progressKm, cancelled ? 35 : 0, "The ride counts, or was never sold")
+            XCTAssertEqual(store.state.coins, cancelled ? 920 : 1_000)
+        }
+    }
+
     func testReceiptNamesCitiesPassedOnTheWay() async throws {
         let store = app()
         store.routeProvider = { a, b in RouteResult(path: [a, Cities.city(id: "guelph")!.coordinate, b], km: 70, mode: .road) }
