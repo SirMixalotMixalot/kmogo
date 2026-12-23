@@ -20,6 +20,7 @@ struct RunActivityPresentation: Equatable {
                       endsAt: run.realEndDate, returnBy: returnBy,
                       pausedAt: run.pausedAt,
                       pausedFraction: run.pausedAt.map { run.fraction(at: $0) },
+                      breakEndsAt: run.breakEndsAt,
                       groupEndsAt: run.group?.end,
                       progressStartedAt: run.studyStartDate, progressEndsAt: run.studyEndDate)
     }

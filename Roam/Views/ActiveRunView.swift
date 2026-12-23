@@ -306,6 +306,25 @@ struct ActiveRunView: View {
         .transition(.move(edge: .top).combined(with: .opacity))
     }
 
+    @ViewBuilder private func breakStatus(now: Date) -> some View {
+        let left = run.breakEndsAt.map { $0.timeIntervalSince(now) } ?? 0
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Label(left > 0 ? "Break: \(Fmt.clock(left.rounded(.up))) left" : "Break’s over",
+                      systemImage: left > 0 ? "cup.and.saucer.fill" : "bell.fill")
+                    .font(.subheadline.bold()).monospacedDigit()
+                Text(left > 0 ? "Your selected apps are available." : "Tap Resume when you’re ready to study.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            if run.canExtendBreak {
+                Button("+5 min") { store.extendBreak() }
+                    .buttonStyle(.bordered).controlSize(.small)
+                    .accessibilityLabel("Add 5 minutes to this break")
+            }
+        }
+    }
+
     private func panel(now: Date) -> some View {
         let fraction = run.fraction(at: now)
         return VStack(spacing: 12) {
@@ -338,8 +357,7 @@ struct ActiveRunView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             if run.isPaused {
-                Label("On a break. Your selected apps are available.", systemImage: "pause.circle")
-                    .font(.caption).foregroundStyle(.secondary)
+                breakStatus(now: now)
             } else if store.state.profile?.strictMode == true {
                 Label("Strict mode: leaving Roam for over a minute ends your run.", systemImage: "lock.fill")
                     .font(.caption).foregroundStyle(.secondary)
