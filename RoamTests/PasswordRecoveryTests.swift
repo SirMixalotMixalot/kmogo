@@ -300,6 +300,7 @@ final class RecoveryHTTPStub: URLProtocol, @unchecked Sendable {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
         let (status, data) = Self.state.response(for: request)
+        Thread.sleep(forTimeInterval: Self.state.delay)
         let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil,
                                        headerFields: ["Content-Type": "application/json"])!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
@@ -312,8 +313,14 @@ final class RecoveryHTTPStub: URLProtocol, @unchecked Sendable {
         private let lock = NSLock()
         private var responses: [String: (Int, Data)] = [:]
         private var received: [URLRequest] = []
+        private var wait: TimeInterval = 0
+        /// Holds each answer back, to test what happens while a request is in flight.
+        var delay: TimeInterval {
+            get { lock.withLock { wait } }
+            set { lock.withLock { wait = newValue } }
+        }
         var requests: [URLRequest] { lock.withLock { received } }
-        func reset() { lock.withLock { responses = [:]; received = [] } }
+        func reset() { lock.withLock { responses = [:]; received = []; wait = 0 } }
         func respond(to endpoint: String, status: Int, json: Any) {
             let data = try! JSONSerialization.data(withJSONObject: json, options: [.fragmentsAllowed])
             lock.withLock { responses[endpoint] = (status, data) }

@@ -30,13 +30,20 @@ The total comes from saved runs, so it changes when a run ends, not during one:
 - Saved runs don't record when a break was taken. Study time is placed straight
   after the start, so a break near the reset can only move time to the earlier week.
 - Overlapping runs count once, and nothing past the current time counts.
+- Time-warped, instantly finished and sample runs from the cheat menu don't count.
+  Ones saved before this version carry no mark, so they can't be recognised and do.
 
 ## What the server checks
 
 `roam_report_weekly_study` refuses any week but the current one, negative values,
 and more seconds than the week has had. Up to ten minutes over is trimmed instead,
 for a phone clock that runs fast. Within a week the highest report stands, so a
-second or reinstalled device can't lower the total. Leaving and rejoining clears it.
+second or reinstalled device can't lower the total. **Reset all progress** doesn't
+lower it either, and its dialog says so. Leaving and rejoining clears it.
+
+Each request to join, leave or report names the account it is for. The server refuses
+it if someone else is signed in by the time it arrives. The week is sent as a UTC
+calendar date and returned in UTC, so the database's time zone doesn't matter.
 
 **This does not prove anyone studied.** The phone reports the number. A modified app,
 a direct API call or a changed clock can claim any amount up to the time elapsed
@@ -47,11 +54,12 @@ the server to own study sessions.
 
 Apply `supabase/migrations/202612230001_weekly_friends_board.sql`. It adds one table
 and new functions, and changes nothing that older app versions use. If a new app
-runs before the migration, Friends hides the board and everything else works.
+runs before the migration, Friends hides the board and everything else works. The
+migration gives up after three seconds if a table is busy; run it again if so.
 
 To withdraw the feature, drop the five functions and `roam_weekly_board_members`;
 the app then hides it again.
 
 `supabase/tests/weekly_friends_board.sql` checks access, ties, limits, leaving and
-the reset, and rolls back. `WeeklyBoardTests` covers the app side. Before release,
+the reset in three time zones, and rolls back. `WeeklyBoardTests` covers the app side. Before release,
 check on two phones: join on both, finish a run, compare, then leave on one.

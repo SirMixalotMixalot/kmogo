@@ -49,6 +49,56 @@ final class WeeklyStudyTimeTests: XCTestCase {
         now += 300
         store.finishRun()
         XCTAssertEqual(store.studySeconds(from: monday, to: monday + 7 * 86_400), 900)
+        XCTAssertNil(store.state.runs.first?.cheated)
+    }
+
+    private func startCheatRun(warp: Double) -> Date {
+        store.completeOnboarding(name: "Runner", home: Cities.waterloo, pace: 360)
+        store.cheatsAllowed = true
+        store.state.cheats = Cheats(unlocked: true, warp: warp)
+        store.clock = { [monday] in monday + 3600 }
+        store.startExplore(route: [Coordinate(lat: 0, lon: 0), Coordinate(lat: 0, lon: 0.05)], km: 5)
+        return monday + 3600
+    }
+
+    func testCheatRunsNeverCount() async {
+        // Warped, even when it ends on its own after cheats are switched off.
+        let start = startCheatRun(warp: 60)
+        store.state.cheats = Cheats()
+        store.clock = { start + 5 * 3600 }
+        store.tick()
+        XCTAssertEqual(store.state.runs.map(\.cheated), [true])
+
+        // Finished instantly.
+        store.state.runs = []
+        _ = startCheatRun(warp: 1)
+        store.cheatFinishRun()
+        XCTAssertEqual(store.state.runs.map(\.cheated), [true])
+
+        store.state.runs = []
+        store.routeProvider = { RouteResult(path: [$0, $1], km: Geo.distanceKm($0, $1), mode: .road) }
+        store.clock = { [monday] in monday + 6 * 86_400 }
+        await store.addSampleRuns()
+        XCTAssertEqual(store.state.runs.map(\.cheated), [true, true, true, true])
+
+        store.state.runs.append(.sample(start: monday + 60, end: monday + 120))
+        XCTAssertEqual(store.studySeconds(from: monday, to: monday + 7 * 86_400), 60, "Only the real run counts")
+    }
+
+    func testRunsSavedBeforeTheCheatMarkStillOpen() throws {
+        let run = RunRecord.sample(start: monday, end: monday + 60)
+        var saved = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(run)) as? [String: Any])
+        saved["cheated"] = nil
+        let old = try JSONDecoder().decode(RunRecord.self, from: JSONSerialization.data(withJSONObject: saved))
+        XCTAssertEqual(old, run)
+        var cheat = run
+        cheat.cheated = true
+        XCTAssertEqual(try JSONDecoder().decode(RunRecord.self, from: JSONEncoder().encode(cheat)).cheated, true)
+    }
+
+    func testResetExplainsTimeAlreadyOnTheBoard() {
+        XCTAssertFalse(SettingsView.resetMessage(onWeeklyBoard: false).contains("weekly board"))
+        XCTAssertTrue(SettingsView.resetMessage(onWeeklyBoard: true).contains("stays until it resets on Monday, unless you leave"))
     }
 }
 
@@ -100,7 +150,10 @@ final class WeeklyBoardTests: XCTestCase {
         XCTAssertEqual(try body(of: XCTUnwrap(calls(Self.choice).last))["p_joined"] as? Bool, true)
         let sent = try body(of: XCTUnwrap(calls(Self.report).last))
         XCTAssertEqual(sent["p_seconds"] as? Int, 3600)
-        XCTAssertTrue((sent["p_week_starts_at"] as? String)?.hasPrefix("2026-12-21T00:00:00") == true)
+        XCTAssertEqual(sent["p_week"] as? String, "2026-12-21")
+        for request in try [body(of: XCTUnwrap(calls(Self.choice).last)), sent] {
+            XCTAssertEqual((request["p_user_id"] as? String)?.lowercased(), Self.me)
+        }
         XCTAssertEqual(account.weeklyBoard?.entries.first?.rank, 1)
 
         // Only new study time is reported again.
@@ -185,6 +238,68 @@ final class WeeklyBoardTests: XCTestCase {
         server.respond(to: "POST /auth/v1/logout", status: 204, json: [:])
         await account.signOut(store: store)
         XCTAssertNil(account.weeklyBoard)
+    }
+
+    func testTimeLostOnTheServerIsSentAgainWithoutLooping() async throws {
+        server.respond(to: "POST \(Self.report)", status: 200, json: json(entries: [entry(1, 60)]))
+        try await signIn(board: json(entries: [entry(nil, 0)]))
+        XCTAssertEqual(calls(Self.report).count, 1)
+
+        // Left and rejoined on another phone: the server is back to zero.
+        await account.refreshWeeklyBoard(store: store, reload: true)
+        XCTAssertEqual(calls(Self.report).count, 2)
+        XCTAssertEqual(account.weeklyBoard?.entries.first?.studyMinutes, 60)
+
+        // The same, but the other phone's leave was loaded in between.
+        server.respond(to: "POST \(Self.board)", status: 200, json: json(joined: false))
+        await account.refreshWeeklyBoard(store: store, reload: true)
+        server.respond(to: "POST \(Self.board)", status: 200, json: json(entries: [entry(nil, 0)]))
+        await account.refreshWeeklyBoard(store: store, reload: true)
+        XCTAssertEqual(calls(Self.report).count, 3)
+    }
+
+    func testHigherOrTrimmedServerTimeIsNotReportedAgain() async throws {
+        for minutes in [90, 30] {
+            server.reset()
+            server.respond(to: "POST \(Self.report)", status: 200, json: json(entries: [entry(1, minutes)]))
+            try await signIn(board: json(entries: [entry(nil, 0)]))
+            server.respond(to: "POST \(Self.board)", status: 200, json: json(entries: [entry(1, minutes)]))
+            for _ in 0..<3 { await account.refreshWeeklyBoard(store: store, reload: true) }
+            XCTAssertEqual(calls(Self.report).count, 1, "Server shows \(minutes) minutes")
+            server.respond(to: "POST /auth/v1/logout", status: 204, json: [:])
+            await account.signOut(store: store)
+            store.state.runs = [.sample(start: monday + 3600, end: monday + 7200)]
+        }
+    }
+
+    func testChangingFriendsReloadsTheBoard() async throws {
+        try await signIn(board: json(joined: false))
+        XCTAssertEqual(calls(Self.board).count, 1)
+        server.respond(to: "POST /rest/v1/rpc/roam_remove_friend", status: 200, json: true)
+        server.respond(to: "POST /rest/v1/rpc/roam_accept_friend", status: 200, json: true)
+        await account.removeFriendship(UUID(), store: store)
+        XCTAssertEqual(calls(Self.board).count, 2)
+        await account.acceptFriendship(UUID(), store: store)
+        XCTAssertEqual(calls(Self.board).count, 3)
+        await account.refresh(store: store)
+        XCTAssertEqual(calls(Self.board).count, 3)
+    }
+
+    func testReloadDuringAnotherRefreshRunsOnceAfterwards() async throws {
+        try await signIn(board: json(joined: false))
+        // The first caller goes away, as a closing screen does. The others still get a fresh board.
+        server.delay = 0.3
+        let first = Task { await account.refreshWeeklyBoard(store: store, reload: true) }
+        while calls(Self.board).count < 2 { try await Task.sleep(for: .milliseconds(5)) }
+        first.cancel()
+        server.respond(to: "POST \(Self.board)", status: 200, json: json(entries: [entry(1, 60)]))
+        server.respond(to: "POST \(Self.report)", status: 200, json: json(entries: [entry(1, 60)]))
+        async let second: Void = account.refreshWeeklyBoard(store: store, reload: true)
+        async let third: Void = account.refreshWeeklyBoard(store: store, reload: true)
+        _ = await (second, third)
+        XCTAssertEqual(calls(Self.board).count, 3)
+        XCTAssertEqual(account.weeklyBoard?.joined, true)
+        XCTAssertNil(account.weeklyBoardProblem)
     }
 
     /// Attaches a picture of each state for review.

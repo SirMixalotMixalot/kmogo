@@ -20,7 +20,7 @@ struct WeeklyBoardRow: View {
         guard let board else { return "Compare this week’s study time with friends." }
         guard board.joined else { return "Compare this week’s study time with friends. Off until you join." }
         guard let entry = board.entries.first(where: { $0.id == account.session?.user.id }), let rank = entry.rank else {
-            return "You haven’t logged any study time this week."
+            return "No time on the board yet."
         }
         return "You’re #\(rank) this week with \(entry.studyTime)."
     }
@@ -125,7 +125,7 @@ struct WeeklyBoardView: View {
             Button("Leave the weekly board", role: .destructive) { setJoined(false) }
                 .disabled(account.isBusy)
         } footer: {
-            Text("Ranked by logged study time, as reported by each person’s phone. Your time updates when a study run ends. Leaving removes you from friends’ boards right away; you can rejoin at any time.")
+            Text("Ranked by logged study time, as reported by each person’s phone. Your time updates when a study run ends. Once you leave, friends stop seeing you the next time their board loads. You can rejoin at any time.")
         }
     }
 

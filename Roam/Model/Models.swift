@@ -117,6 +117,8 @@ struct RunRecord: Codable, Hashable, Identifiable {
     var goalOutcome: StudyGoalOutcome?
     var pomodoro: Pomodoro?
     var breaksTaken: Int?
+    /// Time-warped, instantly finished and sample runs. Missing on real runs and older saves.
+    var cheated: Bool?
 
     var duration: TimeInterval { endDate.timeIntervalSince(startDate) }
     var isGroup: Bool { groupHost != nil }
