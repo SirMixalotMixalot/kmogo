@@ -50,7 +50,6 @@ struct RunSummaryView: View {
             .alert("Couldn’t save PNG", isPresented: Binding(get: { saveFailure != nil }, set: { if !$0 { saveFailure = nil } })) {
                 Button("OK") { saveFailure = nil }
             } message: { Text(saveFailure ?? "") }
-            .sensoryFeedback(.success, trigger: isNew && record.completed)
         }
     }
 

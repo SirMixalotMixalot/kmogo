@@ -7,7 +7,11 @@ struct RoamApp: App {
     @State private var account = AccountStore()
     @State private var crew = GroupRunStore()
 
-    static var isTesting: Bool { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil }
+    init() {
+        if !RoamApp.isTesting { Diagnostics.shared.start() }
+    }
+
+    nonisolated static var isTesting: Bool { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil }
 
     var body: some Scene {
         WindowGroup {
@@ -95,6 +99,7 @@ struct RootView: View {
                     Text(message)
                 } actions: {
                     Button("Try again") { Task { await account.retryJourney(store: store) } }
+                    DiagnosticsButton()
                 }
             } else if account.isRestoring && !RoamApp.isTesting {
                 ProgressView("Opening Roam…")
@@ -122,6 +127,7 @@ struct RootView: View {
                     }
             }
         }
+        .journeyHaptics(store.hapticMoment)
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .background: store.appDidBackground()
@@ -163,6 +169,7 @@ struct RootView: View {
                 Task { await account.openPasswordRecovery(url, store: store) }
                 return
             }
+            if url.host == "group", GroupInvite(url: url) == nil { Diagnostics.record(.openLink, .invalidLink) }
             guard let invite = GroupInvite(url: url), store.state.activeRun == nil,
                   store.state.profile != nil else { return }
             store.finishedRunID = nil
@@ -297,19 +304,6 @@ struct CoinBadge: View {
         }
         .padding(.horizontal, 10).padding(.vertical, 5)
         .background(.thinMaterial, in: Capsule())
-    }
-}
-
-struct RunnerDot: View {
-    var size: CGFloat = 34
-    var body: some View {
-        Image(systemName: "figure.run")
-            .font(.system(size: size * 0.5, weight: .bold))
-            .foregroundStyle(.white)
-            .frame(width: size, height: size)
-            .background(Theme.orange, in: Circle())
-            .overlay(Circle().stroke(.white, lineWidth: 3))
-            .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
     }
 }
 

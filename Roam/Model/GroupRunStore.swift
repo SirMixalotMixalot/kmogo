@@ -78,7 +78,9 @@ final class GroupRunStore {
             canonical.host = result.session.hostName
             return canonical
         } catch {
-            if generation == version { errorMessage = "Couldn’t create the crew. Check your connection and try again." }
+            guard generation == version else { return nil }
+            Diagnostics.record(.crewCreate, error)
+            errorMessage = "Couldn’t create the crew. Check your connection and try again."
             return nil
         }
     }
@@ -196,6 +198,7 @@ final class GroupRunStore {
             historyError = nil
         } catch {
             guard generation == version, !Task.isCancelled else { return }
+            Diagnostics.record(.crewHistory, error)
             historyErrorRun = record.id
             historyError = "Couldn’t refresh the crew. Saved participants are still available; older crews may no longer be on the server."
         }
@@ -241,6 +244,7 @@ final class GroupRunStore {
             return true
         } catch {
             guard generation == version, number >= appliedNumber else { return false }
+            Diagnostics.record(action == "join" ? .crewJoin : action == "leave" ? .crewLeave : .crewUpdate, error)
             errorMessage = action == "join"
                 ? "Couldn’t join. The run may be full, finished, or the invite may be invalid. Try again or ask for a new link."
                 : "Crew updates are unavailable. Your personal timer still works; we’ll retry while Roam is open."
