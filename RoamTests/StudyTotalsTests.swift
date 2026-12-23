@@ -61,14 +61,30 @@ final class StudyTotalsTests: XCTestCase {
         XCTAssertEqual(StudyTotals.text(5_400), "1h 30m")
     }
 
-    func testChartRenderingProof() async throws {
-        let now = Date()
-        let runs = (0..<150).map { day -> RunRecord in
+    private func sampleRuns(_ now: Date) -> [RunRecord] {
+        (0..<150).map { day -> RunRecord in
             var record = run("2026-12-23 09:00", minutes: 0)
             record.startDate = Calendar.current.startOfDay(for: now.addingTimeInterval(Double(-day) * 86_400)).addingTimeInterval(-3_600 * 5)
             record.endDate = record.startDate.addingTimeInterval(Double((day * 37) % 170) * 60)
             return record
         }
+    }
+
+    /// Labels under the bars used to run into each other above the default text size.
+    func testChartLabelsAtLargerTextSizes() async throws {
+        let now = Date(), runs = sampleRuns(now)
+        for (size, width) in [(DynamicTypeSize.large, 320.0), (.xLarge, 393), (.xxxLarge, 320), (.accessibility3, 393), (.accessibility5, 320)] {
+            try await snapshot("chart-\(size)", size: CGSize(width: width, height: 1900)) {
+                VStack(spacing: 24) {
+                    ForEach(StudyPeriod.allCases) { StudyTotalsView(runs: runs, now: now, period: $0) }
+                }.padding(24).dynamicTypeSize(size)
+            }
+        }
+    }
+
+    func testChartRenderingProof() async throws {
+        let now = Date()
+        let runs = sampleRuns(now)
         for dark in [false, true] {
             let content = VStack(spacing: 24) {
                 ForEach(StudyPeriod.allCases) { StudyTotalsView(runs: runs, now: now, period: $0) }
