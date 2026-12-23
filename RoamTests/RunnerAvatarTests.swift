@@ -1,5 +1,6 @@
 import XCTest
 import SwiftUI
+import ImageIO
 import UIKit
 @testable import Roam
 
@@ -35,6 +36,48 @@ final class RunnerAvatarTests: XCTestCase {
         var newer = try JSONDecoder().decode(Profile.self, from: old)
         newer.runnerIcon = "hoverboard"
         XCTAssertEqual(newer.icon, .runner)
+    }
+
+    func testPhotosBecomeSmallSquaresWithoutLocationDetails() throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let wide = UIGraphicsImageRenderer(size: CGSize(width: 1600, height: 800), format: format).image { context in
+            UIColor.red.setFill(); context.fill(CGRect(x: 0, y: 0, width: 1600, height: 800))
+            UIColor.blue.setFill(); context.fill(CGRect(x: 600, y: 0, width: 400, height: 800))
+        }
+        let original = NSMutableData()
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithData(original, "public.jpeg" as CFString, 1, nil))
+        let gps: [CFString: Any] = [kCGImagePropertyGPSLatitude: 43.4, kCGImagePropertyGPSLatitudeRef: "N"]
+        CGImageDestinationAddImage(destination, try XCTUnwrap(wide.cgImage), [kCGImagePropertyGPSDictionary: gps] as CFDictionary)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        func hasLocation(_ data: Data) throws -> Bool {
+            let source = try XCTUnwrap(CGImageSourceCreateWithData(data as CFData, nil))
+            return (CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])?[kCGImagePropertyGPSDictionary] != nil
+        }
+        XCTAssertTrue(try hasLocation(original as Data), "The test photo must start with a location")
+
+        let photo = try XCTUnwrap(AvatarPhoto.prepare(original as Data))
+        XCTAssertFalse(try hasLocation(photo))
+        XCTAssertLessThan(photo.count, 60_000)
+        let image = try XCTUnwrap(UIImage(data: photo)?.cgImage)
+        XCTAssertEqual([image.width, image.height], [AvatarPhoto.side, AvatarPhoto.side])
+        XCTAssertNil(AvatarPhoto.prepare(Data("not a photo".utf8)))
+    }
+
+    func testAPhotoReplacesTheIconAndRemovingItBringsTheIconBack() throws {
+        let store = makeStore()
+        store.updateProfile { $0.runnerIcon = RunnerIcon.hare.rawValue }
+        let hare = try pixels(RunnerDot(size: 48).environment(store))
+        let green = UIGraphicsImageRenderer(size: CGSize(width: 300, height: 300)).jpegData(withCompressionQuality: 0.9) {
+            UIColor.green.setFill(); $0.fill(CGRect(x: 0, y: 0, width: 300, height: 300))
+        }
+        store.updateProfile { $0.photo = AvatarPhoto.prepare(green) }
+        XCTAssertNotNil(store.state.profile?.photo)
+        XCTAssertNotEqual(hare, try pixels(RunnerDot(size: 48).environment(store)))
+        store.updateProfile { $0.photo = Data("damaged".utf8) }
+        XCTAssertEqual(hare, try pixels(RunnerDot(size: 48).environment(store)), "A damaged photo falls back to the icon")
+        store.updateProfile { $0.photo = nil }
+        XCTAssertEqual(hare, try pixels(RunnerDot(size: 48).environment(store)))
     }
 
     func testTheMarkerDrawnOnMapsFollowsTheChoice() throws {
