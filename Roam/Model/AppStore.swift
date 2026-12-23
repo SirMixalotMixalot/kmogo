@@ -369,17 +369,18 @@ final class AppStore {
     /// `stamps` are cities this same run or ride already added: a passport area is wide enough
     /// that a city is usually stamped just before the runner reaches its centre.
     private func arrive(_ leg: Leg, stamps: [City]) {
+        // Only a real arrival counts as having been here. A stamp may be from the outskirts.
+        let beenHere = state.profile?.homeCityID == leg.to.id || state.completedLegs.contains { $0.to.id == leg.to.id }
         var done = leg
         done.progressKm = done.totalKm
         done.arrivedAt = clock()
         state.completedLegs.append(done)
         state.currentLeg = nil
         state.currentCity = done.to
-        let stampedOn = state.cities.first { $0.city.id == done.to.id }?.date
         if collect(done.to) || stamps.contains(where: { $0.id == done.to.id }) {
             arrivalVisit = .new
         } else {
-            arrivalVisit = stampedOn.map { $0 < done.startedAt } == true ? .returning : .stampedOnTheWay
+            arrivalVisit = beenHere ? .returning : .alreadyStamped
         }
         arrivedCity = done.to
     }

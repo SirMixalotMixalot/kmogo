@@ -62,8 +62,41 @@ final class ArrivalTests: XCTestCase {
         XCTAssertNotNil(store.state.currentLeg)
         run(store, km: 10)
         XCTAssertNil(store.state.currentLeg)
-        XCTAssertEqual(store.arrivalVisit, .stampedOnTheWay)
+        XCTAssertEqual(store.arrivalVisit, .alreadyStamped)
         XCTAssertEqual(store.arrivalVisit.passportNote, "Already in your passport.")
+    }
+
+    func testAStampFromTheOutskirtsIsNotAnEarlierVisitAfterADetour() async {
+        let store = app()
+        await store.setDestination(toronto)
+        run(store, km: 90)
+        now += 60
+        await store.changeDestination(Cities.city(id: "ottawa")!)
+        now += 60
+        await store.changeDestination(toronto)
+        store.buy(.plane)
+        XCTAssertEqual(store.arrivedCity?.id, "toronto")
+        XCTAssertEqual(store.arrivalVisit, .alreadyStamped)
+    }
+
+    func testSavedJourneysKnowTheirEarlierArrivals() async throws {
+        let store = app()
+        await store.setDestination(toronto)
+        store.buy(.plane)
+        now += 60
+        await store.setDestination(Cities.city(id: "ottawa")!)
+        store.buy(.plane)
+        now += 60
+        let saved = try JSONEncoder().encode(store.state)
+        for (arrivals, expected) in [(true, CityVisit.returning), (false, .alreadyStamped)] {
+            let reopened = app()
+            reopened.state = try JSONDecoder().decode(GameState.self, from: saved)
+            // Without a recorded arrival, a stamp alone doesn't claim a return.
+            if !arrivals { reopened.state.completedLegs = [] }
+            await reopened.setDestination(toronto)
+            reopened.buy(.plane)
+            XCTAssertEqual(reopened.arrivalVisit, expected)
+        }
     }
 
     func testArrivalScreensRender() async throws {

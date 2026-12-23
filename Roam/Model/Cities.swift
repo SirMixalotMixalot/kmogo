@@ -94,10 +94,10 @@ enum Cities {
 enum CityVisit {
     /// Added to the passport by this run or ride.
     case new
-    /// Collected on an earlier trip.
+    /// Home, or somewhere the runner has arrived before.
     case returning
-    /// First arrival, but an earlier run on this trip already stamped it from the outskirts.
-    case stampedOnTheWay
+    /// In the passport with no earlier arrival, usually from passing the outskirts.
+    case alreadyStamped
 
     var passportNote: String { self == .new ? "New city added to your passport." : "Already in your passport." }
 }
