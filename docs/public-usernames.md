@@ -2,9 +2,9 @@
 
 Account creation asks for a unique handle rather than a real name. The signup trigger reserves that handle atomically with the account, including when email confirmation is pending. The availability check is advisory; the unique database index handles concurrent claims. If another request wins a race, retrying reports that the handle is taken. No username is derived from an email address.
 
-Existing accounts without a handle must choose one after signing in. Their saved progress is retained. A nickname in Settings is optional and local to the device; account refresh no longer uploads it. Public profile, search, friends, passports, group snapshots and new invitations use handles. Old client writes cannot restore a private name to `roam_profiles.display_name`; its compatibility field is canonicalized by a trigger. Owner-only table policies remain in force. Existing Auth metadata is not a public profile.
+Existing accounts without a handle must choose one after signing in. Their saved progress is retained. There is no separate nickname: the app shows the username, or "Guest" without an account. Public profile, search, friends, passports, group snapshots and new invitations use handles. Old client writes cannot restore a private name to `roam_profiles.display_name`; its compatibility field is canonicalized by a trigger. Owner-only table policies remain in force. Existing Auth metadata is not a public profile.
 
-New PNGs use generic crew wording so exporting an older recap cannot expose its stored host name. Existing exported files cannot be recalled.
+New PNGs use generic group wording so exporting an older recap cannot expose its stored host name. Existing exported files cannot be recalled.
 
 ## Deployment and verification
 

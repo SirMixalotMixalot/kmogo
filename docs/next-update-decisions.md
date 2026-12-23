@@ -1,5 +1,7 @@
 # Next Roam update: research and decisions
 
+> A record of decisions made on 9 December 2026. Some screens and wording have changed since (goals are now added during a session, and private nicknames are gone); see [what's new](whats-new.md).
+
 Reviewed 9 December 2026 against `main` and the Roam Linear project. These are design decisions and regression checks, not claims of improved retention. The pilot has roughly 40 friends/family participants; repeat-use figures are unknown.
 
 ## Priority and scope

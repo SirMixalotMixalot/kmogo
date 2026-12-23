@@ -4,7 +4,7 @@ App Store Connect Admin access to an Individual membership does not supply devel
 
 ## Fastest path: Patrick signs a development build
 
-1. Open this working copy’s `Roam.xcodeproj` on Patrick’s development Mac. Check out `MP3-Roam`, which contains the app-blocking implementation.
+1. Open this working copy’s `Roam.xcodeproj` on Patrick’s development Mac. Check out `main`.
 2. Select Patrick’s paid team for the Roam, RoamMonitor and RoamWidgets targets. Keep automatic signing enabled.
 3. Enable Family Controls (development) for both identifiers:
    - `com.roamstudy.Roam`
@@ -17,6 +17,6 @@ For installation from another development Mac, Patrick can instead supply a deve
 
 ## Verify actual blocking
 
-On the physical iPhone, turn on Block distracting apps, allow Apple’s Screen Time permission, choose an installed app, and start a run. Open the selected app and confirm the system shield appears. End the run and confirm the selected app opens normally. Also test timed completion while Roam is backgrounded.
+On the physical iPhone, turn on Block distracting apps, allow Apple’s Screen Time permission, choose an installed app, and start a session. Open the selected app and confirm the system shield appears. End the session and confirm the selected app opens normally. Also test timed completion while Roam is backgrounded.
 
 Simulator builds intentionally show a labeled demo flow and sample apps. They do not enforce Screen Time restrictions.

@@ -42,7 +42,8 @@ a reason. Keep it that way when adding events: add a case, not a string.
 
 ## Getting a report from a tester
 
-Ask them to open **Account → Share diagnostics**, read the text and share it. It is
+Ask them to open **You → Account** (signed out: **You → Sign in or create an account**),
+tap **Share diagnostics**, read the text and share it. It is
 also on the "Couldn't open your journey" screen. Nothing is sent unless they
 share it. **Clear** empties the list.
 

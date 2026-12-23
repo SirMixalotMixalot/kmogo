@@ -1,6 +1,6 @@
-# Pausing a study run
+# Pausing a study session
 
-Pause and Resume are explicit controls in the active run. A break freezes personal
+Pause and Resume are explicit controls on the session screen. A break freezes personal
 study credit, distance, the map position, and the runner animation. Selected apps
 are unblocked during a break and blocked again on resume. Ending during a break
 credits only study time already logged.

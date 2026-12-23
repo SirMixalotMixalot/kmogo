@@ -11,7 +11,7 @@ reported by phones and can be faked, so neither board should carry prizes.
 
 - Nobody is on the board until they join. Before joining, you can't see who has.
 - After joining you always see yourself. A friend appears while the friendship is
-  accepted, they have joined, and **Share progress with accepted friends** is on.
+  accepted, they have joined, and **Share progress with friends** (on You) is on.
 - Leaving deletes your entry, so friends stop seeing you on their next load.
   Turning off progress sharing or removing the friend has the same effect.
 - Your phone sends one number, the week's total. Sessions and goals stay on it.
@@ -25,7 +25,7 @@ They stay friends-only until they join Everyone themselves
 - Tapping **Join Everyone** first says what is shared: your username and this week's
   study time, to anyone in Roam who joins. Nothing is sent before you confirm.
 - Joining needs a username and also joins the friends board. **Share progress with
-  accepted friends** doesn't apply to Everyone.
+  friends** doesn't apply to Everyone.
 - People who haven't joined see nothing about who has.
 - Leaving Everyone keeps you on the friends board. Leaving the friends board leaves
   both, and rejoining it doesn't bring Everyone back.

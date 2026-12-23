@@ -16,11 +16,9 @@ The profile only shows progress after the friendship is accepted and the other
 person enables sharing. Search and profile APIs never return emails or invite codes.
 The previous friend-code APIs remain available to older app builds.
 
-The run setup map shows accepted friends' shared virtual positions as blue markers
-before a run starts. Hide friends / Show friends
-controls visibility. The camera initially fits your position and planned route;
-friends elsewhere remain available by panning or zooming. Markers reuse the cached
-friend list and its existing foreground refresh, without adding server requests.
+The Journey tab shows accepted friends' shared positions as teal pins. Friends has
+**See friends on the map** to jump there. The markers reuse the cached friend list and
+its existing foreground refresh, without adding server requests.
 
 ## Profile links
 
@@ -31,7 +29,7 @@ It does not load account data from Supabase or sign the browser in. Invalid name
 return 404. Changing a username changes the link; old links may stop resolving.
 
 A profile link opened while signed out remains on the profile screen while the
-user signs in. A link opened during a run waits until the run flow is dismissed.
+user signs in. A link opened during a session waits until the session screens are dismissed.
 Recovery and group-invite links keep their own routing.
 
 The Roam target declares `applinks:kmogo.me` alongside `webcredentials:kmogo.me`.
@@ -58,6 +56,6 @@ second account; send and accept a request; toggle sharing; share a profile URL;
 open it both signed in and signed out; and verify browser fallback, invalid names,
 and existing recovery/group links.
 
-On the run setup map, check friend markers and the visibility button. Confirm pending requests and friends with sharing disabled
-have no marker, and distant friends do not widen the initial route camera. These map interactions need a signed
-device or simulator UI check; the CI build only verifies compilation.
+On the Journey map, check friend pins. Confirm pending requests and friends with
+sharing disabled have no pin. These map interactions need a signed device or
+simulator UI check; the CI build only verifies compilation.
