@@ -4,7 +4,7 @@ New sessions choose one city and follow its route. Explore/random-pin controls a
 
 Tapping Start begins the timer, then presents a skippable private goal sheet. The timer deliberately continues while the person reflects. Dismissing the sheet is equivalent to skipping; saving never resets the clock. An ID check prevents a stale sheet changing a later session. Done above the keyboard, submit, and interactive scroll dismissal make the keyboard escapable.
 
-Settings → Motion → Animate running avatar controls bouncing/tilting persistently. iOS Reduce Motion takes precedence. With either opt-out, no animation timeline is constructed for the sprite. The timer, Live Activity and map progress continue. Automatic map camera transitions also avoid animation when Reduce Motion is on.
+The running avatar stays still by default. Settings → Motion → Animate running avatar turns bouncing/tilting on, and the choice is remembered. iOS Reduce Motion takes precedence. With either opt-out, no animation timeline is constructed for the sprite. The timer, Live Activity and map progress continue. Automatic map camera transitions also avoid animation when Reduce Motion is on.
 
 Street View's existing stable snapshot inset remains. Look around opens Apple's navigable viewer, with a fixed initial scene and a Back to run action; dragging there does not fight each incoming route update. MapKit owns its attribution and road labels. The inset's X still hides it completely.
 

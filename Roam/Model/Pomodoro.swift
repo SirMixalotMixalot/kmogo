@@ -42,8 +42,13 @@ extension ActiveRun {
 
     /// Pausing in a block's last minute starts its break, so resuming doesn't lead straight into another.
     func isDueForBreak(at now: Date) -> Bool {
-        guard let pomodoro, nextBreakDate != nil else { return false }
-        return Double((breaksTaken ?? 0) + 1) * pomodoro.work - elapsed(at: now) <= Self.earlyBreak
+        studyUntilBreak(at: now).map { $0 <= Self.earlyBreak } ?? false
+    }
+
+    /// Study time left in this block, or nil when no break follows it.
+    func studyUntilBreak(at now: Date) -> TimeInterval? {
+        guard let pomodoro, nextBreakDate != nil else { return nil }
+        return max(0, Double((breaksTaken ?? 0) + 1) * pomodoro.work - elapsed(at: now))
     }
 
     /// On the break between two blocks, rather than one the person chose to take.

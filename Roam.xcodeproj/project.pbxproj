@@ -59,6 +59,16 @@
 		C00000000000000000000001 /* RoamWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; path = RoamWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		B000000000000000000000E1 /* Exceptions for "Roam" folder in "RoamMonitor" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Services/BlockingSchedule.swift,
+			);
+			target = B00000000000000000000003 /* RoamMonitor */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
         D00000000000000000000001 /* Shared */ = {
             isa = PBXFileSystemSynchronizedRootGroup;
@@ -67,6 +77,9 @@
         };
 		A00000000000000000000004 /* Roam */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				B000000000000000000000E1 /* Exceptions for "Roam" folder in "RoamMonitor" target */,
+			);
 			path = Roam;
 			sourceTree = "<group>";
 		};
@@ -423,7 +436,8 @@
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Roam;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Roam saves your run cards to your photo library so you can share them.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "If you choose to record a study time-lapse, Roam takes a picture every few seconds while you study. There’s no sound, and the video stays on this iPhone unless you share it.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Roam saves your run cards and time-lapses to your photo library so you can share them.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -455,7 +469,8 @@
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Roam;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Roam saves your run cards to your photo library so you can share them.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "If you choose to record a study time-lapse, Roam takes a picture every few seconds while you study. There’s no sound, and the video stays on this iPhone unless you share it.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Roam saves your run cards and time-lapses to your photo library so you can share them.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

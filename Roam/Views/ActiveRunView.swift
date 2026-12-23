@@ -4,11 +4,13 @@ import MapKit
 struct ActiveRunView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     let run: ActiveRun
     private let track: Track
 
-    init(run: ActiveRun) {
+    init(run: ActiveRun, confirmEnd: Bool = false) {
         self.run = run
+        _confirmEnd = State(initialValue: confirmEnd)
         let track = Track(run.route)
         self.track = track
         // Start already locked onto the runner, so the map never reports a far-out "automatic" zoom.
@@ -37,8 +39,9 @@ struct ActiveRunView: View {
     @State private var streetName: String?
     @State private var toast: String?
     @State private var lastWholeKm = -1
-    @State private var confirmEnd = false
+    @State private var confirmEnd: Bool
     @State private var browsing: BrowsingScene?
+    @State private var editingGoal = false
 
     private var leg: Leg? {
         guard run.kind == .journey, let leg = store.state.currentLeg, leg.id == run.legID else { return nil }
@@ -68,19 +71,20 @@ struct ActiveRunView: View {
                 try? await Task.sleep(for: .seconds(1))
             }
         }
+        .sheet(isPresented: $editingGoal) { RunGoalEditor(runID: run.id, goal: run.studyGoal) }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = !run.isPaused }
         .onChange(of: run.isPaused) { _, paused in UIApplication.shared.isIdleTimerDisabled = !paused }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
             lookAroundTask?.cancel()
         }
-        .confirmationDialog(run.group == nil ? "End your run early?" : "Leave this group run?", isPresented: $confirmEnd, titleVisibility: .visible) {
+        .alert(run.group == nil ? "End your run early?" : "Leave this group run?", isPresented: $confirmEnd) {
             Button(run.group == nil ? "End run" : "Leave group", role: .destructive) { store.finishRun(completed: false) }
             Button(run.group == nil ? (run.isPaused ? "Keep paused" : "Keep running") : "Stay in group", role: .cancel) {}
         } message: {
             Text(run.group == nil ? "You'll keep the distance you've covered, but only earn half the coins." : "Only you will leave. Your friends’ timers continue. You keep your logged study time and distance, with the early-finish coin reward.")
         }
-        .sheet(item: $browsing) { InteractiveStreetView(scene: $0.scene) }
+        .sheet(item: $browsing) { InteractiveStreetView(scene: $0.scene).timeLapseIndicator() }
     }
 
     private func overlays(now: Date) -> some View {
@@ -88,7 +92,7 @@ struct ActiveRunView: View {
             header
             #if targetEnvironment(simulator)
             if let blocker = store.appBlocker, let end = blocker.demoBlockingUntil, end > now {
-                Label("Demo blocking active · \(blocker.demoApps.count) sample apps", systemImage: "hand.raised.fill")
+                Label("Demo blocking active · \(blocker.demoApps.count) sample \(blocker.demoApps.count == 1 ? "app" : "apps")", systemImage: "hand.raised.fill")
                     .font(.caption.bold()).padding(10)
                     .background(.regularMaterial, in: Capsule())
             }
@@ -103,8 +107,9 @@ struct ActiveRunView: View {
                     .foregroundStyle(.white)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
+            TimeLapseControl()
             if let invite = run.group, invite.isSocial { CrewButton(invite: invite) }
-            panel(now: now)
+            panel(now: now).layoutPriority(1)
         }
     }
 
@@ -209,7 +214,9 @@ struct ActiveRunView: View {
     // MARK: - Overlays
 
     private var header: some View {
-        HStack(spacing: 10) {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                                                  : AnyLayout(HStackLayout(spacing: 10))
+        return layout {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.subheadline.bold()).lineLimit(1)
                 if let streetName {
@@ -217,22 +224,29 @@ struct ActiveRunView: View {
                         .contentTransition(.opacity)
                 }
             }
-            Spacer(minLength: 0)
-            headerButton(follow ? "location.north.line.fill" : "location.north.line") {
-                follow.toggle()
-                if follow { update(now: .now) } else { overview() }
-            }
-            headerButton(satellite ? "globe.americas.fill" : "map") { satellite.toggle() }
-            headerButton(showStreetView ? "binoculars.fill" : "binoculars") {
-                withAnimation(.easeInOut(duration: 0.2)) { showStreetView.toggle() }
-                lookAroundTask?.cancel()
-                if showStreetView { lookupKm = -1; lastLookup = .distantPast }
-            }
-            .accessibilityLabel(showStreetView ? "Hide Street View" : "Show Street View")
+            .minimumScaleFactor(typeSize.isAccessibilitySize ? 0.6 : 1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 10) { mapButtons }
         }
         .padding(.horizontal, 14).padding(.vertical, 8)
-        .background(.regularMaterial, in: Capsule())
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 30))
         .padding(.horizontal)
+    }
+
+    @ViewBuilder private var mapButtons: some View {
+        headerButton(follow ? "location.north.line.fill" : "location.north.line") {
+            follow.toggle()
+            if follow { update(now: .now) } else { overview() }
+        }
+        .accessibilityLabel("Follow runner").accessibilityValue(follow ? "On" : "Off")
+        headerButton(satellite ? "globe.americas.fill" : "map") { satellite.toggle() }
+            .accessibilityLabel("Satellite map").accessibilityValue(satellite ? "On" : "Off")
+        headerButton(showStreetView ? "binoculars.fill" : "binoculars") {
+            withAnimation(.easeInOut(duration: 0.2)) { showStreetView.toggle() }
+            lookAroundTask?.cancel()
+            if showStreetView { lookupKm = -1; lastLookup = .distantPast }
+        }
+        .accessibilityLabel(showStreetView ? "Hide Street View" : "Show Street View")
     }
 
     private var title: String {
@@ -246,6 +260,7 @@ struct ActiveRunView: View {
     private func headerButton(_ symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.body.weight(.semibold)).frame(width: 44, height: 44)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
     }
 
@@ -257,10 +272,11 @@ struct ActiveRunView: View {
             } else {
                 VStack(spacing: 4) {
                     Image(systemName: sceneChecked ? "tree.fill" : "binoculars").font(.title2)
-                    Text(sceneChecked ? "No street view here — just trees and open road." : "Looking around…")
+                    Text(sceneChecked ? "No street view here, just trees and open road." : "Looking around…")
                         .font(.caption).multilineTextAlignment(.center)
                 }
                 .foregroundStyle(.secondary)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .padding()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(.regularMaterial)
@@ -268,6 +284,7 @@ struct ActiveRunView: View {
         }
         .frame(height: bigStreetView ? 260 : 130)
         .clipShape(RoundedRectangle(cornerRadius: 18))
+        // These controls sit on a fixed-height picture, so they stop growing before they cover it.
         .overlay(alignment: .topLeading) {
             if let scene {
                 Button {
@@ -277,7 +294,7 @@ struct ActiveRunView: View {
                     Label("Look around", systemImage: "viewfinder")
                         .font(.caption.bold()).padding(.horizontal, 10).frame(minHeight: 44)
                         .background(.regularMaterial, in: Capsule())
-                }.padding(6)
+                }.padding(6).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
         }
         .overlay(alignment: .topTrailing) {
@@ -302,6 +319,7 @@ struct ActiveRunView: View {
                 .accessibilityLabel("Hide Street View")
             }
             .padding(6)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
         .padding(.horizontal)
         .transition(.move(edge: .top).combined(with: .opacity))
@@ -309,63 +327,31 @@ struct ActiveRunView: View {
 
     @ViewBuilder private func breakStatus(now: Date) -> some View {
         let left = run.breakEndsAt.map { $0.timeIntervalSince(now) } ?? 0
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                let name = run.isOnScheduledBreak ? "Break \(run.breaksTaken ?? 1) of \(run.plannedBreaks)" : "Break"
-                Label(left > 0 ? "\(name): \(Fmt.clock(left.rounded(.up))) left" : "Break’s over",
-                      systemImage: left > 0 ? "cup.and.saucer.fill" : "bell.fill")
-                    .font(.subheadline.bold()).monospacedDigit()
-                Text(left > 0 ? "Your selected apps are available." : "Tap Resume when you’re ready to study.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 0)
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        layout {
+            Text(left > 0 && store.appBlocker?.isOn == true ? "Your selected apps are available." : "No study time is logged until you resume.")
+                .font(.caption).foregroundStyle(.secondary)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
             if run.canExtendBreak {
                 Button("+5 min") { store.extendBreak() }
                     .buttonStyle(.bordered).controlSize(.small)
                     .accessibilityLabel("Add 5 minutes to this break")
             }
         }
-        // iOS hides notifications while Roam is open, so a finished break is felt instead.
-        // A break that lasts until the group's finish ends in the finish, not a warning.
-        // Coming back later is silent, because the notification has already said so.
-        .onChange(of: left <= 0) { _, over in if over, left > -3, run.canExtendBreak { HapticCue.breakOver.play() } }
     }
 
-    private func panel(now: Date) -> some View {
-        let fraction = run.fraction(at: now)
-        return VStack(spacing: 12) {
-            VStack(spacing: 0) {
-                Text(Fmt.clock(run.remaining(at: now)))
-                    .font(.system(size: 60, weight: .heavy, design: .rounded).monospacedDigit())
-                    .contentTransition(.numericText(countsDown: true))
-                HStack(spacing: 6) {
-                    Text(run.isPaused
-                         ? (run.group == nil ? "paused · no study time is being logged" : "until the group finishes · paused")
-                         : (run.group == nil ? "of study time left" : "until the group finishes"))
-                    if run.warp > 1, !marketing {
-                        Text("⏩ \(Int(run.warp))× warp").font(.caption.bold()).foregroundStyle(Theme.orange)
-                    }
-                }
-                .font(.subheadline).foregroundStyle(.secondary)
-            }
+    private func status(now: Date, fraction: Double) -> some View {
+        VStack(spacing: 12) {
+            RunTimer(run: run, now: now, showsWarp: !marketing)
             LegProgressBar(fraction: fraction)
-            if let goal = run.studyGoal {
-                Label(goal, systemImage: "target")
-                    .font(.subheadline).lineLimit(3)
-            }
-            HStack {
+            RunGoalRow(goal: run.studyGoal) { editingGoal = true }
+            StatTiles {
                 StatTile(label: "Virtual distance", value: Fmt.km(run.distanceKm(at: now)), unit: "/ \(Fmt.km(run.plannedKm, digits: 1)) km")
                 StatTile(label: "Pace", value: Fmt.pace(run.paceSecPerKm), unit: "/km")
                 StatTile(label: "Logged time", value: Fmt.clock(run.elapsed(at: now).rounded(.down)))
             }
             if let group = run.group, !group.isSocial {
                 Text("Shared finish time. Only your active study time earns distance.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            if run.plannedBreaks > 0, !run.isPaused {
-                Label(run.nextBreakDate.map {
-                    "Study block \((run.breaksTaken ?? 0) + 1) of \(run.plannedBreaks + 1) · break at \($0.formatted(date: .omitted, time: .shortened))"
-                } ?? "Last study block", systemImage: "timer")
                     .font(.caption).foregroundStyle(.secondary)
             }
             if run.isPaused {
@@ -377,12 +363,26 @@ struct ActiveRunView: View {
                 Label("Left the app \(run.distractions)×. Stay focused!", systemImage: "eye.slash")
                     .font(.caption).foregroundStyle(.secondary)
             }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func panel(now: Date) -> some View {
+        let fraction = run.fraction(at: now)
+        let left = run.breakEndsAt.map { $0.timeIntervalSince(now) } ?? 0
+        return VStack(spacing: 12) {
+            // The buttons stay in place while the rest can scroll at the largest text sizes.
+            FitOrScroll { status(now: now, fraction: fraction) }
             HStack(spacing: 10) {
                 Button {
                     if run.isPaused { store.resumeRun() } else { store.pauseRun() }
                 } label: {
-                    Label(run.isPaused ? "Resume" : "Pause", systemImage: run.isPaused ? "play.fill" : "pause.fill")
-                        .lineLimit(1).minimumScaleFactor(0.7)
+                    Group {
+                        // The word matters more than the icon when only one fits.
+                        if typeSize.isAccessibilitySize { Text(run.isPaused ? "Resume" : "Pause") }
+                        else { Label(run.isPaused ? "Resume" : "Pause", systemImage: run.isPaused ? "play.fill" : "pause.fill") }
+                    }
+                        .lineLimit(1).minimumScaleFactor(0.6)
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
@@ -391,6 +391,7 @@ struct ActiveRunView: View {
                     confirmEnd = true
                 } label: {
                     Text(fraction >= 1 ? "Finishing…" : (run.group == nil ? "End run" : "Leave group"))
+                        .lineLimit(1).minimumScaleFactor(0.6)
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
@@ -398,13 +399,17 @@ struct ActiveRunView: View {
                     Button {
                         store.cheatFinishRun()
                     } label: {
-                        Label("Finish", systemImage: "forward.end.fill").frame(maxWidth: .infinity)
+                        Label("Finish", systemImage: "forward.end.fill").lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
                     .tint(.purple)
                 }
             }
         }
+        // iOS hides notifications while Roam is open, so a finished break is felt instead.
+        // A break that lasts until the group's finish ends in the finish, not a warning.
+        // Coming back later is silent, because the notification has already said so.
+        .onChange(of: run.isPaused && left <= 0) { _, over in if over, left > -3, run.canExtendBreak { HapticCue.breakOver.play() } }
         .padding(18)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 28))
         .padding(.horizontal, 12)
@@ -412,10 +417,10 @@ struct ActiveRunView: View {
     }
 }
 
-/// The runner, bobbing along in stride. Cadence speeds up with time warp.
+/// The runner. Still unless bouncing is turned on in Settings; then it bobs in stride, faster with time warp.
 struct RunnerSprite: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AppStorage(MotionPreferences.avatarMotionKey) private var motionEnabled = true
+    @AppStorage(MotionPreferences.avatarMotionKey) private var motionEnabled = MotionPreferences.avatarMotionDefault
     var size: CGFloat = 46
     var warp: Double = 1
     var paused = false
@@ -457,7 +462,7 @@ struct GroupRunCreateView: View {
     @State private var startsIn = 2
     @State private var showAccount = false
 
-    private var km: Double { preset.km ?? minutes * 60 / Double(store.pace) }
+    private var km: Double { preset.km(pace: store.pace, customMinutes: minutes) }
 
     /// Nearest ten minutes that the stepper allows; never a zero-length group run.
     static func customMinutes(km: Double, pace: Int) -> Double {
@@ -481,7 +486,7 @@ struct GroupRunCreateView: View {
                         ForEach([1, 2, 5, 10, 15, 30], id: \.self) { Text("\($0) min").tag($0) }
                     }
                 } footer: {
-                    Text("Up to 12 people, one start and finish. Everyone follows their own virtual journey. Crew distance adds your contributions; your own distance and study credit stay personal.")
+                    Text("Up to 12 people, one start and finish. Everyone follows their own virtual journey. Group distance adds your contributions; your own distance and study credit stay personal.")
                 }
                 Section {
                     if let userID = account.session?.user.id {
@@ -504,9 +509,9 @@ struct GroupRunCreateView: View {
                         .buttonStyle(.primaryAction).primaryActionRow()
                         .disabled(crew.isBusy)
                     } else {
-                        Button("Sign in to create a crew") { showAccount = true }
+                        Button("Sign in to create a group") { showAccount = true }
                             .buttonStyle(.primaryAction).primaryActionRow()
-                        Text("Accounts give each crew member a name and their own progress.").font(.caption)
+                        Text("Accounts give each group member a name and their own progress.").font(.caption)
                     }
                     if let error = crew.errorMessage { Text(error).font(.caption).foregroundStyle(.secondary) }
                 } footer: {
@@ -517,7 +522,7 @@ struct GroupRunCreateView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .onAppear {
-                if let match = RunPreset.allCases.first(where: { $0.km.map { abs($0 - defaultKm) < 0.01 } ?? false }) {
+                if let match = RunPreset.allCases.first(where: { $0 != .custom && abs($0.km(pace: store.pace, customMinutes: 0) - defaultKm) < 0.01 }) {
                     preset = match
                 } else {
                     preset = .custom
@@ -583,7 +588,7 @@ struct LobbyView: View {
                     if store.state.currentLeg == nil || store.state.currentLeg?.mode == .greatCircle {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("Choose where your runner is heading").font(.headline)
-                            Text("The crew shares a timer. Everyone keeps their own city journey.")
+                            Text("The group shares a timer. Everyone keeps their own city journey.")
                                 .font(.subheadline).foregroundStyle(.secondary)
                             // Joining comes first; this becomes the main action once that's done.
                             if canStart {
@@ -602,7 +607,7 @@ struct LobbyView: View {
                             joinCrew
                         }
                     } else {
-                        Text("This older invite shares a timer only. Create a new group run for a live crew.")
+                        Text("This older invite shares a timer only. Create a new group run to see each other’s progress.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
 
@@ -631,10 +636,10 @@ struct LobbyView: View {
     private var joinCrew: some View {
         VStack(spacing: 12) {
             Text("Join the starting line").font(.headline)
-            Text("Share your username, virtual route labels, run status and session progress with this crew. Your study goal stays private.")
+            Text("Share your username, virtual route labels, run status and session progress with this group. Your study goal stays private.")
                 .font(.caption).foregroundStyle(.secondary)
             if let userID = account.session?.user.id {
-                Button(crew.isBusy ? "Joining…" : "Join crew") {
+                Button(crew.isBusy ? "Joining…" : "Join group") {
                     Task { await crew.join(invite, userID: userID, origin: store.crewOrigin, destination: store.crewDestination) }
                 }.buttonStyle(.primaryAction).disabled(crew.isBusy || Date() >= invite.end)
             } else {

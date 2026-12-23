@@ -38,6 +38,10 @@ struct Leg: Codable, Hashable, Identifiable {
     var remainingKm: Double { max(0, totalKm - progressKm) }
     var fraction: Double { totalKm > 0 ? min(1, progressKm / totalKm) : 1 }
     var isComplete: Bool { progressKm >= totalKm - 1e-6 }
+    /// Close enough to arrive, so a few metres never need their own few-second run.
+    static func arrives(movedKm: Double, remainingKm: Double) -> Bool {
+        movedKm > 0 && remainingKm < AppStore.arrivalToleranceKm
+    }
 
     var track: Track { Track(path) }
 
@@ -119,6 +123,8 @@ struct RunRecord: Codable, Hashable, Identifiable {
     var breaksTaken: Int?
     /// Time-warped, instantly finished and sample runs. Missing on real runs and older saves.
     var cheated: Bool?
+    /// Set when strict mode ended the run, so the summary can say why.
+    var endedByStrictMode: Bool?
 
     var duration: TimeInterval { endDate.timeIntervalSince(startDate) }
     var isGroup: Bool { groupHost != nil }
@@ -159,6 +165,8 @@ struct ActiveRun: Codable, Equatable {
     var studyGoal: String?
     var distractions = 0
     var backgroundedAt: Date?
+    /// Set when the phone locked while Roam was in the background, which isn't leaving.
+    var lockedAt: Date?
     /// Wall-clock break time. Optional fields keep existing saved runs readable.
     var pausedAt: Date?
     var pausedDuration: TimeInterval?
@@ -421,7 +429,7 @@ struct Cheats: Codable, Equatable {
 // MARK: - Run presets
 
 enum RunPreset: String, CaseIterable, Identifiable {
-    case oneK, threeK, fiveK, tenK, half, marathon, custom
+    case oneK, threeK, fiveK, fortyFive, tenK, half, marathon, custom
 
     var id: String { rawValue }
 
@@ -430,6 +438,7 @@ enum RunPreset: String, CaseIterable, Identifiable {
         case .oneK: "1K"
         case .threeK: "3K"
         case .fiveK: "5K"
+        case .fortyFive: "45 min"
         case .tenK: "10K"
         case .half: "Half"
         case .marathon: "Marathon"
@@ -445,8 +454,20 @@ enum RunPreset: String, CaseIterable, Identifiable {
         case .tenK: 10
         case .half: 21.0975
         case .marathon: 42.195
-        case .custom: nil
+        case .fortyFive, .custom: nil
         }
+    }
+
+    /// Distance at someone's pace. The choices set by time, not distance, depend on it.
+    func km(pace: Int, customMinutes: Double) -> Double {
+        km ?? (self == .fortyFive ? 45 : customMinutes) * 60 / Double(pace)
+    }
+
+    /// Small text on the choice. When the route is shorter than the choice, it says how long the run will really be.
+    func detail(pace: Int, customMinutes: Double, remainingKm: Double?) -> String {
+        let full = km(pace: pace, customMinutes: customMinutes)
+        let km = min(full, remainingKm ?? full)
+        return self == .fortyFive && km == full ? "\(Fmt.km(km, digits: 1)) km" : Fmt.duration(km * Double(pace))
     }
 
     static func name(forKm km: Double) -> String {
@@ -474,6 +495,13 @@ enum Fmt {
         if h > 0 { return m > 0 ? "\(h)h \(m)m" : "\(h)h" }
         if m > 0 { return "\(m) min" }
         return "\(s)s"
+    }
+
+    /// The same length as `duration`, in words for VoiceOver: "1 hour, 30 minutes".
+    static func spoken(_ t: TimeInterval) -> String {
+        let s = max(0, Int(t.rounded()))
+        let units: Set<Duration.UnitsFormatStyle.Unit> = s < 60 ? [.seconds] : [.hours, .minutes]
+        return Duration.seconds(s < 60 ? s : s / 60 * 60).formatted(.units(allowed: units, width: .wide))
     }
 
     /// "6:00"

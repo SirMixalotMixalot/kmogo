@@ -3,6 +3,7 @@ import SwiftUI
 struct PassportView: View {
     @Environment(AppStore.self) private var store
     @Environment(AccountStore.self) private var account
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var selected: RunRecord?
     @State private var showSettings = false
     @State private var showAccount = false
@@ -24,11 +25,21 @@ struct PassportView: View {
                 }
 
                 Section("Study sessions") {
+                    if !store.state.runs.isEmpty {
+                        StatTiles {
+                            ForEach(StudyPeriod.allCases) { period in
+                                StatTile(label: period.current,
+                                         value: StudyTotals.text(StudyTotals.current(store.state.runs, period: period, now: store.clock())))
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .accessibilityElement(children: .combine)
+                            }
+                        }
+                    }
                     NavigationLink { StudySessionsView() } label: {
                         VStack(alignment: .leading, spacing: 4) {
-                            Label("View all \(store.state.runs.count) sessions", systemImage: "clock.arrow.circlepath")
+                            Label(Self.historyTitle(count: store.state.runs.count), systemImage: "clock.arrow.circlepath")
                                 .font(.headline)
-                            Text("Review your history and export PNG recaps").font(.caption).foregroundStyle(.secondary)
+                            Text("Study time by day, week and month, and PNG recaps").font(.caption).foregroundStyle(.secondary)
                         }
                     }
                     ForEach(store.state.runs.sorted { $0.startDate > $1.startDate }.prefix(3)) { run in
@@ -59,6 +70,7 @@ struct PassportView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showSettings = true } label: { Image(systemName: "gearshape") }
+                        .accessibilityLabel("Settings")
                 }
             }
             .sheet(item: $selected) { run in
@@ -68,18 +80,24 @@ struct PassportView: View {
         }
     }
 
+    static func historyTitle(count: Int) -> String {
+        count == 0 ? "Your study sessions" : count == 1 ? "View your session" : "View all \(count) sessions"
+    }
+
     private var profileHeader: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                                                      : AnyLayout(HStackLayout(spacing: 12))
+            layout {
                 RunnerDot(size: 48)
                 VStack(alignment: .leading) {
                     Text(store.state.profile?.name ?? "Runner").font(.title2.bold())
                     Text("Pace \(Fmt.pace(store.pace)) /km").font(.subheadline).foregroundStyle(.secondary)
                 }
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer() }
                 CoinBadge(coins: store.state.coins)
             }
-            HStack {
+            StatTiles {
                 StatTile(label: "Total", value: Fmt.km(store.totalKm, digits: 1), unit: "km")
                 StatTile(label: "Studied", value: Fmt.duration(store.totalStudyTime))
                 StatTile(label: "Longest", value: store.longestRun.map { Fmt.duration($0.duration) } ?? "—")
@@ -91,13 +109,13 @@ struct PassportView: View {
 }
 
 struct SettingsView: View {
-    @AppStorage(MotionPreferences.avatarMotionKey) private var avatarMotion = true
+    @AppStorage(MotionPreferences.avatarMotionKey) private var avatarMotion = MotionPreferences.avatarMotionDefault
     @AppStorage(HapticPreferences.enabledKey) private var haptics = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppStore.self) private var store
     @Environment(AccountStore.self) private var account: AccountStore?
     @Environment(\.dismiss) private var dismiss
-    @State private var confirmReset = false
+    @State var confirmReset = false
     @State private var code = ""
     @State private var codeRejected = false
     @State private var addingRuns = false
@@ -166,13 +184,17 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Profile") {
+                Section {
                     TextField("Private nickname (this device only)", text: Binding(
                         get: { store.state.profile?.name ?? "" },
                         set: { v in store.updateProfile { $0.name = v } }))
                     PacePicker(pace: Binding(
                         get: { store.pace },
                         set: { v in store.updateProfile { $0.paceSecPerKm = v } }))
+                } header: {
+                    Text("Profile")
+                } footer: {
+                    Text("Pace turns study time into distance. At \(Fmt.pace(store.pace)) /km, 30 minutes of study moves you \(Fmt.km(1800 / Double(store.pace), digits: 1)) km. A slower pace makes each trip take more study time.")
                 }
                 Section {
                     NavigationLink { RunnerAvatarPicker() } label: {
@@ -199,7 +221,7 @@ struct SettingsView: View {
                         get: { store.state.profile?.strictMode ?? false },
                         set: { v in store.updateProfile { $0.strictMode = v } }))
                 } footer: {
-                    Text("If you leave Roam for more than a minute during a run, your runner stops and the run ends.")
+                    Text("Strict mode ends a run when Roam sees you’ve left for more than a minute. Locking your phone is usually fine if it asks for a passcode right away, but Roam can’t always tell locking from leaving.")
                 }
                 Section("App blocking") { AppBlockingView() }
                 Section {
@@ -207,7 +229,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Motion")
                 } footer: {
-                    Text(reduceMotion ? "iOS Reduce Motion is on, so your avatar stays still. Your timer and journey progress normally." : "Turn off to stop your avatar bobbing and tilting during runs. iOS Reduce Motion also turns this animation off.")
+                    Text(reduceMotion ? "iOS Reduce Motion is on, so your avatar stays still. Your timer and journey progress normally." : "Your avatar stays still during runs so it doesn’t distract you. Turn this on if you’d like it to bob and tilt.")
                 }
                 Section {
                     Toggle("Haptic feedback", isOn: $haptics)
@@ -222,7 +244,8 @@ struct SettingsView: View {
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-            .confirmationDialog("Reset everything?", isPresented: $confirmReset, titleVisibility: .visible) {
+            .alert("Reset everything?", isPresented: $confirmReset) {
+                Button("Cancel", role: .cancel) {}
                 Button("Reset", role: .destructive) {
                     store.resetProgress()
                     dismiss()

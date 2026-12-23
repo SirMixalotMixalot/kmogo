@@ -14,7 +14,14 @@ early endings, reset, account changes and starting another run clear old cards.
 Unavailable or disabled Live Activities do not prevent a run from starting.
 
 Normal mode continues counting down when the phone locks. Strict Mode retains
-the existing one-minute-away rule, including when locking the phone. While away,
+the existing one-minute-away rule, except when the phone locks. For up to 25
+seconds after Roam leaves the screen, a background task checks whether iOS has made
+protected data unavailable, which happens about ten seconds after a phone with a
+passcode locks. If so, the run continues and nothing counts as leaving. This is not
+exact in either direction. Without a passcode, with one that isn't required
+immediately, or if iOS ends the background time early, a lock can still count as
+leaving and the minute applies. Once a lock is seen, unlocking the phone straight
+into another app isn't noticed. While away,
 its Live Activity displays the return deadline rather than claiming continued
 verified focus. Returning in time restores the normal countdown. At the scheduled
 finish, the system's stale-content transition switches the card to a large green
@@ -47,11 +54,29 @@ MapKit images remain visible, preserving any built-in attribution.
 
 App blocking defaults to enabled when the preference is absent. Explicit saved
 opt-outs remain respected. Apple Screen Time permission and an opaque app/category
-selection are still required; the setup control clearly reports this state and
-opens the permission/picker flow. Roam cannot silently grant permission or select
-installed apps by their names. Existing scheduled unblocking remains unchanged.
+selection are still required. Until both are done the control says blocking is off
+and opens the permission/picker flow, and the first solo Start offers setup once. Roam cannot silently grant permission or select
+installed apps by their names.
+
+Every blocked stretch has a schedule whose end makes the RoamMonitor extension unblock
+apps, even if Roam isn't running. iOS also reports an end when a schedule is replaced
+early, so each schedule gets a newer name and the extension ignores an end only while a
+newer schedule exists. A relaunch or resume with the same end keeps its schedule.
+Pausing or finishing unblocks apps directly and lets the schedule run out.
+
+At launch Roam asks iOS to confirm access. If that fails, starting a run or returning to
+Roam tries again, unless a prompt may have been shown. After 20 seconds without an answer
+Roam stops saying apps are blocked, though a late yes still blocks them. A cancelled prompt
+turns blocking off and says so.
 
 ## Validation
+
+Phone locking can't be proven in the simulator. On an iPhone with a passcode, start a
+strict run, lock it for two minutes and check that the run continues, the Lock Screen
+card drops its return deadline, no warning arrives and the finish alert still does.
+Then switch apps for two minutes and check that the run ends. Repeat without a passcode,
+and with Require Passcode set to a delay if the phone allows it.
+
 
 The unit suite checks normal/background and Strict Mode timer deadlines, near-end
 grace clamping, warp deadlines, older Explore run labeling, and missing/saved blocking
@@ -76,6 +101,10 @@ Device checks with an updated signed build:
   streets. Check that updates keep a stable viewer and old requests do not flash.
 - On a fresh install, grant Screen Time access, choose apps, and verify blocking
   begins with a run and releases at its end. Repeat with an explicit opt-out.
+- With blocking on, reopen Roam during a run, then pause and quickly resume. Wait a
+  minute each time and check that the apps are still blocked, then that they unlock at
+  the end with Roam closed. End a long run early, start a shorter one and check again.
+- Turn off Roam's Screen Time access in Settings during a run and return to Roam.
 
 ## Completion references and proof
 

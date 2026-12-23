@@ -4,53 +4,59 @@ import FamilyControls
 @MainActor
 struct AppBlockingView: View {
     @Environment(AppStore.self) private var store
+    /// Lets the offer on the first Start open the same setup.
+    @Binding var setupRequested: Bool
     @State private var blocker = AppBlocker.shared
     @State private var showPicker = false
     @State private var showDemoPermission = false
 
+    init(setupRequested: Binding<Bool> = .constant(false)) { _setupRequested = setupRequested }
+
     var body: some View {
         @Bindable var blocker = blocker
         VStack(alignment: .leading, spacing: 10) {
-            Toggle("Block distracting apps", isOn: Binding(
-                get: { blocker.enabled },
-                set: { enabled in
-                    if !enabled { blocker.enabled = false; blocker.stop() }
-                    else {
-                        blocker.enabled = true
-                        configureBlocking()
+            if blocker.isSetUp {
+                Toggle("Block distracting apps", isOn: Binding(
+                    get: { blocker.enabled },
+                    set: { enabled in
+                        blocker.enabled = enabled
+                        if !enabled { blocker.stop() }
+                    }))
+                    .disabled(store.state.activeRun != nil)
+                if blocker.enabled {
+                    Button { configureBlocking() } label: {
+                        Label("Change blocked apps", systemImage: "hand.raised.fill")
                     }
-                }))
-                .disabled(blocker.requesting || store.state.activeRun != nil)
-            if blocker.enabled {
-                Button { configureBlocking() } label: {
-                    Label(blocker.authorized && blocker.hasSelection ? "Change blocked apps" : "Set up app blocking", systemImage: "hand.raised.fill")
+                    .buttonStyle(.borderless)
+                    .disabled(store.state.activeRun != nil)
+                    Text(blocker.selectionSummary).font(.caption).foregroundStyle(.secondary)
                 }
-                .disabled(store.state.activeRun != nil)
-                if !blocker.authorized || !blocker.hasSelection {
-                    Text("Setup required: allow Screen Time access and choose the distracting apps to block.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                #if targetEnvironment(simulator)
-                Text("\(blocker.demoApps.count) sample apps selected")
+                Text("Selected apps are blocked during runs and unlock when the timer ends or you end the run.")
                     .font(.caption).foregroundStyle(.secondary)
-                #else
-                Text("\(blocker.selection.applicationTokens.count) apps · \(blocker.selection.categoryTokens.count) categories · \(blocker.selection.webDomainTokens.count) websites selected")
+            } else {
+                Label("App blocking is off", systemImage: "hand.raised.slash").font(.headline)
+                Text("Nothing is blocked until you allow Screen Time access and choose apps.")
                     .font(.caption).foregroundStyle(.secondary)
-                #endif
+                Button("Set up app blocking") { configureBlocking() }
+                    .buttonStyle(.borderless)
+                    .frame(minHeight: 44)
+                    .disabled(blocker.requesting || store.state.activeRun != nil)
             }
             if AppBlocker.isSimulatorDemo {
                 Label("Simulator demo · no apps are actually blocked", systemImage: "testtube.2")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Text("Selected apps are blocked during runs and unlock when the timer ends or you end the run. Screen Time permission is required.")
-                .font(.caption).foregroundStyle(.secondary)
+        }
+        .onChange(of: setupRequested) { _, requested in
+            guard requested else { return }
+            setupRequested = false
+            configureBlocking()
         }
         #if targetEnvironment(simulator)
         .alert("Allow demo Screen Time access?", isPresented: $showDemoPermission) {
             Button("Not now", role: .cancel) {}
             Button("Allow demo access") {
                 blocker.demoAuthorized = true
-                blocker.enabled = true
                 showPicker = true
             }
         } message: {
@@ -84,6 +90,7 @@ struct AppBlockingView: View {
     }
 
     private func configureBlocking() {
+        blocker.enabled = true
         #if targetEnvironment(simulator)
         if blocker.authorized { showPicker = true }
         else { showDemoPermission = true }

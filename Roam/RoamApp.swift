@@ -52,6 +52,7 @@ enum IdentityGate: Equatable {
 struct RootView: View {
     @State private var blocker = AppBlocker.shared
     @State private var runActivity = RunLiveActivityController()
+    @State private var lockWatcher = PhoneLockWatcher()
     @State private var pendingProfile: ProfileLink?
     @Environment(AppStore.self) private var store
     @Environment(AccountStore.self) private var account
@@ -128,12 +129,23 @@ struct RootView: View {
             }
         }
         .journeyHaptics(store.hapticMoment)
+        .recordsTimeLapses(of: store)
         .onChange(of: scenePhase) { _, phase in
             switch phase {
-            case .background: store.appDidBackground()
-            case .active: store.appDidBecomeActive()
+            case .background:
+                store.appDidBackground()
+                if store.state.activeRun?.backgroundedAt != nil {
+                    lockWatcher.start {
+                        store.phoneDidLock()
+                        synchronizeRunActivity()
+                    }
+                }
+            case .active:
+                lockWatcher.stop()
+                store.appDidBecomeActive()
             default: break
             }
+            if !RoamApp.isTesting { blocker.scenePhaseChanged(to: phase) }
             synchronizeRunActivity()
         }
         .onChange(of: store.state.activeRun) { old, new in
@@ -153,13 +165,11 @@ struct RootView: View {
         .onChange(of: account.profile?.username) { _, _ in resumeCrewInviteAfterSignIn() }
         .onChange(of: store.runActivityCompletion) { _, _ in synchronizeRunActivity() }
         .onChange(of: account.isRestoring) { _, restoring in
-            if !restoring { synchronizeRunActivity() }
+            guard !restoring else { return }
+            if !RoamApp.isTesting { store.synchronizeRunServices() }
+            synchronizeRunActivity()
         }
-        .alert("App blocking", isPresented: Binding(
-            get: { blocker.errorMessage != nil },
-            set: { if !$0 { blocker.errorMessage = nil } })) {
-                Button("OK") { blocker.errorMessage = nil }
-            } message: { Text(blocker.errorMessage ?? "") }
+        .modifier(BlockingErrorAlert(active: !showFlow.wrappedValue))
         .onOpenURL { url in
             if let profile = ProfileLink(url: url) {
                 pendingProfile = profile
@@ -190,7 +200,9 @@ struct RootView: View {
             store.appDidBecomeActive()
             if !RoamApp.isTesting {
                 store.appBlocker = .shared
-                store.synchronizeRunServices()
+                blocker.restoreAccess()
+                // A signed-in runner's journey isn't loaded yet. Its run may still be going, so don't unblock apps early.
+                if !account.isRestoring { store.synchronizeRunServices() }
                 synchronizeRunActivity()
             }
         }
@@ -243,6 +255,8 @@ struct RootView: View {
 struct RunFlowView: View {
     @Environment(AppStore.self) private var store
 
+    private var asksForGoal: Bool { store.goalPromptRunID != nil && store.goalPromptRunID == store.state.activeRun?.id }
+
     var body: some View {
         Group {
             if let run = store.state.activeRun {
@@ -260,10 +274,25 @@ struct RunFlowView: View {
         }
         .animation(.default, value: store.state.activeRun == nil)
         .sheet(isPresented: Binding(
-            get: { store.goalPromptRunID != nil && store.goalPromptRunID == store.state.activeRun?.id },
+            get: { asksForGoal },
             set: { if !$0 { store.goalPromptRunID = nil } })) {
                 if let id = store.goalPromptRunID { StudyGoalPrompt(runID: id) }
             }
+            .modifier(BlockingErrorAlert(active: !asksForGoal))
+    }
+}
+
+/// Shown by whichever screen is in front: an alert from behind a run would close the run.
+private struct BlockingErrorAlert: ViewModifier {
+    let active: Bool
+    @State private var blocker = AppBlocker.shared
+
+    func body(content: Content) -> some View {
+        content.alert("App blocking", isPresented: Binding(
+            get: { active && blocker.errorMessage != nil },
+            set: { if !$0 && active { blocker.errorMessage = nil } })) {
+                Button("OK") { blocker.errorMessage = nil }
+            } message: { Text(blocker.errorMessage ?? "") }
     }
 }
 
@@ -300,27 +329,70 @@ struct CoinBadge: View {
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: "circle.hexagongrid.fill").foregroundStyle(.yellow)
-            Text("\(coins)").font(.subheadline.bold().monospacedDigit())
+            Text("\(coins)").font(.subheadline.bold().monospacedDigit()).lineLimit(1).fixedSize()
         }
         .padding(.horizontal, 10).padding(.vertical, 5)
         .background(.thinMaterial, in: Capsule())
+        .accessibilityElement()
+        .accessibilityLabel("\(coins) \(coins == 1 ? "coin" : "coins")")
+    }
+}
+
+/// Stats side by side, or one per line once large text would squeeze them.
+struct StatTiles<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        if typeSize.isAccessibilitySize { VStack(alignment: .leading, spacing: 10) { content } }
+        else { HStack(alignment: .top) { content } }
+    }
+}
+
+/// Content at its natural height, or scrolling when large text makes it taller than the space it has.
+struct FitOrScroll<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            content
+            ScrollView { content }
+        }
     }
 }
 
 struct StatTile: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let label: String
     let value: String
     var unit: String? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label.uppercased()).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(value).font(.title3.bold().monospacedDigit())
-                if let unit { Text(unit).font(.caption).foregroundStyle(.secondary) }
+        Group {
+            if typeSize.isAccessibilitySize {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) { title; Spacer(minLength: 0); number }
+                    VStack(alignment: .leading, spacing: 2) { title; number }
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 2) { title; number }
             }
         }
+        // A number that wraps or loses its end is worse than a smaller one.
+        .lineLimit(1).minimumScaleFactor(0.5)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var title: some View {
+        Text(label.uppercased()).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+    }
+
+    private var number: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 3) {
+            Text(value).font(.title3.bold().monospacedDigit())
+            if let unit { Text(unit).font(.caption).foregroundStyle(.secondary) }
+        }
     }
 }
 

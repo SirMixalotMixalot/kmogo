@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct RunSummaryView: View {
     @Environment(AppStore.self) private var store
     @Environment(GroupRunStore.self) private var crew
+    @Environment(\.dynamicTypeSize) private var typeSize
     let record: RunRecord
     var arrivedCity: City?
     var isNew: Bool
@@ -57,20 +58,22 @@ struct RunSummaryView: View {
         ScrollView {
             VStack(spacing: 20) {
                 header
+                highlights
                 if isNew, let id = record.groupID, let snapshot = crew.snapshot, snapshot.session.id == id {
                     CrewBoard(snapshot: snapshot, userID: crew.userID, now: crew.serverTime(.now))
                 }
                 if let attendance = currentRecord.crewAttendance {
                     CrewAttendanceView(attendance: attendance, userID: crew.userID)
                 } else if record.isGroup {
-                    Text("No saved crew roster for this older session. Your study time and PNG recap are still available.")
+                    Text("Roam has no saved list of who joined this older session. Your study time and PNG recap are still available.")
                         .font(.caption).foregroundStyle(.secondary).summaryPanel()
                 }
                 if record.isGroup, let error = crew.historyError {
                     Text(error).font(.caption).foregroundStyle(.secondary).summaryPanel()
                 }
                 if let goal = currentRecord.studyGoal { reflection(goal: goal) }
-                if let city = arrivedCity { arrival(city) }
+                if let city = arrivedCity { ArrivalCard(city: city) }
+                TimeLapseSummary(record: record)
                 preview
                 VStack(spacing: 20) {
                     Picker("Style", selection: $style) {
@@ -96,10 +99,10 @@ struct RunSummaryView: View {
 
     private var header: some View {
         VStack(spacing: 6) {
-            Text(record.completed ? "🏁" : "🛑").font(.system(size: 52))
-            Text(record.completed ? "Run complete!" : (record.isGroup ? "Your group run ended early" : "Run ended early"))
+            Text(record.completed ? "🏁" : "🏃").font(.system(size: 52)).accessibilityHidden(true)
+            Text("You studied \(Fmt.duration(record.duration))")
                 .font(.largeTitle.bold())
-            Text("\(Fmt.km(record.distanceKm)) virtual km · \(Fmt.duration(record.duration)) logged study time")
+            Text("\(record.completed ? "Run complete" : "Ended early") · \(Fmt.km(record.distanceKm)) virtual km")
                 .font(.headline).foregroundStyle(onMap ? .primary : .secondary)
             Text(record.startDate.formatted(date: .abbreviated, time: .shortened))
                 .font(.subheadline).foregroundStyle(onMap ? .primary : .secondary)
@@ -108,6 +111,25 @@ struct RunSummaryView: View {
         .padding(.top, 8)
         // The map is always dark, so text placed straight on it is white in light mode too.
         .foregroundStyle(onMap ? .white : .primary)
+    }
+
+    /// What the session earned and what comes next, before anything about sharing.
+    private var highlights: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("+\(record.coins) \(record.coins == 1 ? "coin" : "coins")", systemImage: "circle.hexagongrid.fill")
+                .font(.headline)
+            if isNew, let leg = store.state.currentLeg,
+               let forecast = JourneyForecast.line(remainingKm: leg.remainingKm, to: leg.to.name, pace: store.pace, runs: store.state.runs) {
+                Label(forecast, systemImage: "flag.checkered")
+            }
+            if record.endedByStrictMode == true {
+                Label("Strict mode ended this run because you were away from Roam for over a minute. Your study time up to then is saved.",
+                      systemImage: "lock.fill")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .summaryPanel()
     }
 
     private func reflection(goal: String) -> some View {
@@ -139,20 +161,6 @@ struct RunSummaryView: View {
         }
     }
 
-    private func arrival(_ city: City) -> some View {
-        HStack(spacing: 14) {
-            Text(city.emoji).font(.system(size: 40))
-            VStack(alignment: .leading) {
-                Text("You made it to \(city.name)!").font(.headline)
-                Text("New city added to your passport.").font(.subheadline).foregroundStyle(.secondary)
-            }
-            Spacer()
-        }
-        .padding()
-        .background(Theme.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 16))
-        .background(.background, in: RoundedRectangle(cornerRadius: 16))
-    }
-
     private var preview: some View {
         ZStack {
             if style == .sticker {
@@ -161,6 +169,7 @@ struct RunSummaryView: View {
             }
             if let result = exporter.result {
                 Image(uiImage: result.image).resizable().scaledToFit()
+                    .accessibilityLabel("\(style.rawValue) recap card. \(Fmt.spoken(record.duration)) studied, \(Fmt.km(record.distanceKm)) virtual kilometres, \(record.routeLabel).")
             } else if let error = exporter.errorMessage {
                 VStack(spacing: 12) {
                     Image(systemName: "photo.badge.exclamationmark").font(.largeTitle)
@@ -188,7 +197,8 @@ struct RunSummaryView: View {
                 }
                 .buttonStyle(.primaryAction)
                 .accessibilityHint("Shares your study-run recap as a PNG image.")
-                HStack(spacing: 12) {
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+                layout {
                     Button {
                         UIPasteboard.general.setData(result.data, forPasteboardType: UTType.png.identifier)
                         copied = true
@@ -214,7 +224,6 @@ struct RunSummaryView: View {
 
     private var details: some View {
         VStack(spacing: 12) {
-            row("Coins earned", "+\(record.coins)", "circle.hexagongrid.fill")
             row("Route", record.routeLabel, "map")
             if let place = record.endPlace { row("Finished near", place, "mappin") }
             if let pomodoro = record.pomodoro {
@@ -227,11 +236,20 @@ struct RunSummaryView: View {
     }
 
     private func row(_ title: String, _ value: String, _ icon: String) -> some View {
-        HStack {
-            Label(title, systemImage: icon).foregroundStyle(.secondary)
-            Spacer()
-            Text(value).bold().multilineTextAlignment(.trailing)
+        ViewThatFits(in: .horizontal) {
+            HStack {
+                Label(title, systemImage: icon).foregroundStyle(.secondary)
+                Spacer()
+                Text(value).bold()
+            }
+            .lineLimit(1)
+            VStack(alignment: .leading, spacing: 2) {
+                Label(title, systemImage: icon).foregroundStyle(.secondary)
+                Text(value).bold()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .accessibilityElement(children: .combine)
     }
 
 }

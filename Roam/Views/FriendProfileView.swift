@@ -242,7 +242,8 @@ struct FriendProfileView: View {
         .task(id: account.session?.user.id) { await load() }
         .refreshable { await load() }
         .sheet(isPresented: $showUsernameEditor, onDismiss: { Task { await load() } }) { UsernameEditorView() }
-        .confirmationDialog("Remove this friend or request?", isPresented: $confirmRemoval, titleVisibility: .visible) {
+        .alert("Remove this friend or request?", isPresented: $confirmRemoval) {
+            Button("Cancel", role: .cancel) {}
             if let id = profile?.friendshipID {
                 Button("Remove", role: .destructive) {
                     Task { await act { await account.removeFriendship(id, store: store) } }
