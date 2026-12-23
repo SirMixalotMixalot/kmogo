@@ -9,8 +9,8 @@ struct RunSetupView: View {
     @AppStorage(PomodoroPreferences.enabledKey) private var pomodoroOn = false
     @AppStorage(PomodoroPreferences.workKey) private var pomodoroWork = 25
     @AppStorage(PomodoroPreferences.breakKey) private var pomodoroBreak = 5
-    @State private var preset: RunPreset = .fiveK
-    @State private var customMinutes: Double = 60
+    @AppStorage(RunLengthPreferences.presetKey) private var preset: RunPreset = .fiveK
+    @AppStorage(RunLengthPreferences.minutesKey) private var customMinutes: Double = 60
     @State private var camera: MapCameraPosition = .automatic
     @State private var bigMap = false
     @State private var showFriends = true
@@ -18,7 +18,7 @@ struct RunSetupView: View {
     @State private var showGroup = false
     @State private var pendingInvite: GroupInvite?
 
-    private var requestedKm: Double { preset.km ?? customMinutes * 60 / Double(store.pace) }
+    private var requestedKm: Double { preset.km(pace: store.pace, customMinutes: customMinutes) }
     private var leg: Leg? { store.state.currentLeg }
     private var km: Double { min(requestedKm, leg?.remainingKm ?? requestedKm) }
     private var here: Coordinate { store.currentCoordinate }
@@ -42,10 +42,13 @@ struct RunSetupView: View {
                         }
                         PomodoroOptions(duration: store.durationFor(km: km))
                         AppBlockingView()
-                        startButtons
+                        groupButton
                     }
                 }
                 .padding()
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let leg, leg.mode != .greatCircle { startBar }
             }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Your next study run")
@@ -146,18 +149,14 @@ struct RunSetupView: View {
     private var distancePicker: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Virtual distance").font(.headline)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(RunPreset.allCases) { p in
-                        Button { preset = p } label: {
-                            DistanceChip(title: p.title,
-                                     subtitle: p.km.map { Fmt.duration(store.durationFor(km: $0)) } ?? Fmt.duration(customMinutes * 60),
-                                     selected: p == preset)
-                        }.buttonStyle(.plain)
-                            .accessibilityLabel("\(p.title), \(p.km.map { Fmt.duration(store.durationFor(km: $0)) } ?? Fmt.duration(customMinutes * 60)) of study")
-                            .accessibilityValue(p == preset ? "Selected" : "")
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(RunPreset.allCases) { chip($0).id($0) }
                     }
                 }
+                // A remembered choice may be off to the side.
+                .onAppear { proxy.scrollTo(preset, anchor: .center) }
             }
             if preset == .custom {
                 VStack(alignment: .leading, spacing: 4) {
@@ -176,20 +175,41 @@ struct RunSetupView: View {
         }
     }
 
-    private var startButtons: some View {
-        VStack(spacing: 12) {
-            Button { store.startRun(km: km, pomodoro: pomodoroOn ? Pomodoro(workMinutes: pomodoroWork, breakMinutes: pomodoroBreak) : nil) } label: {
-                VStack(spacing: 4) {
-                    Text("Start study run")
-                    Text("\(Fmt.duration(store.durationFor(km: km))) of study · \(Fmt.km(km, digits: 1)) virtual km")
-                        .font(.footnote.weight(.semibold))
-                }
-            }.buttonStyle(.primaryAction).disabled(!canStart)
-            Button { showGroup = true } label: {
-                Label("Study with a group", systemImage: "person.3.fill").frame(maxWidth: .infinity, minHeight: 44)
-            }.buttonStyle(.bordered).controlSize(.large).disabled(!canStart)
-        }
+    private func chip(_ p: RunPreset) -> some View {
+        let km = p.km(pace: store.pace, customMinutes: customMinutes)
+        let time = Fmt.duration(store.durationFor(km: km))
+        return Button { preset = p } label: {
+            DistanceChip(title: p.title, subtitle: p == .fortyFive ? "\(Fmt.km(km, digits: 1)) km" : time, selected: p == preset)
+        }.buttonStyle(.plain)
+            .accessibilityLabel(p == .fortyFive ? "45 minutes of study, \(Fmt.km(km, digits: 1)) kilometres" : "\(p.title), \(time) of study")
+            .accessibilityValue(p == preset ? "Selected" : "")
     }
+
+    /// Always on screen above the tab bar, so starting never needs a scroll.
+    private var startBar: some View {
+        Button { store.startRun(km: km, pomodoro: pomodoroOn ? Pomodoro(workMinutes: pomodoroWork, breakMinutes: pomodoroBreak) : nil) } label: {
+            VStack(spacing: 4) {
+                Text("Start study run")
+                Text("\(Fmt.duration(store.durationFor(km: km))) of study · \(Fmt.km(km, digits: 1)) virtual km")
+                    .font(.footnote.weight(.semibold))
+            }
+        }.buttonStyle(.primaryAction).disabled(!canStart)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+            .padding(.horizontal).padding(.vertical, 8)
+            .background(.bar)
+    }
+
+    private var groupButton: some View {
+        Button { showGroup = true } label: {
+            Label("Study with a group", systemImage: "person.3.fill").frame(maxWidth: .infinity, minHeight: 44)
+        }.buttonStyle(.bordered).controlSize(.large).disabled(!canStart)
+    }
+}
+
+/// The last length chosen on this device, so a usual session is one tap away.
+enum RunLengthPreferences {
+    static let presetKey = "roam.setup.length"
+    static let minutesKey = "roam.setup.customMinutes"
 }
 
 struct DistanceChip: View {

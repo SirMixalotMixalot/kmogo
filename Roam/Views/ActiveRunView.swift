@@ -458,7 +458,7 @@ struct GroupRunCreateView: View {
     @State private var startsIn = 2
     @State private var showAccount = false
 
-    private var km: Double { preset.km ?? minutes * 60 / Double(store.pace) }
+    private var km: Double { preset.km(pace: store.pace, customMinutes: minutes) }
 
     /// Nearest ten minutes that the stepper allows; never a zero-length group run.
     static func customMinutes(km: Double, pace: Int) -> Double {
@@ -518,7 +518,7 @@ struct GroupRunCreateView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .onAppear {
-                if let match = RunPreset.allCases.first(where: { $0.km.map { abs($0 - defaultKm) < 0.01 } ?? false }) {
+                if let match = RunPreset.allCases.first(where: { $0 != .custom && abs($0.km(pace: store.pace, customMinutes: 0) - defaultKm) < 0.01 }) {
                     preset = match
                 } else {
                     preset = .custom

@@ -421,7 +421,7 @@ struct Cheats: Codable, Equatable {
 // MARK: - Run presets
 
 enum RunPreset: String, CaseIterable, Identifiable {
-    case oneK, threeK, fiveK, tenK, half, marathon, custom
+    case oneK, threeK, fiveK, fortyFive, tenK, half, marathon, custom
 
     var id: String { rawValue }
 
@@ -430,6 +430,7 @@ enum RunPreset: String, CaseIterable, Identifiable {
         case .oneK: "1K"
         case .threeK: "3K"
         case .fiveK: "5K"
+        case .fortyFive: "45 min"
         case .tenK: "10K"
         case .half: "Half"
         case .marathon: "Marathon"
@@ -445,8 +446,13 @@ enum RunPreset: String, CaseIterable, Identifiable {
         case .tenK: 10
         case .half: 21.0975
         case .marathon: 42.195
-        case .custom: nil
+        case .fortyFive, .custom: nil
         }
+    }
+
+    /// Distance at someone's pace. The choices set by time, not distance, depend on it.
+    func km(pace: Int, customMinutes: Double) -> Double {
+        km ?? (self == .fortyFive ? 45 : customMinutes) * 60 / Double(pace)
     }
 
     static func name(forKm km: Double) -> String {
