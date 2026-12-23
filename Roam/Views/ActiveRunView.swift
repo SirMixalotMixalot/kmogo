@@ -344,12 +344,6 @@ struct ActiveRunView: View {
                 Text("Shared finish time. Only your active study time earns distance.")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            if run.plannedBreaks > 0, !run.isPaused {
-                Label(run.nextBreakDate.map {
-                    "Study block \((run.breaksTaken ?? 0) + 1) of \(run.plannedBreaks + 1) · break at \($0.formatted(date: .omitted, time: .shortened))"
-                } ?? "Last study block", systemImage: "timer")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
             if run.isPaused {
                 breakStatus(now: now)
             } else if store.state.profile?.strictMode == true {

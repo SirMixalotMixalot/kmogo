@@ -19,7 +19,13 @@ struct RunClock: Equatable {
             time = rest > 0 ? rest : nil
             caption = rest > 0 ? "of your break left" : "Tap Resume when you’re ready to study."
             detail = left
+        } else if let untilBreak = run.studyUntilBreak(at: now) {
+            heading = "Study block \((run.breaksTaken ?? 0) + 1) of \(run.plannedBreaks + 1)"
+            time = untilBreak
+            caption = "until your break"
+            detail = left
         } else {
+            if run.plannedBreaks > 0 { heading = "Last study block" }
             time = run.remaining(at: now)
             caption = run.group == nil ? "of study time left" : "until the group finishes"
         }

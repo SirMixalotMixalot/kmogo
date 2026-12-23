@@ -43,6 +43,34 @@ final class RunTimerTests: XCTestCase {
         XCTAssertEqual(clock.detail, "19:00 until the group finishes")
     }
 
+    func testPomodoroCountsDownToTheBreakThenToTheFinish() {
+        store.startRun(km: 10, pomodoro: Pomodoro())
+        now += 300
+        XCTAssertEqual(clock.heading, "Study block 1 of 3")
+        XCTAssertEqual(clock.time, 1200)
+        XCTAssertEqual(clock.caption, "until your break")
+        XCTAssertEqual(clock.detail, "55:00 of study time left")
+        for _ in 0..<2 {
+            now = run.nextBreakDate!
+            store.tick()
+            XCTAssertEqual(clock.caption, "of your break left")
+            now += 300
+            store.resumeRun()
+        }
+        XCTAssertEqual(clock.heading, "Last study block")
+        XCTAssertEqual(clock.time, 600)
+        XCTAssertEqual(clock.caption, "of study time left")
+        XCTAssertNil(clock.detail)
+    }
+
+    func testTimeWarpCountsStudyTimeForBothNumbers() {
+        store.state.cheats = Cheats(unlocked: true, warp: 60)
+        store.startRun(km: 10, pomodoro: Pomodoro())
+        now += 5
+        XCTAssertEqual(clock.time ?? 0, 1200, accuracy: 0.01)
+        XCTAssertEqual(run.remaining(at: now), 3300, accuracy: 0.01)
+    }
+
     func testTimerRendering() async throws {
         store.startRun(km: 10, pomodoro: Pomodoro())
         let studying = run
@@ -51,7 +79,7 @@ final class RunTimerTests: XCTestCase {
         let resting = run
         let time = now
         for look in SnapshotLook.allCases {
-            try await snapshot("timer", look, size: CGSize(width: 393, height: 700)) {
+            try await snapshot("timer", look, size: CGSize(width: 393, height: 1000)) {
                 VStack(spacing: 40) {
                     RunTimer(run: studying, now: studying.startDate + 300)
                     RunTimer(run: resting, now: time + 60)
