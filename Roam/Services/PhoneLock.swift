@@ -4,7 +4,8 @@ import UIKit
 ///
 /// iOS makes protected files unavailable shortly after the phone locks, usually about ten seconds, and
 /// only when it has a passcode. So "locked" is certain, while no answer means Roam can't tell and the
-/// ordinary minute applies. Roam needs a little background time to be awake when it happens.
+/// ordinary minute applies: with no passcode, or one that isn't asked for right away. Roam needs a little
+/// background time to be awake when it happens, and can't see a phone unlocked into another app later.
 @MainActor
 final class PhoneLockWatcher {
     /// iOS allows roughly thirty seconds in the background.
