@@ -93,6 +93,9 @@ final class TimeLapseRecorder {
     func result(for record: RunRecord) -> Result {
         if let tooShort, abs(tooShort.timeIntervalSince(record.startDate)) < 0.001 { return .tooShort }
         guard let clip = clips.first(where: { $0.belongs(to: record.startDate) }) else { return .none }
+        // Files can't be observed, and the clip looks the same before and after. Reading this is what
+        // redraws the summary once the video is ready.
+        if preparing.contains(clip.runID) { return .preparing }
         if let url = library.video(for: clip, account: context.account) {
             return .ready(url, deletedOn: TimeLapsePlan.expiry(of: clip), isDemo: clip.isDemo)
         }

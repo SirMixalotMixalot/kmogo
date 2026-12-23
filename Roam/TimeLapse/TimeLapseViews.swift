@@ -219,7 +219,7 @@ struct TimeLapseIntro: View {
             }
             .padding(24)
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.fraction(0.65), .large])
     }
 
     private func point(_ symbol: String, _ text: String) -> some View {

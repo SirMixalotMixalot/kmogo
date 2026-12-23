@@ -526,6 +526,27 @@ final class TimeLapseTests: XCTestCase {
         XCTAssertEqual(seconds, 50.0 / 30, accuracy: 0.2)
     }
 
+    /// SwiftUI only redraws when something the summary read has changed, so follow the result the same way.
+    func testTheSummaryOnScreenHearsWhenTheVideoIsReady() async throws {
+        store.startRun(km: 10)
+        follow()
+        await recorder.start()
+        await study(seconds: 120)
+        store.finishRun(at: now, completed: false)
+        follow()
+        let record = try XCTUnwrap(store.state.runs.max { $0.startDate < $1.startDate })
+        let recorder = recorder!
+        var shown = TimeLapseRecorder.Result.none
+        func draw() {
+            shown = withObservationTracking { recorder.result(for: record) } onChange: { Task { @MainActor in draw() } }
+        }
+        draw()
+        guard case .preparing = shown else { return XCTFail("\(shown)") }
+        await settle()
+        for _ in 0..<20 { await Task.yield() }
+        guard case .ready = shown else { return XCTFail("Still shows \(shown)") }
+    }
+
     func testStoppingEarlyKeepsOrDeletesTheVideo() async throws {
         store.startRun(km: 10)
         follow()
