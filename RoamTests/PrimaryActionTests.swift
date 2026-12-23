@@ -33,22 +33,37 @@ final class PrimaryActionTests: XCTestCase {
 
     /// Lists tint label icons with the accent colour, which would be orange on orange here.
     func testLabelIconsStayWhiteInsideAList() throws {
-        let host = UIHostingController(rootView: List {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: List {
             Button {} label: { Label("Add friend", systemImage: "person.badge.plus") }
                 .buttonStyle(.primaryAction)
         }.tint(Theme.orange))
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 300))
-        window.rootViewController = host
         window.makeKeyAndVisible()
-        host.view.layoutIfNeeded()
+        defer { window.isHidden = true }
         RunLoop.main.run(until: Date() + 0.5)
-        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
         let attachment = XCTAttachment(image: image)
         attachment.name = "primary-button-in-list"
         attachment.lifetime = .keepAlways
         add(attachment)
-        XCTAssertGreaterThan(image.size.width, 0)
+
+        let cg = try XCTUnwrap(image.cgImage)
+        var pixels = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
+        let context = try XCTUnwrap(CGContext(data: &pixels, width: cg.width, height: cg.height, bitsPerComponent: 8,
+            bytesPerRow: cg.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+        func count(_ red: Int, _ green: Int, _ blue: Int) -> Int {
+            stride(from: 0, to: pixels.count, by: 4).filter {
+                abs(Int(pixels[$0]) - red) < 14 && abs(Int(pixels[$0 + 1]) - green) < 14 && abs(Int(pixels[$0 + 2]) - blue) < 14
+            }.count
+        }
+        XCTAssertGreaterThan(count(204, 66, 8), 5_000, "The button itself should be visible")
+        XCTAssertLessThan(count(255, 107, 43), 10, "The icon took the accent colour")
     }
 }
