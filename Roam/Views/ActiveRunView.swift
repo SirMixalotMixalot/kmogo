@@ -40,6 +40,7 @@ struct ActiveRunView: View {
     @State private var lastWholeKm = -1
     @State private var confirmEnd: Bool
     @State private var browsing: BrowsingScene?
+    @State private var editingGoal = false
 
     private var leg: Leg? {
         guard run.kind == .journey, let leg = store.state.currentLeg, leg.id == run.legID else { return nil }
@@ -69,6 +70,7 @@ struct ActiveRunView: View {
                 try? await Task.sleep(for: .seconds(1))
             }
         }
+        .sheet(isPresented: $editingGoal) { RunGoalEditor(runID: run.id, goal: run.studyGoal) }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = !run.isPaused }
         .onChange(of: run.isPaused) { _, paused in UIApplication.shared.isIdleTimerDisabled = !paused }
         .onDisappear {
@@ -331,10 +333,7 @@ struct ActiveRunView: View {
         return VStack(spacing: 12) {
             RunTimer(run: run, now: now, showsWarp: !marketing)
             LegProgressBar(fraction: fraction)
-            if let goal = run.studyGoal {
-                Label(goal, systemImage: "target")
-                    .font(.subheadline).lineLimit(3)
-            }
+            RunGoalRow(goal: run.studyGoal) { editingGoal = true }
             HStack {
                 StatTile(label: "Virtual distance", value: Fmt.km(run.distanceKm(at: now)), unit: "/ \(Fmt.km(run.plannedKm, digits: 1)) km")
                 StatTile(label: "Pace", value: Fmt.pace(run.paceSecPerKm), unit: "/km")
