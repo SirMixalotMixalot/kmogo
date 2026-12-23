@@ -80,7 +80,7 @@ struct ActiveRunView: View {
         } message: {
             Text(run.group == nil ? "You'll keep the distance you've covered, but only earn half the coins." : "Only you will leave. Your friends’ timers continue. You keep your logged study time and distance, with the early-finish coin reward.")
         }
-        .sheet(item: $browsing) { InteractiveStreetView(scene: $0.scene) }
+        .sheet(item: $browsing) { InteractiveStreetView(scene: $0.scene).timeLapseIndicator() }
     }
 
     private func overlays(now: Date) -> some View {
@@ -103,6 +103,7 @@ struct ActiveRunView: View {
                     .foregroundStyle(.white)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
+            TimeLapseControl()
             if let invite = run.group, invite.isSocial { CrewButton(invite: invite) }
             panel(now: now)
         }

@@ -16,7 +16,7 @@ Each failure is an operation and a coarse reason, both from fixed lists in
 | sync | Account refresh, sharing, username, friend requests, search, profiles, passports and the weekly board |
 | crew | Creating, joining, updating and leaving a crew, and loading its history |
 | routing | No usable Apple Maps route, and group invite links that can't be read |
-| storage | A journey file that can't be opened or saved |
+| storage | A journey file that can't be opened or saved, and a time-lapse that can't be saved |
 
 `backendMismatch` means the database is missing something this build calls, usually
 a migration that hasn't been applied. For routes, `noRoute` means Apple Maps answered

@@ -40,6 +40,7 @@ struct CrewButton: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { expanded = false } } }
             }
+            .timeLapseIndicator()
             .presentationDetents([.medium, .large])
         }
     }

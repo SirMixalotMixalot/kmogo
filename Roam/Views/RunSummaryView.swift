@@ -71,6 +71,7 @@ struct RunSummaryView: View {
                 }
                 if let goal = currentRecord.studyGoal { reflection(goal: goal) }
                 if let city = arrivedCity { arrival(city) }
+                TimeLapseSummary(record: record)
                 preview
                 VStack(spacing: 20) {
                     Picker("Style", selection: $style) {

@@ -98,6 +98,7 @@ final class AppStore {
     func removeAccountCache(for id: UUID) {
         guard accountID != id, let url = accountFileURL(for: id) else { return }
         try? FileManager.default.removeItem(at: url)
+        TimeLapseLibrary.beside(url).removeAll(for: id)
     }
 
     private func accountFileURL(for id: UUID) -> URL? {
