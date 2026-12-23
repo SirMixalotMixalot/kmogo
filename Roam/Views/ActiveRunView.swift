@@ -317,9 +317,11 @@ struct ActiveRunView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
-            Button("+5 min") { store.extendBreak() }
-                .buttonStyle(.bordered).controlSize(.small)
-                .accessibilityLabel("Add 5 minutes to this break")
+            if run.canExtendBreak {
+                Button("+5 min") { store.extendBreak() }
+                    .buttonStyle(.bordered).controlSize(.small)
+                    .accessibilityLabel("Add 5 minutes to this break")
+            }
         }
     }
 
