@@ -27,10 +27,19 @@ Files get a session/date/style name. No image database, Storage bucket, upload o
 pre-rendered PNG per session is needed. A future backup can store structured
 RunRecords under owner-only access rather than storing rendered cards.
 
+Cards lead with logged study time, then virtual distance and the journey. Pace is
+left off so they don't read as fitness results. The stamp says "virtually near" or
+"on the way to" a place, never that a city was collected. Every style carries a
+"virtual study run" label, and private goals and reflections are never drawn.
+
 Map style requests a fresh [MKMapSnapshotter](https://developer.apple.com/documentation/mapkit/mkmapsnapshotter)
 image for the saved route, keeping Apple's built-in attribution. Snapshot failure
 offers retry or an offline style; it never silently shares a background without a
-map. A snapshot is reused only for the same path during the open recap and is
+map. Opening a recap requests the same snapshot for its background, so the
+summary and the Map card share one request. Without it (offline, a failed
+request or no saved route) the summary keeps its plain background. Apple's
+attribution stays in a strip below the scrolling content whenever the map shows.
+A snapshot is reused only for the same path during the open recap and is
 discarded on close. Late/cancelled renders cannot replace the current selection.
 Map tiles and future card designs can change, so regeneration preserves recorded
 session facts, not a promise of byte-identical images forever.

@@ -10,55 +10,29 @@ struct RunSummaryView: View {
     var onDone: () -> Void
 
     @State private var style: ShareStyle = .route
-    @State private var exporter = RecapExportStore()
+    @State var exporter = RecapExportStore()
     @State private var copied = false
     @State private var saving = false
     @State private var saveDocument: RecapPNGDocument?
     @State private var saveFilename = "roam-session.png"
     @State private var saveFailure: String?
     private var currentRecord: RunRecord { store.run(id: record.id) ?? record }
+    private var onMap: Bool { exporter.routeMap != nil }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 20) {
-                    header
-                    if isNew, let id = record.groupID, let snapshot = crew.snapshot, snapshot.session.id == id {
-                        CrewBoard(snapshot: snapshot, userID: crew.userID, now: crew.serverTime(.now))
-                    }
-                    if let attendance = currentRecord.crewAttendance {
-                        CrewAttendanceView(attendance: attendance, userID: crew.userID)
-                    } else if record.isGroup {
-                        Text("No saved crew roster for this older session. Your study time and PNG recap are still available.")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                    if record.isGroup, let error = crew.historyError {
-                        Text(error).font(.caption).foregroundStyle(.secondary)
-                    }
-                    if let goal = currentRecord.studyGoal { reflection(goal: goal) }
-                    if let city = arrivedCity { arrival(city) }
-                    preview
-                    Picker("Style", selection: $style) {
-                        ForEach(ShareStyle.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    VStack(spacing: 8) {
-                        shareButtons
-                        Text(style == .sticker
-                             ? "Transparent PNG image. The preview background isn't exported."
-                             : "PNG image with background. Choose Sticker for transparency.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                    }
-                    details
-                }
-                .padding()
+            VStack(spacing: 0) {
+                content
+                if let map = exporter.routeMap { SummaryMapAttribution(map: map) }
             }
+            .background { if let map = exporter.routeMap { SummaryMapBackground(map: map) } }
+            .toolbarBackground(onMap ? .visible : .automatic, for: .navigationBar)
+            .toolbarColorScheme(onMap ? .dark : nil, for: .navigationBar)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done", action: onDone) }
+                ToolbarItem(placement: .confirmationAction) { Button("Done", action: onDone).tint(onMap ? .white : Theme.orange) }
             }
+            .task(id: currentRecord.path) { await exporter.loadMap(currentRecord.path) }
             .task(id: RecapRenderRequest(record: currentRecord, style: style)) {
                 copied = false
                 await exporter.load(RecapRenderRequest(record: currentRecord, style: style))
@@ -79,17 +53,61 @@ struct RunSummaryView: View {
         }
     }
 
+    private var content: some View {
+        ScrollView {
+            VStack(spacing: 20) {
+                header
+                if isNew, let id = record.groupID, let snapshot = crew.snapshot, snapshot.session.id == id {
+                    CrewBoard(snapshot: snapshot, userID: crew.userID, now: crew.serverTime(.now))
+                }
+                if let attendance = currentRecord.crewAttendance {
+                    CrewAttendanceView(attendance: attendance, userID: crew.userID)
+                } else if record.isGroup {
+                    Text("No saved crew roster for this older session. Your study time and PNG recap are still available.")
+                        .font(.caption).foregroundStyle(.secondary).summaryPanel()
+                }
+                if record.isGroup, let error = crew.historyError {
+                    Text(error).font(.caption).foregroundStyle(.secondary).summaryPanel()
+                }
+                if let goal = currentRecord.studyGoal { reflection(goal: goal) }
+                if let city = arrivedCity { arrival(city) }
+                preview
+                VStack(spacing: 20) {
+                    Picker("Style", selection: $style) {
+                        ForEach(ShareStyle.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    VStack(spacing: 8) {
+                        shareButtons
+                        Text(style == .sticker
+                             ? "Transparent PNG image. The preview background isn't exported."
+                             : "PNG image with background. Choose Sticker for transparency.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                }
+                .summaryPanel()
+                details
+            }
+            .padding()
+        }
+    }
+
     private var header: some View {
         VStack(spacing: 6) {
             Text(record.completed ? "🏁" : "🛑").font(.system(size: 52))
             Text(record.completed ? "Run complete!" : (record.isGroup ? "Your group run ended early" : "Run ended early"))
                 .font(.largeTitle.bold())
             Text("\(Fmt.km(record.distanceKm)) virtual km · \(Fmt.duration(record.duration)) logged study time")
-                .font(.headline).foregroundStyle(.secondary)
+                .font(.headline).foregroundStyle(onMap ? .primary : .secondary)
             Text(record.startDate.formatted(date: .abbreviated, time: .shortened))
-                .font(.subheadline).foregroundStyle(.secondary)
+                .font(.subheadline).foregroundStyle(onMap ? .primary : .secondary)
         }
+        .multilineTextAlignment(.center)
         .padding(.top, 8)
+        // The map is always dark, so text placed straight on it is white in light mode too.
+        .foregroundStyle(onMap ? .white : .primary)
     }
 
     private func reflection(goal: String) -> some View {
@@ -104,8 +122,7 @@ struct RunSummaryView: View {
             Text("You can skip this or change your answer later. Goals and reflections stay off your shared card.")
                 .font(.caption).foregroundStyle(.secondary)
         }
-        .padding()
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 16))
+        .summaryPanel()
     }
 
     private var outcomeButtons: some View {
@@ -117,7 +134,7 @@ struct RunSummaryView: View {
                     .fixedSize()
             }
             .buttonStyle(.bordered)
-            .tint(currentRecord.goalOutcome == outcome ? Theme.orange : .gray)
+            .tint(currentRecord.goalOutcome == outcome ? Theme.orange : .primary)
             .accessibilityValue(currentRecord.goalOutcome == outcome ? "Selected" : "Not selected")
         }
     }
@@ -133,6 +150,7 @@ struct RunSummaryView: View {
         }
         .padding()
         .background(Theme.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 16))
+        .background(.background, in: RoundedRectangle(cornerRadius: 16))
     }
 
     private var preview: some View {
@@ -155,8 +173,8 @@ struct RunSummaryView: View {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .aspectRatio(9 / 16, contentMode: .fit)
-        .frame(maxHeight: 460)
+        .frame(width: 460 * 9 / 16, height: 460)
+        .background(.background.secondary)
         .clipShape(RoundedRectangle(cornerRadius: 20))
         .shadow(color: .black.opacity(0.2), radius: 12, y: 6)
     }
@@ -202,8 +220,7 @@ struct RunSummaryView: View {
             row("Left the app", record.distractions == 0 ? "Never 💪" : "\(record.distractions)×", "eye.slash")
             if record.isGroup { row("Group run", "Shared timer · your journey", "person.3") }
         }
-        .padding()
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 16))
+        .summaryPanel()
     }
 
     private func row(_ title: String, _ value: String, _ icon: String) -> some View {
@@ -214,4 +231,47 @@ struct RunSummaryView: View {
         }
     }
 
+}
+
+private extension View {
+    /// Opaque, so text and controls stay readable over the map in light and dark mode.
+    func summaryPanel() -> some View {
+        padding().frame(maxWidth: .infinity)
+            .background(.background.secondary, in: RoundedRectangle(cornerRadius: 16))
+    }
+}
+
+/// The finished route behind the summary, softened and darkened so the header stays readable.
+private struct SummaryMapBackground: View {
+    let map: UIImage
+
+    var body: some View {
+        GeometryReader { proxy in
+            Image(uiImage: map).resizable().scaledToFill()
+                // Push the map's own bottom edge off screen; SummaryMapAttribution shows it sharp instead.
+                .scaleEffect(1.06, anchor: .top)
+                .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
+                .blur(radius: 2, opaque: true)
+                .overlay(.black.opacity(0.55))
+                .clipped()
+        }
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+    }
+}
+
+/// The sharp bottom edge of the snapshot, where Apple puts its map attribution. It sits below the
+/// scrolling content, so nothing can cover it while the map is on screen.
+private struct SummaryMapAttribution: View {
+    let map: UIImage
+
+    var body: some View {
+        Color.clear
+            .aspectRatio(ShareCardView.size.width / ShareCardView.attributionHeight, contentMode: .fit)
+            .overlay(alignment: .bottom) { Image(uiImage: map).resizable().scaledToFill() }
+            .overlay(.black.opacity(0.3))
+            .clipped()
+            .accessibilityElement()
+            .accessibilityLabel("Map from Apple Maps")
+    }
 }
