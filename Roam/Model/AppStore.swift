@@ -79,6 +79,7 @@ final class AppStore {
            let decoded = try? JSONDecoder().decode(GameState.self, from: data) {
             state = decoded
         } else {
+            if let fileURL, FileManager.default.fileExists(atPath: fileURL.path) { Diagnostics.record(.openJourney, .unreadableData) }
             state = GameState()
         }
         reconcilePassport()
@@ -89,7 +90,7 @@ final class AppStore {
         do {
             try JSONEncoder().encode(state).write(to: fileURL, options: .atomic)
         } catch {
-            print("Roam: failed to save state: \(error)")
+            Diagnostics.record(.saveJourney, error)
         }
     }
 
@@ -183,6 +184,23 @@ final class AppStore {
         state.profile = Profile(name: trimmed.isEmpty ? "Runner" : trimmed, paceSecPerKm: pace, homeCityID: home.id)
         state.currentCity = home
         collect(home)
+    }
+
+    /// The start stays changeable until the first run or ride makes it part of the journey.
+    var canChangeStartCity: Bool {
+        state.profile != nil && state.activeRun == nil && state.runs.isEmpty && state.transits.isEmpty
+            && state.completedLegs.isEmpty && (state.currentLeg?.progressKm ?? 0) == 0
+            && !isRouting && !isStartingGroup
+    }
+
+    /// Moves an unused start. A route planned from the old city no longer applies.
+    func changeStartCity(to city: City) {
+        guard canChangeStartCity, city.id != state.currentCity?.id else { return }
+        state.profile?.homeCityID = city.id
+        state.currentLeg = nil
+        state.currentCity = city
+        state.cities = []
+        collect(city)
     }
 
     func resetProgress() {

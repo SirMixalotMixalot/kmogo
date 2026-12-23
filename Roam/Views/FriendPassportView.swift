@@ -45,7 +45,10 @@ struct FriendPassportView: View {
             passport = found
         } catch is CancellationError {
             return
-        } catch { failure = "Check your connection and try again." }
+        } catch {
+            Diagnostics.record(.friendPassport, error)
+            failure = "Check your connection and try again."
+        }
     }
 }
 

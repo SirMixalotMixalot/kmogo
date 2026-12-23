@@ -164,7 +164,15 @@ struct ActiveRun: Codable, Equatable {
     static let defaultBreak: TimeInterval = 5 * 60
     /// When the current break is due to end. The run stays paused until the person resumes it,
     /// so time away is never logged as study time.
-    var breakEndsAt: Date? { pausedAt?.addingTimeInterval(breakLength ?? Self.defaultBreak) }
+    var breakEndsAt: Date? {
+        guard let end = pausedAt?.addingTimeInterval(breakLength ?? Self.defaultBreak) else { return nil }
+        // A group finishes on time, whoever is on a break.
+        return group.map { min(end, $0.end) } ?? end
+    }
+    var canExtendBreak: Bool {
+        guard let end = breakEndsAt else { return false }
+        return group.map { end < $0.end } ?? true
+    }
 
     var isPaused: Bool { pausedAt != nil }
     var totalPausedDuration: TimeInterval { max(0, pausedDuration ?? 0) }
@@ -369,6 +377,10 @@ struct Profile: Codable, Equatable {
     var paceSecPerKm: Int
     var homeCityID: String
     var strictMode: Bool = false
+    /// A `RunnerIcon`. Missing, or unknown to this version, means the default runner.
+    var runnerIcon: String?
+    /// A small square JPEG that replaces the icon. It stays on this device.
+    var photo: Data?
 }
 
 struct GameState: Codable {

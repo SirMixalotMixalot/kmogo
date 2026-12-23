@@ -26,29 +26,27 @@ enum RouteService {
     static let maxPoints = 2_000
 
     static func route(from a: Coordinate, to b: Coordinate) async -> RouteResult {
+        var failure: Error = MKError(.directionsNotFound)
         for (type, mode) in [(MKDirectionsTransportType.walking, RouteMode.foot), (.automobile, .road)] {
             guard !Task.isCancelled else { return .unavailable }
-            if let route = await directions(from: a, to: b, type: type) {
-                let pts = route.polyline.coordinates
-                if pts.count >= 2 {
+            do {
+                let route = try await directions(from: a, to: b, type: type)
+                if let route, case let pts = route.polyline.coordinates, pts.count >= 2 {
                     return RouteResult(path: Geo.thin(pts, maxPoints: maxPoints),
                                        km: route.distance / 1000, mode: mode)
                 }
-            }
+            } catch { failure = error }
         }
+        Diagnostics.record(.findRoute, failure)
         return .unavailable
     }
 
-    private static func directions(from a: Coordinate, to b: Coordinate, type: MKDirectionsTransportType) async -> MKRoute? {
+    private static func directions(from a: Coordinate, to b: Coordinate, type: MKDirectionsTransportType) async throws -> MKRoute? {
         let request = MKDirections.Request()
         request.source = mapItem(a)
         request.destination = mapItem(b)
         request.transportType = type
-        do {
-            return try await MKDirections(request: request).calculate().routes.first
-        } catch {
-            return nil
-        }
+        return try await MKDirections(request: request).calculate().routes.first
     }
 
     private static func mapItem(_ c: Coordinate) -> MKMapItem {
@@ -122,7 +120,10 @@ enum Notifier {
     }
 
     static func cancel(_ ids: [String]) {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: ids)
+        // "Break’s over" stops being true once you resume. A finished run's alert is worth keeping.
+        if ids.contains(breakID) { center.removeDeliveredNotifications(withIdentifiers: [breakID]) }
     }
 }
 

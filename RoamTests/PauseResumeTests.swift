@@ -187,6 +187,19 @@ final class PauseResumeTests: XCTestCase {
         XCTAssertEqual(store.state.activeRun?.breakEndsAt, now + 300, "The next break starts at five minutes again")
     }
 
+    func testAGroupBreakNeverRunsPastTheGroupFinish() throws {
+        store.startRun(km: 5)
+        var run = try XCTUnwrap(store.state.activeRun)
+        let group = GroupInvite(host: "Friend", start: now, km: 5, paceSecPerKm: 360)
+        run.group = group
+        run.pausedAt = group.end.addingTimeInterval(-600)
+        XCTAssertEqual(run.breakEndsAt, group.end.addingTimeInterval(-300))
+        XCTAssertTrue(run.canExtendBreak)
+        run.pausedAt = group.end.addingTimeInterval(-120)
+        XCTAssertEqual(run.breakEndsAt, group.end)
+        XCTAssertFalse(run.canExtendBreak, "More break time can't help when the group is about to finish")
+    }
+
     func testExtendingDoesNothingWhileStudying() {
         store.startRun(km: 5)
         let run = store.state.activeRun

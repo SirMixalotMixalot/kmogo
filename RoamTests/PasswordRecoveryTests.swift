@@ -11,6 +11,7 @@ final class PasswordRecoveryTests: XCTestCase {
 
     override func setUp() async throws {
         RecoveryHTTPStub.state.reset()
+        Diagnostics.shared.clear()
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [RecoveryHTTPStub.self]
         transport = URLSession(configuration: configuration)
@@ -76,6 +77,8 @@ final class PasswordRecoveryTests: XCTestCase {
         XCTAssertTrue(account.authenticationAlert?.message.contains("email or password is incorrect") == true)
         XCTAssertTrue(account.authenticationAlert?.message.contains("Forgot password") == true)
         XCTAssertFalse(account.isBusy)
+        XCTAssertEqual(Diagnostics.shared.entries.map(\.operation), [.signIn])
+        XCTAssertEqual(Diagnostics.shared.entries.map(\.reason), [.invalidCredentials])
     }
 
     func testUnconfirmedEmailExplainsHowToFinishSignIn() async {
@@ -180,6 +183,7 @@ final class PasswordRecoveryTests: XCTestCase {
         XCTAssertNil(account.session)
         XCTAssertNotNil(account.recoveryLinkError)
         XCTAssertFalse(account.recoveryLinkError?.contains("private-test-code") == true)
+        XCTAssertEqual(Diagnostics.shared.entries.map(\.operation), [.openResetLink])
         XCTAssertFalse(account.isOpeningRecoveryLink)
     }
 
@@ -190,6 +194,7 @@ final class PasswordRecoveryTests: XCTestCase {
         let mismatch = await account.updateRecoveredPassword("strong-password", confirmation: "different")
         XCTAssertFalse(short)
         XCTAssertFalse(mismatch)
+        XCTAssertTrue(Diagnostics.shared.entries.isEmpty, "Typing mistakes aren't failures")
         XCTAssertEqual(RecoveryHTTPStub.state.requests.count, before)
 
         RecoveryHTTPStub.state.respond(to: "PUT /auth/v1/user", status: 200, json: Self.user)
