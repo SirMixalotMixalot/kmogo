@@ -88,13 +88,24 @@ final class PasswordRecoveryTests: XCTestCase {
     }
 
     func testInvalidSignupProducesItsOwnAlert() async {
+        RecoveryHTTPStub.state.respond(to: "POST /rest/v1/rpc/roam_username_available", status: 200, json: true)
         RecoveryHTTPStub.state.respond(to: "POST /auth/v1/signup", status: 422,
             json: ["error_code": "weak_password", "msg": "Password is too weak"])
-        let created = await account.signUp(email: "runner@example.com", password: "weak", name: "Runner",
+        let created = await account.signUp(email: "runner@example.com", password: "weak", username: "runner",
                                            importJourney: false, store: store)
         XCTAssertFalse(created)
         XCTAssertEqual(account.authenticationAlert?.title, "Couldn’t create account")
         XCTAssertTrue(account.authenticationAlert?.message.contains("stronger password") == true)
+    }
+
+    func testSignupStopsBeforeCreatingAccountWhenUsernameIsTaken() async {
+        RecoveryHTTPStub.state.respond(to: "POST /rest/v1/rpc/roam_username_available", status: 200, json: false)
+        let created = await account.signUp(email: "runner@example.com", password: "strong-password",
+            username: " @RUNNER ", importJourney: false, store: store)
+        XCTAssertFalse(created)
+        XCTAssertTrue(account.authenticationAlert?.message.contains("already taken") == true)
+        XCTAssertFalse(RecoveryHTTPStub.state.requests.contains { $0.url?.path == "/auth/v1/signup" })
+        XCTAssertEqual(try? body(of: RecoveryHTTPStub.state.requests[0])["p_username"] as? String, "runner")
     }
 
     func testProfileSearchRequiresSignInAndSendsNormalizedUsernames() async throws {
@@ -281,7 +292,7 @@ private final class RecoveryHTTPStub: URLProtocol, @unchecked Sendable {
         var requests: [URLRequest] { lock.withLock { received } }
         func reset() { lock.withLock { responses = [:]; received = [] } }
         func respond(to endpoint: String, status: Int, json: Any) {
-            let data = try! JSONSerialization.data(withJSONObject: json)
+            let data = try! JSONSerialization.data(withJSONObject: json, options: [.fragmentsAllowed])
             lock.withLock { responses[endpoint] = (status, data) }
         }
         func response(for request: URLRequest) -> (Int, Data) {

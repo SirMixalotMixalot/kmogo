@@ -6,7 +6,7 @@ struct AccountView: View {
     @State private var creatingAccount = false
     @State private var email = ""
     @State private var password = ""
-    @State private var name = ""
+    @State private var username = ""
     @State private var importJourney = false
     @State private var showForgotPassword = false
     @State private var showSignupConfirmation = false
@@ -15,7 +15,7 @@ struct AccountView: View {
     private var canSubmit: Bool {
         !email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && !password.isEmpty
-            && (!creatingAccount || (!name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && (!creatingAccount || (RoamUsername.isValid(RoamUsername.normalized(username))
                                     && password.count >= AccountRecovery.minimumPasswordLength))
     }
 
@@ -23,7 +23,7 @@ struct AccountView: View {
         Form {
             if let session = account.session {
                 Section("Signed in") {
-                    if let profile = account.profile { Text(profile.displayName) }
+                    if let profile = account.profile { Text(profile.publicName).font(.headline) }
                     Text(session.user.email ?? "Roam account").foregroundStyle(.secondary)
                 }
                 if account.profile == nil {
@@ -73,9 +73,14 @@ struct AccountView: View {
                         showSignupConfirmation = false
                     }
                     if creatingAccount {
-                        TextField("Display name", text: $name)
+                        TextField("Public username", text: $username)
                             .textContentType(.nickname)
-                            .onChange(of: name) { _, value in name = String(value.prefix(40)) }
+                            .keyboardType(.asciiCapable)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .onChange(of: username) { _, value in username = String(value.prefix(21)) }
+                        Text("3–20 letters, numbers or underscores. This is how friends find you; no real name is needed.")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
                     TextField("Email", text: $email)
                         .keyboardType(.emailAddress)
@@ -110,6 +115,10 @@ struct AccountView: View {
                     Button(creatingAccount ? "Create account" : "Sign in") {
                         Task { await submit() }
                     }
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .buttonStyle(.borderedProminent)
+                    .listRowBackground(Color.clear)
                     .disabled(!canSubmit || account.isBusy || store.state.activeRun != nil)
                     if !creatingAccount {
                         Button("Forgot password?") {
@@ -134,7 +143,6 @@ struct AccountView: View {
         .navigationTitle("Account")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await account.refresh(store: store) }
-        .onAppear { name = store.state.profile?.name ?? "" }
         .onDisappear { password = "" }
         .sheet(isPresented: $showForgotPassword) {
             ForgotPasswordView(initialEmail: email)
@@ -158,7 +166,7 @@ struct AccountView: View {
         let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
         guard canSubmit, !account.isBusy, store.state.activeRun == nil else { return }
         if creatingAccount {
-            let succeeded = await account.signUp(email: address, password: password, name: name,
+            let succeeded = await account.signUp(email: address, password: password, username: username,
                                                  importJourney: importJourney, store: store)
             if succeeded, account.session == nil { showSignupConfirmation = true }
         } else {

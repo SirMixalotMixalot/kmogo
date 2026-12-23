@@ -170,7 +170,7 @@ struct RunSetupView: View {
                 if showFriends {
                     ForEach(visibleFriends) { friend in
                         if let coordinate = friend.coordinate {
-                            Marker("\(friend.displayName) · virtual", systemImage: "person.fill", coordinate: coordinate.cl)
+                            Marker("\(friend.publicName) · virtual", systemImage: "person.fill", coordinate: coordinate.cl)
                                 .tint(.blue)
                         }
                     }

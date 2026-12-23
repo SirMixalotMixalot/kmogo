@@ -25,6 +25,9 @@ final class AppStore {
     var isStartingGroup = false
     /// Shared between solo setup and the group lobby; never included in invite links.
     var studyGoalDraft = ""
+    /// Public identity only; a private on-device nickname must never enter an invite.
+    var publicUsername: String?
+    var publicName: String { publicUsername.map { "@\($0)" } ?? "Roam user" }
 
     static let strictGrace: TimeInterval = 60
     static let coinsPerKm = 10.0
@@ -129,6 +132,7 @@ final class AppStore {
         routeError = nil
         isStartingGroup = false
         studyGoalDraft = ""
+        publicUsername = nil
         if let run = state.activeRun { begin(run) }
         appDidBecomeActive()
     }
@@ -382,7 +386,7 @@ final class AppStore {
     }
 
     func createInvite(km: Double, startsIn: TimeInterval) -> GroupInvite {
-        GroupInvite(host: state.profile?.name ?? "Runner", start: clock().addingTimeInterval(startsIn),
+        GroupInvite(host: publicName, start: clock().addingTimeInterval(startsIn),
                     km: km, paceSecPerKm: pace)
     }
 

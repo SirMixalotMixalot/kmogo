@@ -21,11 +21,6 @@ struct OnboardingView: View {
                 }
                 .listRowBackground(Color.clear)
 
-                Section("What should we call you?") {
-                    TextField("Your name", text: $name)
-                        .textContentType(.givenName)
-                }
-
                 Section {
                     Picker("Start in", selection: $homeID) {
                         ForEach(Cities.all) { city in
@@ -49,7 +44,7 @@ struct OnboardingView: View {
                 Section {
                     Button {
                         let home = Cities.city(id: homeID) ?? Cities.waterloo
-                        store.completeOnboarding(name: name, home: home, pace: pace)
+                        store.completeOnboarding(name: "Runner", home: home, pace: pace)
                         Task { await Notifier.requestAuthorization() }
                     } label: {
                         Text("Start roaming").font(.headline).frame(maxWidth: .infinity)
@@ -57,9 +52,6 @@ struct OnboardingView: View {
                     .buttonStyle(.borderedProminent)
                     .listRowBackground(Color.clear)
                 }
-            }
-            .onChange(of: account.profile?.displayName, initial: true) { _, displayName in
-                if name.isEmpty, let displayName { name = displayName }
             }
         }
     }

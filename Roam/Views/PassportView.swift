@@ -161,7 +161,7 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section("Profile") {
-                    TextField("Name", text: Binding(
+                    TextField("Private nickname (this device only)", text: Binding(
                         get: { store.state.profile?.name ?? "" },
                         set: { v in store.updateProfile { $0.name = v } }))
                     PacePicker(pace: Binding(

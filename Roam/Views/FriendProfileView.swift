@@ -5,7 +5,7 @@ struct ProfileAvatar: View {
     var size: CGFloat = 48
 
     var body: some View {
-        Text(String(name.prefix(1)).uppercased())
+        Text(String(name.trimmingCharacters(in: CharacterSet(charactersIn: "@")).prefix(1)).uppercased())
             .font(.system(size: size * 0.42, weight: .bold, design: .rounded))
             .foregroundStyle(Theme.orange)
             .frame(width: size, height: size)
@@ -15,6 +15,7 @@ struct ProfileAvatar: View {
 }
 
 struct UsernameEditorView: View {
+    var isRequired = false
     @Environment(AppStore.self) private var store
     @Environment(AccountStore.self) private var account
     @Environment(\.dismiss) private var dismiss
@@ -45,16 +46,27 @@ struct UsernameEditorView: View {
                 }
                 if let failure { Section { Text(failure).foregroundStyle(.red) } }
                 if account.isBusy { ProgressView().frame(maxWidth: .infinity) }
+                Section {
+                    Button(isRequired ? "Continue" : "Save username") { Task { await save() } }
+                        .font(.headline).frame(maxWidth: .infinity, minHeight: 44)
+                        .buttonStyle(.borderedProminent).disabled(!canSave)
+                        .listRowBackground(Color.clear)
+                    if isRequired {
+                        Button("Sign out") { Task { await account.signOut(store: store) } }
+                            .disabled(account.isBusy)
+                    }
+                } footer: {
+                    Text("Your public identity is your username. Your private nickname and study goals are never shown to friends.")
+                }
             }
             .navigationTitle("Your username")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(account.isBusy) }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { Task { await save() } }.disabled(!canSave)
+                if !isRequired {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(account.isBusy) }
                 }
             }
-            .interactiveDismissDisabled(account.isBusy)
+            .interactiveDismissDisabled(isRequired || account.isBusy)
             .onAppear { username = account.profile?.username ?? "" }
             .onChange(of: username) { _, _ in failure = nil }
         }
@@ -94,10 +106,9 @@ struct FriendSearchView: View {
                 ForEach(results) { profile in
                     NavigationLink { FriendProfileView(username: profile.username) } label: {
                         HStack(spacing: 12) {
-                            ProfileAvatar(name: profile.displayName)
+                            ProfileAvatar(name: profile.publicName)
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(profile.displayName).font(.headline)
-                                Text("@\(profile.username)").foregroundStyle(.secondary)
+                                Text(profile.publicName).font(.headline)
                             }
                             Spacer()
                             if profile.relationship == .accepted {
@@ -164,9 +175,8 @@ struct FriendProfileView: View {
             } else if let profile {
                 Section {
                     VStack(spacing: 10) {
-                        ProfileAvatar(name: profile.displayName, size: 80)
-                        Text(profile.displayName).font(.title2.bold())
-                        Text("@\(profile.username)").foregroundStyle(.secondary)
+                        ProfileAvatar(name: profile.publicName, size: 80)
+                        Text(profile.publicName).font(.title2.bold())
                     }
                     .frame(maxWidth: .infinity).padding(.vertical)
                     relationshipActions(profile)
