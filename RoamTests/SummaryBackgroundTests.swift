@@ -106,7 +106,7 @@ final class SummaryBackgroundTests: XCTestCase {
     func testSummaryWithoutAMapKeepsThePlainBackground() throws {
         let image = try screenshot(named: "summary-no-map", map: nil, scheme: .light, type: .large)
         let margin = try XCTUnwrap(image.cropping(to: CGRect(x: 2, y: 200, width: 8, height: 40)))
-        XCTAssertEqual(try count(in: margin) { r, g, b in r > 250 && g > 250 && b > 250 }, 8 * 40)
+        XCTAssertEqual(try count(in: margin) { r, g, b in abs(r - 250) < 3 && abs(g - 245) < 3 && abs(b - 239) < 3 }, 8 * 40, "Not the app's page colour")
     }
 
     private func screenshot(named name: String, map: UIImage?, scheme: ColorScheme, type: DynamicTypeSize) throws -> CGImage {
