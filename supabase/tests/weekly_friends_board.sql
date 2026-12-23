@@ -151,7 +151,8 @@ begin
     end loop;
     execute 'reset role';
     update public.roam_weekly_board_members set study_seconds = case user_id
-        when alice then 5400 when bob then 7259 when cara then 7200 when dan then 9000 else 9600 end;
+        when alice then 5400 when bob then 7259 when cara then 7200 when dan then 9000 else 9600 end
+        where user_id in (alice, bob, cara, dan, eve);
     execute 'set local role authenticated';
     perform set_config('request.jwt.claim.sub', alice::text, true);
     perform pg_temp.expect('Same minutes share a rank and the next is skipped',
