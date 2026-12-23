@@ -44,7 +44,7 @@ final class RunActivityPresentationTests: XCTestCase {
     func testExploreActivityDoesNotClaimToAdvanceTowardDestination() {
         var run = makeRun()
         run.kind = .explore
-        XCTAssertEqual(RunActivityPresentation(run: run, destination: "Toronto", strict: false).title, "Explore run")
+        XCTAssertEqual(RunActivityPresentation(run: run, destination: "Toronto", strict: false).title, "Explore session")
     }
 }
 

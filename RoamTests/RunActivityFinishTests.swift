@@ -53,11 +53,11 @@ final class RunActivityFinishTests: XCTestCase {
         let state = try activeState()
         XCTAssertEqual(state.staleDate, invite.end)
         XCTAssertEqual(state.displayedOutcome(isStale: true), .completed)
-        XCTAssertEqual(state.displayedOutcome(isStale: true)?.title(isGroup: true), "Group run complete!")
+        XCTAssertEqual(state.displayedOutcome(isStale: true)?.title(isGroup: true), "Group session complete!")
         now = invite.end
         store.tick()
         let final = try XCTUnwrap(store.runActivityCompletion)
-        XCTAssertEqual(final.state.finalSummary, "10 min logged · 1.67 km")
+        XCTAssertEqual(final.state.finalSummary, "10 min studied · 1.67 km")
         XCTAssertEqual(final.state.outcome, .completed)
     }
 
@@ -90,7 +90,7 @@ final class RunActivityFinishTests: XCTestCase {
         let final = try XCTUnwrap(store.runActivityCompletion)
         XCTAssertEqual(final.runID, runID)
         XCTAssertEqual(final.state.displayedOutcome(isStale: false), .completed)
-        XCTAssertEqual(final.state.finalSummary, "30 min logged · 5.00 km")
+        XCTAssertEqual(final.state.finalSummary, "30 min studied · 5.00 km")
         XCTAssertNil(final.state.staleDate)
         XCTAssertEqual(final.dismissAt, now + 300)
     }
@@ -104,7 +104,7 @@ final class RunActivityFinishTests: XCTestCase {
         now += 1200
         store.tick()
         let final = try XCTUnwrap(store.runActivityCompletion)
-        XCTAssertEqual(final.state.finalSummary, "30 min logged · 5.00 km")
+        XCTAssertEqual(final.state.finalSummary, "30 min studied · 5.00 km")
         XCTAssertEqual(final.dismissAt, start + 2400)
         XCTAssertEqual(store.state.runs.first?.endDate, start + 1800) // Logged-time date is deliberately different.
     }
@@ -126,7 +126,7 @@ final class RunActivityFinishTests: XCTestCase {
         store.finishRun(completed: false)
         let final = try XCTUnwrap(store.runActivityCompletion)
         XCTAssertEqual(final.state.displayedOutcome(isStale: false), .endedEarly)
-        XCTAssertEqual(final.state.finalSummary, "10 min logged · 1.67 km")
+        XCTAssertEqual(final.state.finalSummary, "10 min studied · 1.67 km")
     }
 
     func testStrictFailureIsNotPromotedToCompletionOnReturn() throws {
@@ -187,7 +187,7 @@ final class RunActivityFinishTests: XCTestCase {
     func testRenderedFinishCardsFitTheLockScreenHeight() throws {
         for group in [false, true] {
             let view = RunActivityFinishView(outcome: .completed, isGroup: group,
-                summary: "25 min logged · 4.17 km")
+                summary: "25 min studied · 4.17 km")
                 .padding(16).frame(width: 390).foregroundStyle(.white)
                 .background(Color(red: 0.05, green: 0.06, blue: 0.09))
                 .environment(\.colorScheme, .dark)

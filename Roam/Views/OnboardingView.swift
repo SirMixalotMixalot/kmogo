@@ -33,7 +33,7 @@ struct OnboardingView: View {
                 } header: {
                     Text("Starting city").sectionTitle()
                 } footer: {
-                    Text("Your journey begins here. You can change it in Settings until your first run or ride.")
+                    Text("Your journey begins here. You can change it in Settings until your first session or ride.")
                 }
 
                 Section {

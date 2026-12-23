@@ -116,7 +116,7 @@ extension WeeklyBoard.Entry {
     var missingRankReason: String? {
         guard rank == nil else { return nil }
         return studyMinutes == 0
-            ? "No rank yet. You’ll get one when a study run of a minute or more ends this week."
+            ? "No rank yet. You’ll get one when a session of a minute or more ends this week."
             : "Your time is hidden from Everyone because it’s more than 16 hours a day this week. You’ll get a rank if it drops back under that as the week goes on."
     }
 }

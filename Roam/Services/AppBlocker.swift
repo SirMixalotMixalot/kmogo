@@ -138,8 +138,8 @@ final class AppBlocker {
     /// Someone who set blocking up is without access, and Roam can still ask for it by itself.
     var willAskForAccess: Bool { enabled && hasSelection && !authorized && mayAskAgain }
 
-    private static let notBlocking = "Your apps aren’t blocked because Roam couldn’t get Screen Time access. If access comes through during this run, blocking will turn on."
-    private static let turnedOff = "App blocking is now off because Roam didn’t get Screen Time access. To turn it back on, tap Set up app blocking in Roam’s Settings when you’re not on a run."
+    private static let notBlocking = "Your apps aren’t blocked because Roam couldn’t get Screen Time access. If access comes through during this session, blocking will turn on."
+    private static let turnedOff = "App blocking is now off because Roam didn’t get Screen Time access. To turn it back on, tap Set up app blocking in Roam’s Settings when you’re not in a session."
 
     private func accessGiven() {
         authorized = true
@@ -217,7 +217,7 @@ final class AppBlocker {
             #endif
         } catch {
             unblock()
-            errorMessage = "App blocking couldn’t start for this run. Your apps remain available. Try starting another run."
+            errorMessage = "App blocking couldn’t start for this session. Your apps remain available. Try starting another session."
         }
     }
 

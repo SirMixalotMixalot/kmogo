@@ -121,7 +121,7 @@ struct RunRecord: Codable, Hashable, Identifiable {
     var goalOutcome: StudyGoalOutcome?
     var pomodoro: Pomodoro?
     var breaksTaken: Int?
-    /// Time-warped, instantly finished and sample runs. Missing on real runs and older saves.
+    /// Time-warped, instantly finished and sample sessions. Missing on real runs and older saves.
     var cheated: Bool?
     /// Set when strict mode ended the run, so the summary can say why.
     var endedByStrictMode: Bool?
@@ -312,7 +312,7 @@ struct GroupInvite: Codable, Hashable, Identifiable {
 
     var shareMessage: String {
         let time = start.formatted(date: .omitted, time: .shortened)
-        return "🏃 Join my \(title) study run on Roam! We start at \(time) — \(Fmt.duration(duration)) of focus. Tap to join:"
+        return "🏃 Join my \(title) study session on Roam! We start at \(time) — \(Fmt.duration(duration)) of focus. Tap to join:"
     }
 }
 

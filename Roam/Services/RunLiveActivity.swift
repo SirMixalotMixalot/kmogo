@@ -11,7 +11,7 @@ struct RunActivityPresentation: Equatable {
     @MainActor
     init(run: ActiveRun, destination: String?, strict: Bool) {
         runID = run.id
-        title = run.kind == .journey ? "Toward \(destination ?? "your destination")" : "Explore run"
+        title = run.kind == .journey ? "Toward \(destination ?? "your destination")" : "Explore session"
         distance = "\(Fmt.km(run.plannedKm, digits: 1)) km"
         var returnBy = strict && !run.isPaused && run.lockedAt == nil ? run.backgroundedAt.map {
             min($0.addingTimeInterval(AppStore.strictGrace), run.realEndDate)
@@ -39,7 +39,7 @@ struct RunActivityCompletion: Equatable {
         runID = run.id
         state = .init(startedAt: run.startDate, endsAt: run.realEndDate, groupEndsAt: run.group?.end,
                       outcome: record.completed ? .completed : .endedEarly,
-                      finalSummary: "\(Fmt.duration(record.duration)) logged · \(Fmt.km(record.distanceKm)) km")
+                      finalSummary: "\(Fmt.duration(record.duration)) studied · \(Fmt.km(record.distanceKm)) km")
         // RunRecord.endDate represents logged study duration (excluding breaks /
         // time warp), so it cannot be used as the wall-clock dismissal anchor.
         dismissAt = endedAt.addingTimeInterval(Self.visibilityDuration)

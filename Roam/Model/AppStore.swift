@@ -208,7 +208,7 @@ final class AppStore {
         if state.currentLeg == nil { routeError = nil }
     }
 
-    /// The start stays changeable until the first run or ride makes it part of the journey.
+    /// The start stays changeable until the first session or ride makes it part of the journey.
     var canChangeStartCity: Bool {
         state.profile != nil && state.activeRun == nil && state.runs.isEmpty && state.transits.isEmpty
             && state.completedLegs.isEmpty && (state.currentLeg?.progressKm ?? 0) == 0
@@ -497,7 +497,7 @@ final class AppStore {
         let km = invite.km * invite.end.timeIntervalSince(start) / invite.duration
 
         guard let leg = state.currentLeg, leg.mode != .greatCircle, let plan = journeyRoute(km: km) else {
-            routeError = "Choose your own city destination before joining the run. Everyone keeps their own journey."
+            routeError = "Choose your own city destination before joining the group. Everyone keeps their own journey."
             return
         }
         var run = ActiveRun(kind: .journey, startDate: start, duration: 0, plannedKm: km,
@@ -540,7 +540,7 @@ final class AppStore {
         guard let run = state.activeRun else { return }
         if let breakEnd = run.breakEndsAt, run.group == nil || breakEnd < run.realEndDate {
             Notifier.schedule(id: Notifier.breakID, at: breakEnd, title: "Break’s over",
-                              body: "Ready to keep studying? Open Roam and tap Resume. No study time is logged until you do.")
+                              body: "Ready to keep studying? Open Roam and tap Resume. No study time counts until you do.")
         }
         // Roam may be suspended when a block ends, so its whole break is scheduled ahead.
         if let start = run.nextBreakDate, let rest = run.pomodoro?.rest {
@@ -552,7 +552,7 @@ final class AppStore {
         }
         guard !run.isPaused || run.group != nil else { return }
         Notifier.schedule(id: Notifier.finishID, at: run.realEndDate,
-                          title: run.group == nil ? "🏁 Run complete!" : "🏁 Group session finished!",
+                          title: run.group == nil ? "🏁 Session complete!" : "🏁 Group session finished!",
                           body: "Open Roam to see how long you studied and how far you travelled.")
     }
 
@@ -809,7 +809,7 @@ final class AppStore {
             // Late enough that locking the phone, which cancels this, is noticed first.
             Notifier.schedule(id: Notifier.strictID, at: now.addingTimeInterval(20),
                               title: "Your runner is waiting",
-                              body: "Come back to Roam in the next 40 seconds or your run ends.")
+                              body: "Come back to Roam in the next 40 seconds or your session ends.")
         }
     }
 
@@ -922,9 +922,9 @@ final class AppStore {
 
     #if DEBUG
     /// Demo / marketing staging. Flags (all optional, fresh install only):
-    ///   -demo                 seed a profile (+ a week of sample runs toward Montréal)
+    ///   -demo                 seed a profile (+ a week of sample sessions toward Montréal)
     ///   -demoHome <cityID>    start somewhere other than Waterloo
-    ///   -noSamples            skip the destination + sample runs
+    ///   -noSamples            skip the destination + sample sessions
     ///   -warp <n>             unlock cheats with an n× time warp
     ///   -exportCards          write the longest run's share cards to Documents
     ///   -demoSummary / -demoRun / -demoLobby   open those screens

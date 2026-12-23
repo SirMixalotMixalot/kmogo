@@ -15,7 +15,7 @@ struct StudySessionsView: View {
         List {
             if store.state.runs.isEmpty {
                 ContentUnavailableView("Your story starts with a session", systemImage: "clock.arrow.circlepath",
-                    description: Text("Finished and ended-early study runs will appear here. Open any session to export its recap as a PNG."))
+                    description: Text("Finished and ended-early sessions will appear here. Open any session to export its recap as a PNG."))
             } else {
                 Section { StudyTotalsView(runs: store.state.runs, now: store.clock()) } header: { Text("Study time").sectionTitle() }
                 Section {
@@ -101,7 +101,7 @@ struct StudySessionRow: View {
 
     /// One text, so it wraps between words instead of squeezing each part.
     private var status: Text {
-        let group = run.isGroup ? Text("\(Image(systemName: "person.3.fill")) ").accessibilityLabel("Group run") : Text(verbatim: "")
+        let group = run.isGroup ? Text("\(Image(systemName: "person.3.fill")) ").accessibilityLabel("Group session") : Text(verbatim: "")
         return Text("\(run.completed ? "Completed" : "Ended early") \(group)· \(Fmt.km(run.distanceKm)) km")
     }
 
@@ -112,7 +112,7 @@ struct StudySessionRow: View {
             Group {
                 Text(run.routeLabel)
                 Text(run.completed ? "Completed" : "Ended early")
-                if run.isGroup { Text("Group run") }
+                if run.isGroup { Text("Group session") }
                 Text("\(Fmt.km(run.distanceKm)) km")
                 Text(run.startDate.formatted(date: .abbreviated, time: .omitted))
                 Text(run.startDate.formatted(date: .omitted, time: .shortened))

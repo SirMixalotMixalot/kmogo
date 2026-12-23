@@ -7,9 +7,9 @@ struct ProfileAvatar: View {
     var body: some View {
         Text(String(name.trimmingCharacters(in: CharacterSet(charactersIn: "@")).prefix(1)).uppercased())
             .font(.system(size: size * 0.42, weight: .bold, design: .rounded))
-            .foregroundStyle(Theme.accent)
+            .foregroundStyle(Theme.friend)
             .frame(width: size, height: size)
-            .background(Theme.accentSoft, in: Circle())
+            .background(Theme.friend.opacity(0.14), in: Circle())
             .accessibilityHidden(true)
     }
 }

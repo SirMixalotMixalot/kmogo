@@ -139,7 +139,7 @@ struct WeeklyBoardView: View {
         Section {
             VStack(alignment: .leading, spacing: 14) {
                 Text("See how your week of studying compares with friends.").cardTitle()
-                Label("Ranked by logged study time only. Distance doesn’t count.", systemImage: "clock")
+                Label("Ranked by study time only. Distance doesn’t count.", systemImage: "clock")
                 Label("Starts again every Monday at 00:00 UTC.", systemImage: "arrow.counterclockwise")
                 Label("Only accepted friends who also joined can see you. Leave whenever you like.", systemImage: "person.2")
             }
@@ -180,7 +180,7 @@ struct WeeklyBoardView: View {
             }
         } else if board.entries.allSatisfy({ $0.rank == nil }) {
             Section {
-                Text("Nobody has logged study time this week yet. The first study run takes the lead.")
+                Text("Nobody has studied yet this week. The first session takes the lead.")
                     .foregroundStyle(.secondary)
             }
         }
@@ -192,7 +192,7 @@ struct WeeklyBoardView: View {
             Button("Leave the weekly board", role: .destructive) { setJoined(false) }
                 .disabled(account.isBusy)
         } footer: {
-            Text("Ranked by logged study time, as reported by each person’s phone. Your time updates when a study run ends. Once you leave, friends stop seeing you the next time their board loads. Leaving also takes you off Everyone. You can rejoin at any time.")
+            Text("Ranked by study time, as reported by each person’s phone. Your time updates when a session ends. Once you leave, friends stop seeing you the next time their board loads. Leaving also takes you off Everyone. You can rejoin at any time.")
         }
     }
 

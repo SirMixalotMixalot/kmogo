@@ -148,7 +148,7 @@ struct SettingsView: View {
                     }
                 } label: {
                     HStack {
-                        Text("Add a week of sample runs")
+                        Text("Add a week of sample sessions")
                         if addingRuns { Spacer(); ProgressView() }
                     }
                 }
@@ -157,7 +157,7 @@ struct SettingsView: View {
             } header: {
                 Text("Cheats 🕹️")
             } footer: {
-                Text("Time warp speeds up new solo runs (a 5K takes 30 s at 60×) but records the full study time. During a run, a Finish button completes it instantly.")
+                Text("Time warp speeds up new solo sessions (30 minutes takes 30 s at 60×) but records the full study time. During a session, a Finish button completes it instantly.")
             }
         } else {
             Section {
@@ -177,7 +177,7 @@ struct SettingsView: View {
     }
 
     static func resetMessage(onWeeklyBoard: Bool) -> String {
-        let message = "Your runs, cities, and coins will be erased."
+        let message = "Your sessions, cities, and coins will be erased."
         guard onWeeklyBoard else { return message }
         return message + " Time already on the weekly board stays until it resets on Monday, unless you leave the board."
     }
@@ -207,7 +207,7 @@ struct SettingsView: View {
                             LabeledContent("Starting city", value: "\(start.emoji) \(start.name)")
                         }
                     } footer: {
-                        Text("You can change this until your first run or ride. A route you’ve already planned will be cleared.")
+                        Text("You can change this until your first session or ride. A route you’ve already planned will be cleared.")
                     }
                 }
                 Section {
@@ -215,7 +215,7 @@ struct SettingsView: View {
                         get: { store.state.profile?.strictMode ?? false },
                         set: { v in store.updateProfile { $0.strictMode = v } }))
                 } footer: {
-                    Text("Strict mode ends a run when Roam sees you’ve left for more than a minute. Locking your phone is usually fine if it asks for a passcode right away, but Roam can’t always tell locking from leaving.")
+                    Text("Strict mode ends a session when Roam sees you’ve left for more than a minute. Locking your phone is usually fine if it asks for a passcode right away, but Roam can’t always tell locking from leaving.")
                 }
                 Section { AppBlockingView() } header: { Text("App blocking").sectionTitle() }
                 Section {
@@ -223,12 +223,12 @@ struct SettingsView: View {
                 } header: {
                     Text("Motion").sectionTitle()
                 } footer: {
-                    Text(reduceMotion ? "iOS Reduce Motion is on, so your avatar stays still. Your timer and journey progress normally." : "Your avatar stays still during runs so it doesn’t distract you. Turn this on if you’d like it to bob and tilt.")
+                    Text(reduceMotion ? "iOS Reduce Motion is on, so your avatar stays still. Your timer and journey progress normally." : "Your avatar stays still during sessions so it doesn’t distract you. Turn this on if you’d like it to bob and tilt.")
                 }
                 Section {
                     Toggle("Haptic feedback", isOn: $haptics)
                 } footer: {
-                    Text("Small taps when you start, pause, pass a kilometre or finish a run, when a break ends, and when you set a destination or take a ride.")
+                    Text("Small taps when you start, pause, pass a kilometre or finish a session, when a break ends, and when you set a destination or take a ride.")
                 }
                 if store.cheatsAllowed { cheatSection }
                 Section {

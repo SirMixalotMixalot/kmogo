@@ -7,7 +7,7 @@ enum RunActivityOutcome: String, Codable, Hashable {
     var symbol: String { self == .completed ? "checkmark.circle.fill" : "stop.circle" }
     var compactTitle: String { self == .completed ? "Done" : "Ended" }
     func title(isGroup: Bool) -> String {
-        self == .completed ? (isGroup ? "Group run complete!" : "Run complete!") : "Run ended"
+        self == .completed ? (isGroup ? "Group session complete!" : "Session complete!") : "Session ended"
     }
     var message: String {
         self == .completed ? "Nice work. Take a breather." : "Open Roam to review your time."

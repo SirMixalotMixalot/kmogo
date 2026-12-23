@@ -65,13 +65,13 @@ final class RoutePreviewTests: XCTestCase {
         let found = await store.previewRoute(to: niagara)
         let preview = try XCTUnwrap(found)
         XCTAssertEqual(preview.message(pace: 360),
-            "The real route is 131.2 km. You’ve already run 31.2 km of it, so that leaves about 10h of study at your pace.")
+            "The real route is 131.2 km. You’ve already travelled 31.2 km of it, so that leaves about 10h of study at your pace.")
         XCTAssertEqual(store.state.bankedKm, 31.2)
         await store.changeDestination(niagara, preview: preview)
         XCTAssertEqual(try XCTUnwrap(store.state.currentLeg).remainingKm, preview.kmToGo, accuracy: 0.001)
 
         let covered = RoutePreview(city: niagara, start: preview.start, route: preview.route, bankedKm: 200)
-        XCTAssertEqual(covered.message(pace: 360), "The real route is 131.2 km. You’ve already run far enough to get there.")
+        XCTAssertEqual(covered.message(pace: 360), "The real route is 131.2 km. You’ve already travelled far enough to get there.")
     }
 
     /// Whatever the preview promises about arriving is what confirming does, from rest and mid-route.

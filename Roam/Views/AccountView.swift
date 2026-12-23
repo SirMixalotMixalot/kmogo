@@ -141,7 +141,7 @@ struct AccountView: View {
                 }
             }
             if store.state.activeRun != nil {
-                Section { Text("Finish your current run before changing accounts.").foregroundStyle(.secondary) }
+                Section { Text("Finish your current session before changing accounts.").foregroundStyle(.secondary) }
             }
             AccountFeedback()
             if account.isBusy { ProgressView().frame(maxWidth: .infinity) }

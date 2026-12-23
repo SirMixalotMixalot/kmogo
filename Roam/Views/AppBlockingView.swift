@@ -31,7 +31,7 @@ struct AppBlockingView: View {
                     .disabled(store.state.activeRun != nil)
                     Text(blocker.selectionSummary).font(.caption).foregroundStyle(.secondary)
                 }
-                Text("Selected apps are blocked during runs and unlock when the timer ends or you end the run.")
+                Text("Selected apps are blocked during sessions and unlock when the timer ends or you end the session.")
                     .font(.caption).foregroundStyle(.secondary)
             } else {
                 Label("App blocking is off", systemImage: "hand.raised.slash").font(.system(.headline, design: .rounded))

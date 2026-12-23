@@ -462,7 +462,7 @@ struct GroupRunCreateView: View {
     /// The one place that says what a group can see, for whoever starts it and whoever joins.
     static let sharingNote = "Everyone with the invite can see your username, route, study time and whether you’re studying. Your study goal stays private."
 
-    @State private var preset: RunPreset = .fiveK
+    @State private var preset: RunPreset = .twentyFive
     @State private var minutes: Double = 60
     @State private var startsIn = 2
     @State private var showAccount = false
@@ -479,7 +479,7 @@ struct GroupRunCreateView: View {
             Form {
                 Section {
                     Picker("Length", selection: $preset) {
-                        ForEach(RunPreset.allCases) { Text($0.title).tag($0) }
+                        ForEach(RunPreset.studyChoices) { Text($0.title).tag($0) }
                     }
                     if preset == .custom {
                         SafeStepper(value: $minutes, bounds: 10...600, step: 10) { Text(Fmt.duration(minutes * 60)) }
@@ -530,7 +530,7 @@ struct GroupRunCreateView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .onAppear {
-                if let match = RunPreset.allCases.first(where: { $0 != .custom && abs($0.km(pace: store.pace, customMinutes: 0) - defaultKm) < 0.01 }) {
+                if let match = RunPreset.studyChoices.first(where: { $0 != .custom && abs($0.km(pace: store.pace, customMinutes: 0) - defaultKm) < 0.01 }) {
                     preset = match
                 } else {
                     preset = .custom

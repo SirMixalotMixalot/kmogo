@@ -177,7 +177,7 @@ struct RunnerAvatarPicker: View {
             } header: {
                 Text("Runner").sectionTitle()
             } footer: {
-                Text(hasPhoto ? "Choosing a runner replaces your photo." : "Your marker on maps and during runs. Friends are always shown in teal.")
+                Text(hasPhoto ? "Choosing a runner replaces your photo." : "Your marker on maps and during sessions. Friends are always shown in teal.")
             }
         }
         .task(id: picked) { await usePicked() }
