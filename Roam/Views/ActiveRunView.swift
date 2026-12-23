@@ -28,12 +28,15 @@ struct ActiveRunView: View {
     private let marketing = ProcessInfo.processInfo.arguments.contains("-marketing")
     @State private var follow = true
     @State private var followDistance: Double = 650
+    /// How much of the map's height the panels leave free.
+    @State private var visibleShare: CGFloat = 1
     @State private var satellite = true
     @State private var showStreetView = true
     @State private var bigStreetView = false
     @State private var scene: MKLookAroundScene?
     @State private var lookAroundTask: Task<Void, Never>?
-    @State private var sceneChecked = false
+    /// Set when the person turns Street View on, so they hear about it if there's nothing to show.
+    @State private var askedForStreetView = false
     @State private var lastLookup = Date.distantPast
     @State private var lookupKm = -1.0
     @State private var streetName: String?
@@ -51,16 +54,35 @@ struct ActiveRunView: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let now = context.date
+            // The panels are safe area insets, so this space is what they leave free.
             ZStack {
-                map(now: now).ignoresSafeArea()
+                GeometryReader { free in
+                    // Centred on the free space and tall enough to fill the screen, so the runner,
+                    // who is always at the middle of the map, is never behind a panel.
+                    let height = free.size.height + 2 * max(free.safeAreaInsets.top, free.safeAreaInsets.bottom)
+                    map(now: now)
+                        .ignoresSafeArea()
+                        .frame(width: free.size.width, height: height)
+                        .position(x: free.size.width / 2, y: free.size.height / 2)
+                        .onChange(of: free.size.height / max(1, height), initial: true) { _, share in visibleShare = max(0.2, share) }
+                }
                 if follow {
                     RunnerSprite(size: 46, warp: run.warp, paused: run.isPaused)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .ignoresSafeArea()
                         .allowsHitTesting(false)
                 }
-                if !cleanRun { overlays(now: now) }
+                if !cleanRun, shownScene == nil {
+                    // Side by side when the panels leave too little room for a column.
+                    ViewThatFits(in: .vertical) {
+                        VStack(spacing: 8) { mapButtons }
+                        HStack(spacing: 8) { mapButtons }
+                    }
+                    .padding(.top, 10).padding(.trailing, 12)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                }
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) { if !cleanRun { bottomPanels(now: now) } }
+            .safeAreaInset(edge: .top, spacing: 0) { if !cleanRun { topPanels(now: now) } }
             .onChange(of: Int(now.timeIntervalSince1970)) { update(now: now) }
         }
         .task {
@@ -78,39 +100,50 @@ struct ActiveRunView: View {
             UIApplication.shared.isIdleTimerDisabled = false
             lookAroundTask?.cancel()
         }
-        .alert(run.group == nil ? "End your run early?" : "Leave this group run?", isPresented: $confirmEnd) {
-            Button(run.group == nil ? "End run" : "Leave group", role: .destructive) { store.finishRun(completed: false) }
-            Button(run.group == nil ? (run.isPaused ? "Keep paused" : "Keep running") : "Stay in group", role: .cancel) {}
+        .alert(run.group == nil ? "End your session early?" : "Leave this group session?", isPresented: $confirmEnd) {
+            Button(run.group == nil ? "End session" : "Leave group", role: .destructive) { store.finishRun(completed: false) }
+            Button(run.group == nil ? (run.isPaused ? "Keep paused" : "Keep studying") : "Stay in group", role: .cancel) {}
         } message: {
-            Text(run.group == nil ? "You'll keep the distance you've covered, but only earn half the coins." : "Only you will leave. Your friends’ timers continue. You keep your logged study time and distance, with the early-finish coin reward.")
+            Text(run.group == nil ? "You keep your study time and distance, but earn half the coins." : "Only you will leave. Your friends’ timers continue. You keep your study time and distance, but earn half the coins.")
         }
         .sheet(item: $browsing) { InteractiveStreetView(scene: $0.scene).timeLapseIndicator() }
     }
 
-    private func overlays(now: Date) -> some View {
+    /// The Street View card only appears when there's really something to see.
+    private var shownScene: MKLookAroundScene? { showStreetView ? scene : nil }
+
+    private func topPanels(now: Date) -> some View {
         VStack(spacing: 10) {
             header
             #if targetEnvironment(simulator)
             if let blocker = store.appBlocker, let end = blocker.demoBlockingUntil, end > now {
                 Label("Demo blocking active · \(blocker.demoApps.count) sample \(blocker.demoApps.count == 1 ? "app" : "apps")", systemImage: "hand.raised.fill")
-                    .font(.caption.bold()).padding(10)
-                    .background(.regularMaterial, in: Capsule())
+                    .font(.caption.bold()).mapPanel(padding: 10)
             }
             #endif
-            if showStreetView { streetViewCard }
-            Spacer()
-            if let toast {
-                Text(toast)
-                    .font(.headline)
-                    .padding(.horizontal, 16).padding(.vertical, 10)
-                    .background(Theme.orange, in: Capsule())
-                    .foregroundStyle(.white)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            if let shownScene {
+                HStack(alignment: .top, spacing: 10) {
+                    streetViewCard(shownScene)
+                    VStack(spacing: 8) { mapButtons }
+                }
             }
-            TimeLapseControl()
+        }
+        .padding(.horizontal, 12)
+    }
+
+    private func bottomPanels(now: Date) -> some View {
+        VStack(spacing: 10) {
             if let invite = run.group, invite.isSocial { CrewButton(invite: invite) }
             panel(now: now).layoutPriority(1)
         }
+        // Floats above the panels, so a passing message doesn't move the map.
+        .overlay(alignment: .top) {
+            ZStack {
+                if let toast { Text(toast).font(.subheadline.bold()).mapPanel(padding: 12).fixedSize().transition(.opacity) }
+            }
+            .frame(height: 0, alignment: .bottom).offset(y: -10)
+        }
+        .padding(.horizontal, 12).padding(.bottom, 8)
     }
 
     // MARK: - Per-second updates
@@ -127,12 +160,11 @@ struct ActiveRunView: View {
             }
         }
 
-        // Kilometre splits.
         let whole = Int(run.distanceKm(at: now) + 1e-6)
         if whole > lastWholeKm, lastWholeKm >= 0 {
             // The last kilometre is felt as the finish.
             if Double(whole) < run.plannedKm - 1e-6 { HapticCue.kilometre.play() }
-            showToast("🎉 KM \(whole) done · \(Fmt.pace(run.paceSecPerKm)) split")
+            showToast("🎉 \(whole) km done")
         }
         lastWholeKm = max(lastWholeKm, whole)
 
@@ -151,8 +183,13 @@ struct ActiveRunView: View {
             let found = try? await MKLookAroundSceneRequest(coordinate: c.cl).scene
             guard !Task.isCancelled, showStreetView else { return }
             // Keep the last good scene when there's no coverage for a moment.
-            if let found { scene = found }
-            sceneChecked = true
+            if let found {
+                withAnimation(scene == nil && !reduceMotion ? .easeInOut(duration: 0.2) : nil) { scene = found }
+            } else if askedForStreetView {
+                showToast("No Street View here")
+                AccessibilityNotification.Announcement("No Street View here").post()
+            }
+            askedForStreetView = false
         }
         guard !Task.isCancelled else { return }
         if let name = await PlaceNamer.street(at: c), !Task.isCancelled { streetName = name }
@@ -167,9 +204,10 @@ struct ActiveRunView: View {
     }
 
     private func overview() {
-        withAnimation(.easeInOut(duration: 0.8)) {
-            camera = .rect(run.route.boundingMapRect(padding: 0.3, minSize: 1_200))
-        }
+        // Extra height, so both ends of the route clear the panels.
+        let route = run.route.boundingMapRect(padding: 0.3, minSize: 1_200)
+        let hidden = route.height * (1 / visibleShare - 1)
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.8)) { camera = .rect(route.insetBy(dx: 0, dy: -hidden / 2)) }
     }
 
     // MARK: - Map
@@ -181,10 +219,10 @@ struct ActiveRunView: View {
         return Map(position: $camera) {
             if let leg {
                 MapPolyline(coordinates: leg.path.clCoordinates)
-                    .stroke(.gray.opacity(0.5), style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [2, 7]))
+                    .stroke(Theme.ahead.opacity(0.7), style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [2, 7]))
             }
             MapPolyline(coordinates: ahead.clCoordinates)
-                .stroke(.white.opacity(0.9), style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
+                .stroke(satellite ? .white.opacity(0.9) : Theme.ahead, style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
             MapPolyline(coordinates: done.clCoordinates)
                 .stroke(Theme.orange, style: StrokeStyle(lineWidth: 8, lineCap: .round, lineJoin: .round))
             if let start = run.route.first {
@@ -204,7 +242,7 @@ struct ActiveRunView: View {
         }
         .mapStyle(satellite ? .hybrid(elevation: .realistic, pointsOfInterest: .excludingAll)
                             : .standard(elevation: .realistic))
-        .mapControls { MapCompass() }
+        .mapControls {} // The map turns with the runner, so a compass would never sit still.
         .onMapCameraChange(frequency: .onEnd) { ctx in
             // Remember the user's pinch-zoom level while following.
             if follow { followDistance = min(max(ctx.camera.distance, 150), 5_000) }
@@ -214,127 +252,97 @@ struct ActiveRunView: View {
     // MARK: - Overlays
 
     private var header: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-                                                  : AnyLayout(HStackLayout(spacing: 10))
-        return layout {
+        HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.subheadline.bold()).lineLimit(1)
+                Text(title).font(.system(.headline, design: .rounded, weight: .bold)).lineLimit(1)
                 if let streetName {
                     Text("Now on \(streetName)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         .contentTransition(.opacity)
                 }
             }
-            .minimumScaleFactor(typeSize.isAccessibilitySize ? 0.6 : 1)
+            .minimumScaleFactor(typeSize.isAccessibilitySize ? 0.5 : 0.8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: 10) { mapButtons }
+            .accessibilityElement(children: .combine)
+            if store.cheatsActive, !marketing {
+                Button { store.cheatFinishRun() } label: { Label("Finish", systemImage: "forward.end.fill") }
+                    .buttonStyle(.smallAction)
+                    .padding(.vertical, -8) // Keeps the panel slim around its full tap target.
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            }
         }
-        .padding(.horizontal, 14).padding(.vertical, 8)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 30))
-        .padding(.horizontal)
+        .mapPanel(padding: 12)
     }
 
     @ViewBuilder private var mapButtons: some View {
-        headerButton(follow ? "location.north.line.fill" : "location.north.line") {
+        Button {
             follow.toggle()
             if follow { update(now: .now) } else { overview() }
+        } label: { Label("Follow runner", systemImage: follow ? "location.fill" : "location") }
+            .buttonStyle(.mapControl).accessibilityValue(follow ? "On" : "Off")
+        Button { satellite.toggle() } label: { Label("Satellite map", systemImage: satellite ? "globe.americas.fill" : "map") }
+            .buttonStyle(.mapControl).accessibilityValue(satellite ? "On" : "Off")
+        Button { toggleStreetView() } label: { Label("Street View", systemImage: showStreetView ? "binoculars.fill" : "binoculars") }
+            .buttonStyle(.mapControl).accessibilityValue(showStreetView ? "On" : "Off")
+    }
+
+    private func toggleStreetView() {
+        lookAroundTask?.cancel()
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
+            showStreetView.toggle()
+            bigStreetView = false
+            scene = nil // The runner has moved on from the last picture.
         }
-        .accessibilityLabel("Follow runner").accessibilityValue(follow ? "On" : "Off")
-        headerButton(satellite ? "globe.americas.fill" : "map") { satellite.toggle() }
-            .accessibilityLabel("Satellite map").accessibilityValue(satellite ? "On" : "Off")
-        headerButton(showStreetView ? "binoculars.fill" : "binoculars") {
-            withAnimation(.easeInOut(duration: 0.2)) { showStreetView.toggle() }
-            lookAroundTask?.cancel()
-            if showStreetView { lookupKm = -1; lastLookup = .distantPast }
-        }
-        .accessibilityLabel(showStreetView ? "Hide Street View" : "Show Street View")
+        askedForStreetView = showStreetView
+        if showStreetView { lookupKm = -1; lastLookup = .distantPast }
     }
 
     private var title: String {
         if let host = run.group?.host {
-            return host == store.publicName ? "Group run" : "Group run with \(host)"
+            return host == store.publicName ? "Group session" : "Group session with \(host)"
         }
         if let leg { return "\(leg.from.name) → \(leg.to.name)" }
-        return "Study run"
+        return "Study session"
     }
 
-    private func headerButton(_ symbol: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol).font(.body.weight(.semibold)).frame(width: 44, height: 44)
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        }
-    }
-
-    private var streetViewCard: some View {
-        ZStack {
-            if let scene {
-                StableLookAroundPreview(scene: scene)
-                    .transaction { $0.animation = nil }
-            } else {
-                VStack(spacing: 4) {
-                    Image(systemName: sceneChecked ? "tree.fill" : "binoculars").font(.title2)
-                    Text(sceneChecked ? "No street view here, just trees and open road." : "Looking around…")
-                        .font(.caption).multilineTextAlignment(.center)
-                }
-                .foregroundStyle(.secondary)
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                .padding()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(.regularMaterial)
-            }
-        }
-        .frame(height: bigStreetView ? 260 : 130)
-        .clipShape(RoundedRectangle(cornerRadius: 18))
-        // These controls sit on a fixed-height picture, so they stop growing before they cover it.
-        .overlay(alignment: .topLeading) {
-            if let scene {
-                Button {
-                    // Hold this scene stable while browsing. Live route updates stay in the inset.
-                    browsing = BrowsingScene(scene: scene)
-                } label: {
-                    Label("Look around", systemImage: "viewfinder")
-                        .font(.caption.bold()).padding(.horizontal, 10).frame(minHeight: 44)
-                        .background(.regularMaterial, in: Capsule())
-                }.padding(6).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            }
-        }
-        .overlay(alignment: .topTrailing) {
-            HStack(spacing: 6) {
-                Button {
-                    withAnimation(.easeInOut(duration: 0.2)) { bigStreetView.toggle() }
-                } label: {
-                    Image(systemName: bigStreetView ? "chevron.up" : "chevron.down")
-                        .font(.caption.bold()).padding(8).background(.thinMaterial, in: Circle())
-                }
-                .accessibilityLabel(bigStreetView ? "Shrink Street View" : "Expand Street View")
-                Button {
-                    lookAroundTask?.cancel()
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        showStreetView = false
-                        bigStreetView = false
+    private func streetViewCard(_ scene: MKLookAroundScene) -> some View {
+        StableLookAroundPreview(scene: scene)
+            .transaction { $0.animation = nil }
+            .frame(height: bigStreetView ? 260 : 148) // As tall as the buttons beside it.
+            .clipShape(.surface)
+            .overlay(alignment: .top) {
+                HStack {
+                    // Hold this scene stable while browsing. Live route updates stay in the card.
+                    Button { browsing = BrowsingScene(scene: scene) } label: {
+                        Label("Look around", systemImage: "viewfinder")
                     }
-                } label: {
-                    Image(systemName: "xmark").font(.caption.bold())
-                        .padding(8).background(.thinMaterial, in: Circle())
+                    .buttonStyle(.smallAction)
+                    Spacer(minLength: 0)
+                    Button {
+                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { bigStreetView.toggle() }
+                    } label: {
+                        Label(bigStreetView ? "Shrink Street View" : "Expand Street View",
+                              systemImage: bigStreetView ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                    }
+                    .buttonStyle(.mapControl)
                 }
-                .accessibilityLabel("Hide Street View")
+                .padding(8)
+                // These controls sit on a fixed-height picture, so they stop growing before they cover it.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
-            .padding(6)
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        }
-        .padding(.horizontal)
-        .transition(.move(edge: .top).combined(with: .opacity))
+            .shadow(color: .black.opacity(0.14), radius: 12, y: 4)
+            .transition(.opacity)
     }
 
     @ViewBuilder private func breakStatus(now: Date) -> some View {
         let left = run.breakEndsAt.map { $0.timeIntervalSince(now) } ?? 0
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
         layout {
-            Text(left > 0 && store.appBlocker?.isOn == true ? "Your selected apps are available." : "No study time is logged until you resume.")
+            Text(left > 0 && store.appBlocker?.isOn == true ? "Your selected apps are available." : "No study time counts until you resume.")
                 .font(.caption).foregroundStyle(.secondary)
             if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
             if run.canExtendBreak {
                 Button("+5 min") { store.extendBreak() }
-                    .buttonStyle(.bordered).controlSize(.small)
+                    .buttonStyle(.smallAction)
                     .accessibilityLabel("Add 5 minutes to this break")
             }
         }
@@ -344,11 +352,12 @@ struct ActiveRunView: View {
         VStack(spacing: 12) {
             RunTimer(run: run, now: now, showsWarp: !marketing)
             LegProgressBar(fraction: fraction)
-            RunGoalRow(goal: run.studyGoal) { editingGoal = true }
+            RunGoalRow(goal: run.studyGoal) {
+                if run.studyGoal == nil { store.goalPromptRunID = run.id } else { editingGoal = true }
+            }
             StatTiles {
-                StatTile(label: "Virtual distance", value: Fmt.km(run.distanceKm(at: now)), unit: "/ \(Fmt.km(run.plannedKm, digits: 1)) km")
-                StatTile(label: "Pace", value: Fmt.pace(run.paceSecPerKm), unit: "/km")
-                StatTile(label: "Logged time", value: Fmt.clock(run.elapsed(at: now).rounded(.down)))
+                StatTile(label: "Distance", value: Fmt.km(run.distanceKm(at: now)), unit: "/ \(Fmt.km(run.plannedKm, digits: 1)) km")
+                StatTile(label: "Studied", value: Fmt.clock(run.elapsed(at: now).rounded(.down)))
             }
             if let group = run.group, !group.isSocial {
                 Text("Shared finish time. Only your active study time earns distance.")
@@ -357,7 +366,7 @@ struct ActiveRunView: View {
             if run.isPaused {
                 breakStatus(now: now)
             } else if store.state.profile?.strictMode == true {
-                Label("Strict mode: leaving Roam for over a minute ends your run.", systemImage: "lock.fill")
+                Label("Strict mode: leaving Roam for over a minute ends your session.", systemImage: "lock.fill")
                     .font(.caption).foregroundStyle(.secondary)
             } else if run.distractions > 0 {
                 Label("Left the app \(run.distractions)×. Stay focused!", systemImage: "eye.slash")
@@ -371,8 +380,9 @@ struct ActiveRunView: View {
         let fraction = run.fraction(at: now)
         let left = run.breakEndsAt.map { $0.timeIntervalSince(now) } ?? 0
         return VStack(spacing: 12) {
-            // The buttons stay in place while the rest can scroll at the largest text sizes.
+            // The buttons, and any recording, stay in place while the rest can scroll at the largest text sizes.
             FitOrScroll { status(now: now, fraction: fraction) }
+            TimeLapseControl()
             HStack(spacing: 10) {
                 Button {
                     if run.isPaused { store.resumeRun() } else { store.pauseRun() }
@@ -382,38 +392,30 @@ struct ActiveRunView: View {
                         if typeSize.isAccessibilitySize { Text(run.isPaused ? "Resume" : "Pause") }
                         else { Label(run.isPaused ? "Resume" : "Pause", systemImage: run.isPaused ? "play.fill" : "pause.fill") }
                     }
-                        .lineLimit(1).minimumScaleFactor(0.6)
-                        .frame(maxWidth: .infinity)
+                    .lineLimit(1).minimumScaleFactor(0.5)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.primaryAction)
                 .disabled(run.group != nil && now >= run.realEndDate)
-                Button(role: .destructive) {
-                    confirmEnd = true
-                } label: {
-                    Text(fraction >= 1 ? "Finishing…" : (run.group == nil ? "End run" : "Leave group"))
-                        .lineLimit(1).minimumScaleFactor(0.6)
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                if store.cheatsActive, !marketing {
-                    Button {
-                        store.cheatFinishRun()
-                    } label: {
-                        Label("Finish", systemImage: "forward.end.fill").lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity)
+                Button { confirmEnd = true } label: {
+                    Group {
+                        if fraction >= 1 { Text("Finishing…") }
+                        else if typeSize.isAccessibilitySize {
+                            Text(run.group == nil ? "End" : "Leave").font(.system(.title3, design: .rounded, weight: .bold))
+                                .accessibilityLabel(run.group == nil ? "End session" : "Leave group")
+                        } else { Text(run.group == nil ? "End session" : "Leave group") }
                     }
-                    .buttonStyle(.bordered)
-                    .tint(.purple)
+                    .lineLimit(1).minimumScaleFactor(0.5)
                 }
+                .buttonStyle(.secondaryAction)
             }
+            // Past this size one word would shrink to fit and the other wouldn't, leaving two heights.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         }
         // iOS hides notifications while Roam is open, so a finished break is felt instead.
         // A break that lasts until the group's finish ends in the finish, not a warning.
         // Coming back later is silent, because the notification has already said so.
         .onChange(of: run.isPaused && left <= 0) { _, over in if over, left > -3, run.canExtendBreak { HapticCue.breakOver.play() } }
-        .padding(18)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 28))
-        .padding(.horizontal, 12)
-        .padding(.bottom, 8)
+        .mapPanel()
     }
 }
 
@@ -447,7 +449,7 @@ struct RunnerSprite: View {
     }
 }
 
-// MARK: - Group runs
+// MARK: - Group sessions
 
 struct GroupRunCreateView: View {
     @Environment(AppStore.self) private var store
@@ -457,6 +459,9 @@ struct GroupRunCreateView: View {
     let defaultKm: Double
     let onCreate: (GroupInvite) -> Void
 
+    /// The one place that says what a group can see, for whoever starts it and whoever joins.
+    static let sharingNote = "Everyone with the invite can see your username, route, study time and whether you’re studying. Your study goal stays private."
+
     @State private var preset: RunPreset = .fiveK
     @State private var minutes: Double = 60
     @State private var startsIn = 2
@@ -464,7 +469,7 @@ struct GroupRunCreateView: View {
 
     private var km: Double { preset.km(pace: store.pace, customMinutes: minutes) }
 
-    /// Nearest ten minutes that the stepper allows; never a zero-length group run.
+    /// Nearest ten minutes that the stepper allows; never a zero-length group session.
     static func customMinutes(km: Double, pace: Int) -> Double {
         min(600, max(10, (km * Double(pace) / 60 / 10).rounded() * 10))
     }
@@ -472,8 +477,8 @@ struct GroupRunCreateView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Distance") {
-                    Picker("Run", selection: $preset) {
+                Section {
+                    Picker("Length", selection: $preset) {
                         ForEach(RunPreset.allCases) { Text($0.title).tag($0) }
                     }
                     if preset == .custom {
@@ -486,7 +491,7 @@ struct GroupRunCreateView: View {
                         ForEach([1, 2, 5, 10, 15, 30], id: \.self) { Text("\($0) min").tag($0) }
                     }
                 } footer: {
-                    Text("Up to 12 people, one start and finish. Everyone follows their own virtual journey. Group distance adds your contributions; your own distance and study credit stay personal.")
+                    Text("Up to 12 people start and finish together. Everyone moves along their own route.")
                 }
                 Section {
                     if let userID = account.session?.user.id {
@@ -504,21 +509,24 @@ struct GroupRunCreateView: View {
                                 }
                             }
                         } label: {
-                            Text(crew.isBusy ? "Creating…" : "Create group run")
+                            Text(crew.isBusy ? "Creating…" : "Create group")
                         }
                         .buttonStyle(.primaryAction).primaryActionRow()
                         .disabled(crew.isBusy)
                     } else {
                         Button("Sign in to create a group") { showAccount = true }
                             .buttonStyle(.primaryAction).primaryActionRow()
-                        Text("Accounts give each group member a name and their own progress.").font(.caption)
                     }
-                    if let error = crew.errorMessage { Text(error).font(.caption).foregroundStyle(.secondary) }
                 } footer: {
-                    Text("Joining shares your name, virtual route labels, run status and session progress with people who have the invite. Your study goal stays private.")
+                    VStack(alignment: .leading, spacing: 8) {
+                        if let error = crew.errorMessage { Text(error).foregroundStyle(Theme.danger) }
+                        Text(Self.sharingNote)
+                    }
+                    .padding(.top, 8)
                 }
             }
-            .navigationTitle("Group run")
+            .roamPage()
+            .navigationTitle("Study with a group")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .onAppear {
@@ -560,68 +568,61 @@ struct LobbyView: View {
         return crew.snapshot?.session.matches(invite) == true && crew.snapshot?.session.hostID == store.accountID
     }
     private var canStart: Bool { !invite.isSocial || crew.isJoined(invite) }
+    private var needsDestination: Bool { store.state.currentLeg == nil || store.state.currentLeg?.mode == .greatCircle }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let now = context.date
             ScrollView {
-                VStack(spacing: 24) {
-                    HStack {
-                        Button("Leave") {
-                            crew.signInInvite = nil
-                            store.lobbyInvite = nil
-                            Task {
-                                await crew.leave(invite, store: store)
-                            }
-                        }.disabled(crew.isBusy)
-                        Spacer()
+                VStack(spacing: 20) {
+                    Button("Leave") {
+                        crew.signInInvite = nil
+                        store.lobbyInvite = nil
+                        Task { await crew.leave(invite, store: store) }
                     }
+                    .buttonStyle(.smallAction).disabled(crew.isBusy)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     VStack(spacing: 6) {
-                        Text(isHost ? "Your group run" : "\(liveHost)'s group run").font(.title.bold())
-                        Text("\(invite.title) · \(Fmt.duration(invite.duration)) of focus")
+                        Text(isHost ? "Your group session" : "\(liveHost)’s group session")
+                            .font(.system(.title, design: .rounded, weight: .heavy))
+                        Text("\(Fmt.duration(invite.duration)) of study · \(Fmt.km(invite.km, digits: 1)) km")
                             .foregroundStyle(.secondary)
-                        Text(store.state.currentLeg.map { "You'll run toward \($0.to.name)." } ?? "Choose your own destination before joining the run.")
-                            .font(.caption).foregroundStyle(.secondary)
+                        if let leg = store.state.currentLeg {
+                            Text("You’re heading to \(leg.to.name).").font(.subheadline).foregroundStyle(.secondary)
+                        }
                     }
+                    .multilineTextAlignment(.center)
 
                     status(now: now)
-                    if store.state.currentLeg == nil || store.state.currentLeg?.mode == .greatCircle {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("Choose where your runner is heading").font(.headline)
-                            Text("The group shares a timer. Everyone keeps their own city journey.")
+                    if invite.isSocial, !canStart { joinCrew }
+                    if needsDestination {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Where are you heading?").sectionTitle()
+                            Text("You share a timer. Everyone keeps their own route.")
                                 .font(.subheadline).foregroundStyle(.secondary)
                             // Joining comes first; this becomes the main action once that's done.
-                            if canStart {
-                                Button("Choose my destination") { showDestination = true }.buttonStyle(.primaryAction)
-                            } else {
-                                Button { showDestination = true } label: {
-                                    Text("Choose my destination").frame(maxWidth: .infinity)
-                                }.buttonStyle(.bordered).controlSize(.large)
-                            }
+                            action("Choose my destination", symbol: "flag.checkered", isMain: canStart) { showDestination = true }
                         }
+                        .card()
                     }
-                    if invite.isSocial {
-                        if canStart {
-                            CrewContent(invite: invite)
-                        } else {
-                            joinCrew
-                        }
-                    } else {
-                        Text("This older invite shares a timer only. Create a new group run to see each other’s progress.")
+                    if !invite.isSocial {
+                        Text("This older invite shares a timer only. Create a new group to see each other’s progress.")
                             .font(.caption).foregroundStyle(.secondary)
+                    } else if canStart {
+                        CrewContent(invite: invite)
                     }
 
-                    ShareLink(item: publicInvite.url, message: Text(publicInvite.shareMessage)) {
-                        Label("Invite friends", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+                    let invitation = ShareLink(item: publicInvite.url, message: Text(publicInvite.shareMessage)) {
+                        Label("Invite friends", systemImage: "square.and.arrow.up")
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
+                    if canStart, !needsDestination { invitation.buttonStyle(.primaryAction) } else { invitation.buttonStyle(.secondaryAction) }
                 }
                 .padding()
             }
+            .roamPage()
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: Int(now.timeIntervalSince1970)) {
-                if canStart, store.state.currentLeg != nil, store.state.currentLeg?.mode != .greatCircle,
+                if canStart, !needsDestination,
                    now >= invite.start, now < invite.end, !store.isStartingGroup {
                     Task { await store.startGroupRun(invite) }
                 }
@@ -633,11 +634,16 @@ struct LobbyView: View {
         .sheet(isPresented: $showDestination) { DestinationPicker() }
     }
 
+    @ViewBuilder
+    private func action(_ title: String, symbol: String, isMain: Bool, perform: @escaping () -> Void) -> some View {
+        let button = Button(action: perform) { Label(title, systemImage: symbol) }
+        if isMain { button.buttonStyle(.primaryAction) } else { button.buttonStyle(.secondaryAction) }
+    }
+
     private var joinCrew: some View {
-        VStack(spacing: 12) {
-            Text("Join the starting line").font(.headline)
-            Text("Share your username, virtual route labels, run status and session progress with this group. Your study goal stays private.")
-                .font(.caption).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Join this group").sectionTitle()
+            Text(GroupRunCreateView.sharingNote).font(.subheadline).foregroundStyle(.secondary)
             if let userID = account.session?.user.id {
                 Button(crew.isBusy ? "Joining…" : "Join group") {
                     Task { await crew.join(invite, userID: userID, origin: store.crewOrigin, destination: store.crewDestination) }
@@ -650,12 +656,13 @@ struct LobbyView: View {
             }
             if let error = crew.errorMessage { Text(error).font(.caption).foregroundStyle(.secondary) }
         }
+        .card()
     }
 
     @ViewBuilder
     private func status(now: Date) -> some View {
         if now >= invite.end {
-            Label("This run already finished.", systemImage: "flag.checkered").font(.headline)
+            Label("This session already finished.", systemImage: "flag.checkered").font(.headline)
         } else if now < invite.start {
             VStack(spacing: 4) {
                 Text("Starts in").font(.headline).foregroundStyle(.secondary)
@@ -663,7 +670,7 @@ struct LobbyView: View {
                     .font(.system(size: 56, weight: .heavy, design: .rounded).monospacedDigit())
                 Text("at \(invite.start.formatted(date: .omitted, time: .shortened))").foregroundStyle(.secondary)
             }
-        } else if store.state.currentLeg == nil || store.state.currentLeg?.mode == .greatCircle {
+        } else if needsDestination {
             Text("Choose a destination to study for the remaining time.").font(.subheadline)
         } else if canStart {
             ProgressView("Starting…")

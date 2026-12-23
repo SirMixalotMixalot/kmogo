@@ -40,7 +40,7 @@ final class ConfirmationTests: XCTestCase {
         store.startRun(km: 5)
         let view = ActiveRunView(run: try XCTUnwrap(store.state.activeRun), confirmEnd: true)
         let titles = try await choices(view.environment(store).environment(GroupRunStore()))
-        XCTAssertEqual(Set(titles), ["End run", "Keep running"])
+        XCTAssertEqual(Set(titles), ["End session", "Keep studying"])
     }
 
     func testResettingOffersToCancel() async throws {

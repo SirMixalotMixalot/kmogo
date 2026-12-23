@@ -250,6 +250,29 @@ final class GroupRunTests: XCTestCase {
         XCTAssertNotNil(app.routeError)
     }
 
+    func testGroupScreensRender() async throws {
+        let store = AppStore(fileURL: nil, routeProvider: { a, b in RouteResult(path: [a, b], km: 100, mode: .foot) },
+                             placeNamer: { _ in nil }, notificationsEnabled: false)
+        store.completeOnboarding(name: "Runner", home: Cities.waterloo, pace: 360)
+        await store.setDestination(Cities.city(id: "toronto")!)
+        let invite = GroupInvite(id: UUID().uuidString, host: "@alice", start: Date() + 90, km: 5, paceSecPerKm: 360,
+                                 token: String(repeating: "a", count: 32))
+        func dress(_ view: some View) -> some View {
+            view.tint(Theme.accent).environment(store).environment(AccountStore()).environment(GroupRunStore())
+        }
+        for look in SnapshotLook.allCases {
+            try await self.snapshot("group-create", look) { dress(GroupRunCreateView(defaultKm: 5) { _ in }) }
+            try await self.snapshot("group-lobby", look) { dress(LobbyView(invite: invite)) }
+        }
+        // A timer-only invite has nothing to join, so its screen is the one after joining.
+        try await self.snapshot("group-lobby-joined") {
+            dress(LobbyView(invite: GroupInvite(host: "@alice", start: Date() + 90, km: 5, paceSecPerKm: 360)))
+        }
+        await store.startGroupRun(GroupInvite(id: invite.id, host: "@alice", start: Date() - 300, km: 5, paceSecPerKm: 360, token: invite.token))
+        let run = try XCTUnwrap(store.state.activeRun)
+        try await self.snapshot("group-run", wait: 1.5) { dress(ActiveRunView(run: run)) }
+    }
+
     func testCrewScreenProofAtStartingLineAndDuringRun() throws {
         var snapshot = fixture()
         let more = ["Rita", "Mikayla"]

@@ -25,7 +25,7 @@ struct StableLookAroundPreview: View {
                 }
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
-            .background(.regularMaterial)
+            .background(Theme.card)
             .task(id: key) {
                 guard geometry.size.width > 0, geometry.size.height > 0 else { return }
                 let request = StreetViewImageRequest(scene: scene,
